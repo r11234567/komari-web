@@ -16,13 +16,8 @@ export type SelectOrInputProps<T extends Primitive = string> = {
   defaultValue?: string;
   onChange?: (value: string, option?: SelectOption<T> | undefined) => void;
   placeholder?: string;
-  /**
-   * Whether to allow custom input (not in options). If provided, this takes precedence.
-   * Backward compatible: `allowCustomValue` is kept and will be used only when `allowCustomInput` is undefined.
-   */
+  /** Whether to allow custom input (not in options). */
   allowCustomInput?: boolean;
-  /** @deprecated Use `allowCustomInput` instead */
-  allowCustomValue?: boolean;
   className?: string;
   listClassName?: string;
   optionClassName?: string;

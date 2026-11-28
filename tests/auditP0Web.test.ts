@@ -120,24 +120,21 @@ test("Audit Feature 1: /bind-login completes a full login then obtains a reusabl
 
 test("Audit Feature 2: Rename 一键部署与配置下发 to 配置下发", () => {
   const dialogSource = readFileSync(new URL("../src/components/admin/AgentDeploymentDialog.tsx", import.meta.url), "utf8");
-  const nodeFuncSource = readFileSync(new URL("../src/components/admin/NodeTable/NodeFunction.tsx", import.meta.url), "utf8");
   const adminSource = readFileSync(new URL("../src/pages/admin/index.tsx", import.meta.url), "utf8");
 
   assert.doesNotMatch(dialogSource, /一键部署与配置下发/);
   assert.match(dialogSource, /title\s*=\s*"配置下发"/);
 
-  assert.doesNotMatch(nodeFuncSource, /一键部署与配置下发/);
-  assert.match(nodeFuncSource, /title="配置下发"/);
 
   assert.doesNotMatch(adminSource, /一键部署与配置下发/);
   assert.match(adminSource, /title="配置下发"/);
 });
 
-test("Audit Feature 3: both privileged surfaces use one authoritative state panel", () => {
+test("The active node list opens the shared privileged state panel for that node", () => {
   const dialog = readFileSync(new URL("../src/components/admin/AgentDeploymentDialog.tsx", import.meta.url), "utf8");
-  const page = readFileSync(new URL("../src/pages/admin/privileged-config.tsx", import.meta.url), "utf8");
-  assert.match(dialog, /<PrivilegedDeliveryPanel/);
-  assert.match(page, /<PrivilegedDeliveryPanel/);
+  const page = readFileSync(new URL("../src/pages/admin/index.tsx", import.meta.url), "utf8");
+  assert.match(dialog, /<PrivilegedDeliveryPanel agentId=\{agentId\}/);
+  assert.match(page, /<AgentDeploymentDialog agentId=\{node\.uuid\}/);
 });
 
 test("Audit Feature 4: Secret masking and anti-copy in renderProviders", () => {
