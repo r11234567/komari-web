@@ -205,7 +205,8 @@ export function RescueConsole({ agentId }: { agentId?: string }) {
           const access = event.sshAccess;
           if (access) {
             setSSHAccess(access);
-            if (access.expiryMechanism === ExpiryMechanism.NFTABLES_TIMEOUT && access.expiresAt) {
+            if (access.expiresAt && (access.expiryMechanism === ExpiryMechanism.NFTABLES_TIMEOUT ||
+              access.expiryMechanism === ExpiryMechanism.IPSET_TIMEOUT)) {
               setHelperStatus((current) =>
                 current && (access.granted || current.sshAccess?.grantId === access.grantId)
                   ? { ...current, sshAccess: access, sshRevokePending: Boolean(access.granted && current.sshRevokePending) }
@@ -353,7 +354,10 @@ export function RescueConsole({ agentId }: { agentId?: string }) {
   const sshHelpURL = temporarySSHHelpURL(i18n.resolvedLanguage || i18n.language || "en", diagnosticCode);
   const resultLines = [];
   if (diagnosticCode) {
-    resultLines.push(`${t(helperStatus?.sshWindowSupported ? "rescue.ssh_not_configured" : "rescue.ssh_upgrade")} [${diagnosticCode}]`);
+    const explanation = diagnosticCode === "SSH_UFW_IPSET_MISSING"
+      ? t("rescue.ssh_ufw_ipset_missing")
+      : t(helperStatus?.sshWindowSupported ? "rescue.ssh_not_configured" : "rescue.ssh_upgrade");
+    resultLines.push(`${explanation} [${diagnosticCode}]`);
     if (diagnostic?.message) resultLines.push(diagnostic.message);
   }
   if (session?.error) resultLines.push(session.error.message);

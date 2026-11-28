@@ -2133,6 +2133,7 @@
     "ssh_source": "Alamat IP sumber",
     "ssh_replace": "Ganti izin SSH sementara",
     "ssh_not_configured": "Titik akses SSH sementara belum siap.",
+    "ssh_ufw_ipset_missing": "UFW aktif. Instal ipset pada node ini, lalu jalankan kembali penyiapan SSH sementara.",
     "ssh_docs": "Pengaturan dan pemecahan masalah SSH sementara",
     "ssh_nat_hint": "Panel mengisi IP sumber yang terlihat. Jika perangkat SSH memakai jaringan atau VPN lain, periksa IPv4 publiknya. Gunakan curl.exe di Windows PowerShell.",
     "ssh_upgrade": "Perbarui helper penyelamatan untuk mengaktifkan SSH sementara.",

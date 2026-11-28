@@ -2147,6 +2147,7 @@
     "ssh_source": "來源 IP 位址",
     "ssh_replace": "取代臨時 SSH 授權",
     "ssh_not_configured": "臨時 SSH 接入點尚未就緒。",
+    "ssh_ufw_ipset_missing": "UFW 已啟用。請在此節點安裝 ipset，再執行臨時 SSH 設定。",
     "ssh_docs": "臨時 SSH 設定與排查",
     "ssh_nat_hint": "預設填入面板看到的來源 IP。SSH 用戶端若使用不同的網路或 VPN，請在該裝置查詢出口 IPv4。Windows PowerShell 請使用 curl.exe。",
     "ssh_upgrade": "請升級救援助手以啟用臨時 SSH。",
