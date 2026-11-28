@@ -4,6 +4,7 @@ import test from "node:test";
 import { alertKinds } from "../src/utils/notificationRouting.ts";
 import { rescueSpecDigest } from "../src/utils/credentialAction.ts";
 import { temporarySSHHelpURL } from "../src/utils/temporarySSHHelp.ts";
+import { forkReadmeRawURL, forkReadmeRelativeURL, forkReadmeURL } from "../src/utils/forkDocumentation.ts";
 
 type Catalog = { [key: string]: string | Catalog };
 
@@ -28,6 +29,18 @@ const pages = [
   "pages/admin/settings/notification.tsx",
   "api/credentialLifecycle.ts",
 ];
+
+test("the sidebar and README resolve to the published panel fork", () => {
+  const { menu } = JSON.parse(readFileSync(new URL("../src/config/menuConfig.json", import.meta.url), "utf8"));
+  const docs = menu.find((item: { labelKey: string }) => item.labelKey === "common.documentation");
+  assert.equal(docs.path, "https://github.com/r11234567/komari/blob/main/docs/README.md");
+  assert.equal(docs.newTab, true);
+  assert.equal(docs.bottom, true);
+  assert.equal(forkReadmeRelativeURL("docs/README.md", false), docs.path);
+  assert.equal(forkReadmeRelativeURL("README_zh-cn.md", false), forkReadmeURL.replace("README.md", "README_zh-cn.md"));
+  assert.equal(forkReadmeRelativeURL("docs/assets/icon.png", true), forkReadmeRawURL.replace("README.md", "docs/assets/icon.png"));
+  assert.equal(forkReadmeRelativeURL("https://example.com", false), "https://example.com");
+});
 
 test("temporary SSH help follows the UI language and opens the matching diagnosis", () => {
   const root = "https://github.com/r11234567/komari/blob/main/docs/guides/operations/";

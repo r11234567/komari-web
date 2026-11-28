@@ -16,6 +16,7 @@ export default defineConfig({
       "react", "react-dom", "react-dom/client", "@radix-ui/themes", "recharts",
       "@xterm/addon-fit", "@xterm/addon-search", "@xterm/addon-web-links",
       "@xterm/xterm", "i18next", "react-i18next", "sonner", "lucide-react", "dompurify",
+      "react-markdown", "remark-gfm",
     ],
     holdUntilCrawlEnd: true,
   },

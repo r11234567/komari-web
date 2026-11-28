@@ -13,6 +13,7 @@ import { ListAgentsResponseSchema } from "@komari/proto/komari/browser/v1/browse
 import PluginPackageManager from "../../../src/components/admin/PluginPackageManager";
 import ApiTokenManager from "../../../src/components/admin/ApiTokenManager";
 import { HistoryExportCard } from "../../../src/components/admin/HistoryExportCard";
+import AboutPage from "../../../src/pages/admin/about";
 import { AccountProvider } from "../../../src/contexts/AccountContext";
 import { ConnectProvider } from "../../../src/contexts/ConnectContext";
 import { NodeListProvider } from "../../../src/contexts/NodeListContext";
@@ -51,6 +52,6 @@ if (screen === "exports") await import("../../../src/global.css");
 createRoot(document.getElementById("root")!).render(<Theme><div style={{ maxWidth: 1000, margin: "32px auto" }}>
   {screen === "exports" ? (
     <ConnectProvider><AccountProvider><NodeListProvider><HistoryExportCard /></NodeListProvider></AccountProvider></ConnectProvider>
-  ) : screen === "tokens" ? <ApiTokenManager /> : <PluginPackageManager compact onChanged={() => {}} />}
+  ) : screen === "tokens" ? <ApiTokenManager /> : screen === "about" ? <AboutPage /> : <PluginPackageManager compact onChanged={() => {}} />}
 </div></Theme>);
 if (params.has("open")) setTimeout(() => document.querySelector<HTMLButtonElement>("button")?.click(), 500);
