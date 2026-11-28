@@ -92,8 +92,7 @@ jobs:
           git rev-parse HEAD > ci-artifacts/source-commit.txt
           sha256sum package-lock.json > ci-artifacts/dependencies.sha256
       - name: Real component save, verification scope, selected machine and no polling
-        run: bash scripts/ci/run-audit-check.sh credential-components node --import ./tests/credential/register.mjs --test --test-reporter=tap
-          tests/credential/components.test.ts
+        run: bash scripts/ci/run-audit-check.sh credential-components npm run --silent test:credential-components
       - name: Require observed non-skipped component assertions
         if: ${{ !cancelled() }}
         run: bash scripts/ci/run-audit-check.sh credential-evidence python3 scripts/ci/check-credential-lifecycle.py
@@ -101,11 +100,9 @@ jobs:
         if: ${{ !cancelled() }}
         run: bash scripts/ci/run-audit-check.sh credential-negative bash scripts/ci/test-credential-negative.sh
       - name: Actual terminal attachment, per-node locking and cancellation
-        run: bash scripts/ci/run-audit-check.sh workspace-session-components node --import ./tests/workspace/register.mjs --test --test-reporter=tap
-          tests/workspace/components.test.ts
+        run: bash scripts/ci/run-audit-check.sh workspace-session-components npm run --silent test:workspace-components
       - name: Actual unlock portal, live metrics and collected-session lock screen
-        run: bash scripts/ci/run-audit-check.sh workspace-components node --import ./tests/workspace-ui/setup.mjs --import ./tests/workspace-ui/register.mjs
-          --test --test-reporter=tap tests/workspace-ui/components.test.ts
+        run: bash scripts/ci/run-audit-check.sh workspace-components npm run --silent test:workspace-ui
       - name: Require observed component passes without skips
         if: ${{ !cancelled() }}
         run: bash scripts/ci/run-audit-check.sh workspace-evidence python3 scripts/ci/check-workspace-components.py
@@ -144,7 +141,7 @@ jobs:
       - name: Install Chromium on the GitHub runner
         run: bash scripts/ci/run-audit-check.sh chromium-install npx --no-install playwright install --with-deps chromium
       - name: Test 2FA confirmation, actual system clipboard and terminal input
-        run: bash scripts/ci/run-audit-check.sh browser npx --no-install playwright test --config tests/browser/playwright.config.cjs
+        run: bash scripts/ci/run-audit-check.sh browser npm run --silent test:browser
       - name: Retain screenshots, videos, traces, HTML report and console logs
         if: always()
         uses: actions/upload-artifact@v4
