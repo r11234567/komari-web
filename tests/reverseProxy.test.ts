@@ -39,7 +39,7 @@ test("Cloudflare Tunnel mutations forward the proof and cancellation signal", as
 test("orange-cloud Agent setting has a deployment guide and every admin language", () => {
   assert.match(page, /<AgentCloudflareProxySetting \/>/);
   assert.match(page, /updateSettingsWithToast\(\{ agent_cloudflare_proxy: enabled \}, t\)/);
-  assert.match(page, /\/docs\/cloudflare-agent-grpc\.md/);
+  assert.match(page, /\/docs\/guides\/deployment\/cloudflare\.md/);
   for (const filename of localeFiles) {
     const locale = JSON.parse(readFileSync(`src/i18n/locales/${filename}`, "utf8"));
     for (const key of ["agent_cloudflare_proxy", "agent_cloudflare_proxy_help", "agent_cloudflare_proxy_docs"]) {

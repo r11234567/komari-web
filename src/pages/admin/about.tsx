@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import ReactMarkdown from "react-markdown";
+import ReactMarkdown, { defaultUrlTransform } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import "github-markdown-css/github-markdown.css";
 import Loading from "@/components/loading";
@@ -9,17 +9,25 @@ import { SegmentedControl } from "@radix-ui/themes";
 import { Apache2_LICENSE, MIT_LICENSE } from "@/utils/field";
 import { getEula } from "@/utils/eula";
 import { SettingCardCollapse } from "@/components/admin/SettingCard";
+import { forkReadmeRawURL, forkReadmeRelativeURL, forkReadmeURL } from "@/utils/forkDocumentation";
 
 export default function AboutPage() {
-  const [markdown, setMarkdown] = useState("");
+  const [markdown, setMarkdown] = useState<string | null>(null);
   const { t, i18n } = useTranslation();
   const [view, setView] = useState("open_source");
   useEffect(() => {
-    fetch(
-      "https://raw.githubusercontent.com/komari-monitor/komari/refs/heads/main/README.md"
-    )
-      .then((res) => res.text())
-      .then(setMarkdown);
+    const controller = new AbortController();
+    fetch(forkReadmeRawURL, { signal: controller.signal })
+      .then(async (res) => {
+        if (!res.ok) throw new Error("Could not load the fork README");
+        const text = await res.text();
+        if (!text.trim()) throw new Error("Empty fork README");
+        if (!controller.signal.aborted) setMarkdown(text);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setMarkdown("");
+      });
+    return () => controller.abort();
   }, []);
 
   const open_source_licenses = {
@@ -183,14 +191,17 @@ export default function AboutPage() {
                   {markdown ? (
                     <ReactMarkdown
                       remarkPlugins={[remarkGfm]}
-                      children={markdown}
-                    />
+                      urlTransform={(url, key) => {
+                        const safe = defaultUrlTransform(url);
+                        return safe ? forkReadmeRelativeURL(safe, key === "src") : "";
+                      }}
+                    >{markdown}</ReactMarkdown>
                   ) : (
-                    <Loading />
+                    markdown === null && <Loading />
                   )}
                 </div>
                 <a
-                  href="https://github.com/komari-monitor/komari/blob/main/README.md"
+                  href={forkReadmeURL}
                   target="_blank"
                   rel="noreferrer"
                   className="flex flex-row gap-2 text-sm items-center"

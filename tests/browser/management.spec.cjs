@@ -1,5 +1,25 @@
 const { test, expect } = require('@playwright/test');
 
+test('About shows the fork README, resolves relative links and keeps a direct fallback', async ({ page }) => {
+  const raw = 'https://raw.githubusercontent.com/r11234567/komari/main/README.md';
+  const github = 'https://github.com/r11234567/komari/blob/main/';
+  let available = true;
+  await page.route(raw, route => available
+    ? route.fulfill({ contentType: 'text/markdown', body: '# Komari fork\n\n[Documentation](docs/README.md)' })
+    : route.fulfill({ status: 503 }));
+  const location = '/tests/browser/fixtures/management.html?screen=about&lng=en';
+  await page.goto(location);
+  await page.getByRole('radio', { name: 'Readme', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Komari fork' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Documentation' })).toHaveAttribute('href', github + 'docs/README.md');
+  await expect(page.locator(`a[href="${github}README.md"]`)).toBeVisible();
+  available = false;
+  await page.reload();
+  await page.getByRole('radio', { name: 'Readme', exact: true }).click();
+  await expect(page.locator(`a[href="${github}README.md"]`)).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Komari fork' })).toHaveCount(0);
+});
+
 test('CSV export explains a missing worker and enables the responsive form after refresh', async ({ page }, testInfo) => {
   const backendDiagnostic = 'strict background export worker unavailable; configure the isolated Linux worker with a verified CPU cap';
   let detected = false;
@@ -27,7 +47,7 @@ test('CSV export explains a missing worker and enables the responsive form after
   const status = card.getByRole('status');
   const refresh = card.getByRole('button', { name: '刷新任务列表', exact: true });
   await expect(status).toHaveText('CSV 导出 Worker 未安装或未启动');
-  await expect(card.getByRole('link', { name: '安装文档' })).toHaveAttribute('href', 'https://github.com/r11234567/komari/blob/main/docs/background-csv-worker.md');
+  await expect(card.getByRole('link', { name: '安装文档' })).toHaveAttribute('href', 'https://github.com/r11234567/komari/blob/main/docs/guides/operations/history-export.md');
   await expect(card).not.toContainText(backendDiagnostic);
   await expect(submit).toBeDisabled();
   await expect(card.getByRole('combobox').first()).toHaveText('Fixture node');

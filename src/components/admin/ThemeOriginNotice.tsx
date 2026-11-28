@@ -13,7 +13,7 @@ export default function ThemeOriginNotice({ split, shared }: { split: boolean; s
           <>
             {t(shared ? "theme.shared_origin_enabled" : "theme.shared_origin_notice")}{" "}
             <a
-              href="https://github.com/r11234567/komari/blob/main/docs/security/public-theme-origin.md"
+              href="https://github.com/r11234567/komari/blob/main/docs/guides/deployment/public-theme-origin.md"
               target="_blank"
               rel="noreferrer"
               className="underline"

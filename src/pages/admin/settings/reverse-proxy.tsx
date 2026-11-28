@@ -134,7 +134,7 @@ function AgentCloudflareProxySetting() {
       </SettingCard.Action>
       <a
         className="self-start text-sm text-[var(--accent-11)] underline"
-        href="https://github.com/r11234567/komari/blob/main/docs/cloudflare-agent-grpc.md"
+        href="https://github.com/r11234567/komari/blob/main/docs/guides/deployment/cloudflare.md"
         target="_blank"
         rel="noreferrer"
       >
