@@ -11,7 +11,7 @@ type Retention = { resource_hours: number; ping_hours: number; worker_available:
 const modes: ExportMode[] = ["summary", "raw", "sample30s"];
 const categories = ["resource", "network", "latency", "all"];
 const algorithms = ["avg", "min", "max", "sum", "count", "p95", "stddev"];
-const workerInstallDocs = "https://github.com/r11234567/komari/blob/main/docs/background-csv-worker.md";
+const workerInstallDocs = "https://github.com/r11234567/komari/blob/main/docs/guides/operations/history-export.md";
 
 function displayTime(value:string, fallback:string) { return value && !value.startsWith("0001-") ? value : fallback; }
 

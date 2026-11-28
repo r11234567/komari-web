@@ -1,3 +1,5 @@
+import { forkDocumentURL } from "./forkDocumentation.ts";
+
 const diagnosticCodes = new Set([
   "SSH_CONFIG_MISSING",
   "SSH_CONFIG_INVALID",
@@ -14,5 +16,5 @@ export function temporarySSHHelpURL(language: string, code?: string): string {
   const section = code && diagnosticCodes.has(code)
     ? code.toLowerCase()
     : chinese ? "申请并验证" : "request-and-confirm-access";
-  return `https://github.com/r11234567/komari/blob/main/docs/${filename}#${section}`;
+  return forkDocumentURL(`guides/operations/${filename}#${section}`);
 }

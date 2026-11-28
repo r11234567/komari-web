@@ -27,7 +27,7 @@ test('CSV export explains a missing worker and enables the responsive form after
   const status = card.getByRole('status');
   const refresh = card.getByRole('button', { name: '刷新任务列表', exact: true });
   await expect(status).toHaveText('CSV 导出 Worker 未安装或未启动');
-  await expect(card.getByRole('link', { name: '安装文档' })).toHaveAttribute('href', 'https://github.com/r11234567/komari/blob/main/docs/background-csv-worker.md');
+  await expect(card.getByRole('link', { name: '安装文档' })).toHaveAttribute('href', 'https://github.com/r11234567/komari/blob/main/docs/guides/operations/history-export.md');
   await expect(card).not.toContainText(backendDiagnostic);
   await expect(submit).toBeDisabled();
   await expect(card.getByRole('combobox').first()).toHaveText('Fixture node');

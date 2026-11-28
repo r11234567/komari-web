@@ -194,7 +194,7 @@
     },
     {
       "labelKey": "common.documentation",
-      "path": "https://komari-document.pages.dev/",
+      "path": "https://github.com/r11234567/komari/blob/main/docs/README.md",
       "icon": "Book",
       "newTab": true,
       "bottom": true

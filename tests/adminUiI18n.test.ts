@@ -30,7 +30,7 @@ const pages = [
 ];
 
 test("temporary SSH help follows the UI language and opens the matching diagnosis", () => {
-  const root = "https://github.com/r11234567/komari/blob/main/docs/";
+  const root = "https://github.com/r11234567/komari/blob/main/docs/guides/operations/";
   for (const locale of ["zh_CN", "zh-TW"]) {
     assert.equal(temporarySSHHelpURL(locale, "SSH_CONFIG_MISSING"), `${root}temporary-ssh.zh-CN.md#ssh_config_missing`);
   }

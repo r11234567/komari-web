@@ -52,3 +52,9 @@ fixtures run in GitHub Actions. The repositories pin a released
 `komari-proto` tag; generated files are not edited in the frontend or theme.
 During the compatibility window, verify both the current default theme and a v1
 manifest without `schemaVersion` before publishing.
+
+## 主题清单和打包
+
+从 [komari-theme.json](../../komari-theme.json) 起步。配置类型 `managed` 用字段数组生成设置界面；`raw` 提供该主题设置界面所用的 HTML；`redirect` 指站内路径，按部署 base 解析。使用 [build-theme.sh](../../build-theme.sh) 或 `npm run build`，包中保留 theme manifest 和生成文件。管理后台生成物经面板嵌入，不能作为公开主题上传。
+
+从面板[主题部署](https://github.com/r11234567/komari/blob/main/docs/guides/integrations/themes.md)核对 API 和源隔离。
