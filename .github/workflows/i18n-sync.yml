@@ -22,15 +22,17 @@ jobs:
           persist-credentials: true
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5
         with:
-          node-version: '20'
+          node-version-file: .node-version
           cache: 'npm'
+
+      - name: Set up the repository npm version
+        run: npm install --global "npm@$(cat .npm-version)"
 
       - name: Install dependencies
         shell: bash
-        run: |
-          npm ci --no-audit --no-fund || npm i --no-audit --no-fund
+        run: npm ci --no-audit --no-fund
 
       - name: Run i18n sync
         env:

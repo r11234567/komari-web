@@ -11,9 +11,9 @@ module.exports = defineConfig({
   expect: { timeout: 10000 },
   reporter: [
     ['list'],
-    ['html', { outputFolder: 'playwright-report', open: 'never' }],
-    ['json', { outputFile: 'ci-artifacts/browser-results.json' }],
-    ['junit', { outputFile: 'ci-artifacts/browser-junit.xml' }],
+    ['html', { outputFolder: path.join(repoRoot, 'playwright-report'), open: 'never' }],
+    ['json', { outputFile: path.join(repoRoot, 'ci-artifacts/browser-results.json') }],
+    ['junit', { outputFile: path.join(repoRoot, 'ci-artifacts/browser-junit.xml') }],
   ],
   use: {
     browserName: 'chromium',
