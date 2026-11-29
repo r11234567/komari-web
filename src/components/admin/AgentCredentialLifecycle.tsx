@@ -34,6 +34,8 @@ export default function AgentCredentialLifecycle() {
     try {
       const result = await loadCredentialLifecycle(page, controller.signal);
       if (controller.signal.aborted) return;
+      const lastPage = Math.max(1, Math.ceil(result.total / result.page_size));
+      if (page > lastPage) { setData(undefined); setPage(lastPage); return; }
       setData(result); setPolicy({ ...result.policy }); setError("");
     } catch (cause) {
       if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : String(cause));
@@ -82,8 +84,8 @@ export default function AgentCredentialLifecycle() {
           <Table.ColumnHeaderCell>{t("agent_credentials.absolute_and_grace")}</Table.ColumnHeaderCell>
           <Table.ColumnHeaderCell>{t("common.action")}</Table.ColumnHeaderCell>
         </Table.Row></Table.Header>
-        <Table.Body>{data?.credentials.map(agent => <Table.Row key={agent.agent_id}>
-          <Table.Cell><Flex direction="column" gap="1"><Text weight="medium">{agent.name || agent.agent_id}</Text><Text size="1" color="gray">{agent.agent_id}</Text><Badge color={agent.status === "revoked" || agent.status === "expired" ? "red" : agent.status === "expiring" ? "orange" : "green"}>{t("agent_credentials.status_" + agent.status, { defaultValue: agent.status })}</Badge><Text size="1">{t("agent_credentials.version", { generation: agent.generation, protocol: agent.protocol || 1 })}</Text></Flex></Table.Cell>
+        <Table.Body>{data?.credentials.filter(agent => agent.status !== "revoked").map(agent => <Table.Row key={agent.agent_id}>
+          <Table.Cell><Flex direction="column" gap="1"><Text weight="medium">{agent.name || agent.agent_id}</Text><Text size="1" color="gray">{agent.agent_id}</Text><Badge color={agent.status === "expired" ? "red" : agent.status === "expiring" ? "orange" : "green"}>{t("agent_credentials.status_" + agent.status, { defaultValue: agent.status })}</Badge><Text size="1">{t("agent_credentials.version", { generation: agent.generation, protocol: agent.protocol || 1 })}</Text></Flex></Table.Cell>
           <Table.Cell><Text as="p" size="2">{date(agent.last_refresh_at, locale)}</Text><Text size="2">{date(agent.idle_expires_at, locale)}</Text></Table.Cell>
           <Table.Cell><Text as="p" size="2">{date(agent.absolute_expires_at, locale)}</Text><Text size="2" color="gray">{date(agent.migration_grace_until, locale)}</Text></Table.Cell>
           <Table.Cell><Button variant="soft" disabled={!agent.can_reapprove || loading || !!action} onClick={() => setAction({ kind: "reapprove", agent: { ...agent } })}>{t("agent_credentials.verify_reapprove")}</Button></Table.Cell>

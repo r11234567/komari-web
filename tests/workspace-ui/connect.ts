@@ -2,7 +2,10 @@ export const streamCalls: {signal:AbortSignal;agentIds:string[]}[]=[];
 type Event={agent?:{agentId:string;status:number;eventId:string};latestReport?:unknown};
 let deliver: ((value:IteratorResult<Event>)=>void)|undefined;
 export function emitStatus(event:Event) { if(!deliver)throw new Error('no live stream waiting');const receive=deliver;deliver=undefined;receive({done:false,value:event}); }
-const clients = {browser:{
+export const connectClients = {browser:{
+  async getAgent({ agentId }: { agentId: string }) {
+    return { agent: { capabilities: { webssh: { available: true }, rootExecution: { available: agentId === 'root-approved' } } } };
+  },
   watchAgentStatus(request:{agentIds:string[]},options:{signal:AbortSignal}) {
    streamCalls.push({signal:options.signal,agentIds:request.agentIds});
    return {
@@ -18,5 +21,5 @@ const clients = {browser:{
    };
   },
  }};
-export function useConnect() { return clients; }
+export function useConnect() { return connectClients; }
 

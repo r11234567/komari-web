@@ -113,15 +113,27 @@ for (const language of ['zh-CN', 'en']) {
     await expect(dialog.getByText(zh ? '已撤销' : 'Revoked', { exact: true })).toBeVisible();
   });
 
-  test(`token revocation needs confirmation without 2FA (${language})`, async ({ page }) => {
+  test(`deleting a token needs confirmation and removes it from the list (${language})`, async ({ page }) => {
     await page.goto(`/tests/browser/fixtures/management.html?screen=tokens&lng=${language}`);
-    await page.getByRole('button', { name: zh ? '撤销' : 'Revoke', exact: true }).click();
+    const remove = { name: zh ? '删除' : 'Delete', exact: true };
+    await page.getByRole('button', remove).click();
     const confirmation = page.getByRole('alertdialog');
     await confirmation.getByRole('button', { name: zh ? '取消' : 'Cancel', exact: true }).click();
     expect(await page.evaluate(() => window.managementAudit.calls)).toEqual([]);
-    await page.getByRole('button', { name: zh ? '撤销' : 'Revoke', exact: true }).click();
-    await confirmation.getByRole('button', { name: zh ? '撤销' : 'Revoke', exact: true }).click();
+    await page.getByRole('button', remove).click();
+    await confirmation.getByRole('button', remove).click();
     await expect.poll(() => page.evaluate(() => window.managementAudit.calls)).toEqual([{ action: 'revoke-token', proof: false }]);
-
+    await expect(page.getByText('Fixture reader', { exact: true })).toHaveCount(0);
+    await expect(page.getByText(zh ? '暂无 API Token。' : 'No API tokens.')).toBeVisible();
   });
 }
+
+test('deleting the last token on page 2 returns to page 1', async ({ page }) => {
+  await page.goto('/tests/browser/fixtures/management.html?screen=tokens&lng=en&paged=1');
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
+  const row = page.getByRole('row', { name: /Fixture reader/ });
+  await row.getByRole('button', { name: 'Delete', exact: true }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Delete', exact: true }).click();
+  await expect(page.getByText('Page 1 · 25 tokens')).toBeVisible();
+  await expect(page.getByText('Reader 25', { exact: true })).toBeVisible();
+});

@@ -7,6 +7,7 @@ registerHooks({
  resolve(specifier,context,next){
   if(specifier==='@/api/connect/workspace')return{url:new URL('./workspace.ts',import.meta.url).href,shortCircuit:true};
   if(specifier==='@/contexts/ConnectContext')return{url:new URL('./connect.ts',import.meta.url).href,shortCircuit:true};
+  if(specifier==='@/api/connect/client')return{url:new URL('./connect.ts',import.meta.url).href,shortCircuit:true};
   if(specifier==='@/api/connect/trustedCredential')return{url:new URL('./trusted.ts',import.meta.url).href,shortCircuit:true};
   if(specifier.startsWith('@/'))specifier=new URL('src/'+specifier.slice(2),root).href;
   if(specifier.startsWith('.')||specifier.startsWith('file:')){

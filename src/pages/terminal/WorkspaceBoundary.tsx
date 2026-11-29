@@ -1,6 +1,7 @@
 import { useEffect, useId, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Button, Card, Code, Flex, Heading, Text, TextField, Theme } from "@radix-ui/themes";
 import { trackWorkspaceActivity, unlockWorkspace, workspaceState } from "@/api/connect/workspace";
+import { connectClients } from "@/api/connect/client";
 import TrustedCredentialVerification from "@/components/TrustedCredentialVerification";
 import * as Dialog from "@radix-ui/react-dialog";
 import { X } from "lucide-react";
@@ -11,10 +12,23 @@ import { useTranslation } from "react-i18next";
 function UnlockDialog({ agentId, appearance }: { agentId: string; appearance?: "light" | "dark" }) {
   const { t } = useTranslation();
   const [username, setUsername] = useState(() => {
-    try { return localStorage.getItem(`workspace-user:${agentId}`) ?? ""; } catch { return ""; }
+    try {
+      const saved = localStorage.getItem(`workspace-user:${agentId}`);
+      return saved && saved !== "root" ? saved : "";
+    } catch { return ""; }
   });
   const [targetUser, setTargetUser] = useState("");
+  const [rootAvailable, setRootAvailable] = useState(false);
   const usernameId = useId();
+  useEffect(() => {
+    const controller = new AbortController();
+    void connectClients.browser.getAgent({ agentId }, { signal: controller.signal }).then(({ agent }) => {
+      if (!controller.signal.aborted) {
+        setRootAvailable(agent?.capabilities?.webssh?.available === true && agent.capabilities.rootExecution?.available === true);
+      }
+    }).catch(() => { /* The usual username entry still works without capability metadata. */ });
+    return () => controller.abort();
+  }, [agentId]);
   return <Dialog.Root open onOpenChange={(open) => { if (!open) workspaceState.cancel(agentId); }}>
     <Dialog.Portal>
       <Theme asChild appearance={appearance} hasBackground={false}>
@@ -41,10 +55,22 @@ function UnlockDialog({ agentId, appearance }: { agentId: string; appearance?: "
                     <TextField.Root id={usernameId} autoFocus autoComplete="username" disabled={Boolean(targetUser)} value={username} onChange={(event) => setUsername(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && username.trim() && !targetUser) { event.preventDefault(); setTargetUser(username.trim()); } }} placeholder={t("terminal.workspace_user_placeholder")} />
                     <Text size="1" color="gray">{t("terminal.workspace_identity_hint")}</Text>
                   </Flex>
-                  {targetUser ? <TrustedCredentialVerification purpose={CredentialPurpose.UNLOCK_WORKSPACE} resource={workspaceCredentialResource(agentId, targetUser)} onAuthorized={async (token, signal) => {
-                    await unlockWorkspace(agentId, targetUser, token, signal);
-                    try { localStorage.setItem(`workspace-user:${agentId}`, targetUser); } catch { /* Optional account preference. */ }
-                  }} /> : <Button type="button" disabled={!username.trim()} onClick={() => setTargetUser(username.trim())}>{t("terminal.workspace_verify_unlock")}</Button>}
+                  {targetUser ? (
+                    <>
+                      <Text size="2">{t("terminal.workspace_verify_account")} <Code>{targetUser}</Code></Text>
+                      <TrustedCredentialVerification key={targetUser} purpose={CredentialPurpose.UNLOCK_WORKSPACE} resource={workspaceCredentialResource(agentId, targetUser)} onAuthorized={async (token, signal) => {
+                        await unlockWorkspace(agentId, targetUser, token, signal);
+                        if (targetUser !== "root") {
+                          try { localStorage.setItem(`workspace-user:${agentId}`, targetUser); } catch { /* Optional account preference. */ }
+                        }
+                      }} />
+                    </>
+                  ) : (
+                    <Flex gap="2" wrap="wrap">
+                      <Button type="button" disabled={!username.trim()} onClick={() => setTargetUser(username.trim())}>{t("terminal.workspace_verify_unlock")}</Button>
+                      {rootAvailable && <Button type="button" color="amber" variant="soft" onClick={() => setTargetUser("root")}>{t("terminal.workspace_login_root")}</Button>}
+                    </Flex>
+                  )}
                   <Flex justify="end" gap="3" wrap="wrap">
                     {targetUser && <Button type="button" variant="soft" color="gray" onClick={() => setTargetUser("")}>{t("terminal.workspace_change_user")}</Button>}
                     <Button type="button" variant="soft" color="gray" onClick={() => workspaceState.cancel(agentId)}>{t("common.cancel")}</Button>

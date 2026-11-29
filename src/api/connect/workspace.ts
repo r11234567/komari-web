@@ -40,7 +40,7 @@ export function lockWorkspace(agentId: string, reopen = false) {
   if (grant) peers?.lock(agentId);
   if (grant) void client.lockWorkspace({ grantToken: grant.token }).catch(() => {});
   for (const [id, session] of sessions) { if (session.agentId === agentId) sessions.delete(id); }
-  if (reopen) void ensureWorkspace(agentId).catch(() => {});
+  if (reopen) workspaceState.requestUnlock(agentId);
 }
 export async function workspaceAccess(agentId: string, signal: AbortSignal) {
   const grant = await ensureWorkspace(agentId, signal);

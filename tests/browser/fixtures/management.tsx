@@ -35,11 +35,16 @@ connectClients.plugin.decidePluginPackage = async request => {
   row.revoked = true; row.status = "revoked";
   return {} as Awaited<ReturnType<typeof connectClients.plugin.decidePluginPackage>>;
 };
-connectClients.apiToken.listApiTokens = async () => create(ListApiTokensResponseSchema, {
-  total: 1, page: 1,
-  tokens: [{ id: "synthetic-token", name: "Fixture reader", scopes: ["nodes:read"], allAgents: true,
-    expiresAt: { seconds: 2000000000n }, revokedAt: state.tokenRevoked ? { seconds: 1793680000n } : undefined }],
-});
+const pagedTokens = params.has("paged");
+connectClients.apiToken.listApiTokens = async request => {
+  const page = request.page ?? 1;
+  const token = { id: "synthetic-token", name: "Fixture reader", scopes: ["nodes:read"], allAgents: true, expiresAt: { seconds: 2000000000n } };
+  const firstPage = Array.from({ length: 25 }, (_, i) => ({ ...token, id: `token-${i}`, name: `Reader ${i + 1}` }));
+  return create(ListApiTokensResponseSchema, {
+    total: (pagedTokens ? 25 : 0) + Number(!state.tokenRevoked), page,
+    tokens: pagedTokens && page === 1 ? firstPage : state.tokenRevoked ? [] : [token],
+  });
+};
 connectClients.browser.listAgents = async () => create(ListAgentsResponseSchema, { agents: [{ agentId: "synthetic-node", name: "Fixture node" }] });
 connectClients.apiToken.revokeApiToken = async request => {
   state.calls.push({ action: "revoke-token", proof: !!request.twoFactor }); state.tokenRevoked = true;
