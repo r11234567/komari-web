@@ -495,14 +495,6 @@
   "copy_success": "クリップボードにコピーされました",
   "current_online": "現在オンライン",
   "current_time": "現在の時間",
-  "database_migration": {
-    "after": "移行後",
-    "before": "移行前",
-    "failed_title": "データベース移行が完了しませんでした",
-    "legacy_full_history": "データベース全体を移行します。移行完了後に領域を一度回収します。",
-    "network_error": "データベース移行サービスに接続できません。",
-    "request_failed": "リクエストに失敗しました。サーバーログを確認して再試行してください。"
-  },
   "database_recovery": {
     "completed_description": "通常のコントロールパネルを再開しています。",
     "completed_title": "データベース接続を復旧しました",

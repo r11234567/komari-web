@@ -13,13 +13,12 @@ import {
 import { toast } from "sonner";
 import Loading from "@/components/loading";
 import { DownloadIcon } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
-import UploadDialog from "@/components/UploadDialog";
+import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import SensitiveActionDialog, { type SensitiveAction } from "@/components/SensitiveActionDialog";
 import { credentialHeader } from "@/api/connect/trustedCredential";
 import { restCredentialResource } from "@/utils/credentialAction";
 import { resolvePublicSiteOrigin } from "@/utils/themeConfiguration";
-import { createChunkUploadTask, type ChunkUploadTask } from "@/lib/chunkUpload";
 import { useSensitiveSetting } from "@/hooks/useSensitiveSetting";
 
 type TemporaryShare = { token: string; expires_at: number };
@@ -48,6 +47,7 @@ async function requestTemporaryShare(
 
 export default function SiteSettings() {
   const { t } = useTranslation();
+  const navigate = useNavigate();
   const { settings, loading, error } = useSettings();
   const sensitiveSetting = useSensitiveSetting();
   const [shareHours, setShareHours] = useState(1);
@@ -84,12 +84,6 @@ export default function SiteSettings() {
     });
   };
 
-  // 恢复备份对话框与上传状态
-  const [restoreOpen, setRestoreOpen] = useState(false);
-  const [restoring, setRestoring] = useState(false);
-  const [restoreProgress, setRestoreProgress] = useState(0);
-  const restoreTaskRef = useRef<ChunkUploadTask | null>(null);
-  useEffect(() => () => restoreTaskRef.current?.cancel(), []);
   const startBackupDownload = () => {
     setSensitiveAction({
       action: "backup:download",
@@ -125,29 +119,6 @@ export default function SiteSettings() {
       },
     });
   };
-  const uploadBackup = (file: File) => {
-    if (restoring) return;
-    if (!file.name.toLowerCase().endsWith(".zip")) { toast.error(t("theme.invalid_file_type")); return; }
-    setSensitiveAction({
-      action: "backup:restore",
-      targets: [],
-      resource: restCredentialResource("POST", "/api/admin/upload/init"),
-      title: t("settings.site.backup_restore"),
-      execute: async (token) => {
-        const task = createChunkUploadTask("/api/admin/upload");
-        restoreTaskRef.current = task;
-        setRestoring(true); setRestoreProgress(0);
-        try {
-          await task.upload("backup", file, setRestoreProgress, { [credentialHeader]: token });
-          toast.success(t("account_settings.upload_success")); setRestoreOpen(false);
-        } catch (error) {
-          if (!(error instanceof DOMException && error.name === "AbortError")) toast.error(String(error));
-        } finally { setRestoring(false); setRestoreProgress(0); restoreTaskRef.current = null; }
-      },
-    });
-  };
-  const cancelRestore = () => restoreTaskRef.current?.cancel();
-
   if (loading) {
     return <Loading />;
   }
@@ -469,35 +440,12 @@ export default function SiteSettings() {
       <SettingCardButton
         title={t("settings.site.backup_restore")}
         description={t("settings.site.backup_restore_description")}
-        onClick={() => setRestoreOpen(true)}
+        onClick={() => navigate("/admin/database-migration")}
         className="km-setting-card"
       >
         {t("common.select")}
       </SettingCardButton>
 
-      {/* 上传备份对话框 */}
-      <UploadDialog
-        open={restoreOpen}
-        onOpenChange={(open) => {
-          if (!open && restoring) {
-            cancelRestore();
-            return;
-          }
-          setRestoreOpen(open);
-        }}
-        title={t("settings.site.backup_restore")}
-        description={t("settings.site.backup_restore_description")}
-        accept=".zip"
-        dragDropText={t("theme.drag_drop")}
-        clickToBrowseText={t("theme.or_click_to_browse")}
-        hintText={t("theme.zip_files_only")}
-        uploading={restoring}
-        progress={restoreProgress}
-        cancelUploadLabel={t("common.cancel")}
-        onCancelUpload={cancelRestore}
-        onFileSelected={(file) => uploadBackup(file)}
-        closeLabel={t("common.cancel")}
-      />
       <SensitiveActionDialog request={sensitiveAction} onClose={() => setSensitiveAction(null)} />
       <SensitiveActionDialog request={sensitiveSetting.request} onClose={sensitiveSetting.close} />
     </>

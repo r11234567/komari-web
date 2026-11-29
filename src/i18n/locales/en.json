@@ -602,13 +602,35 @@
   "copy_success": "Copied!",
   "current_online": "Current Online",
   "current_time": "Current Time",
-  "database_migration": {
-    "after": "After migration",
-    "before": "Before migration",
-    "failed_title": "Database migration did not finish",
-    "legacy_full_history": "Migrate the entire database. Space is reclaimed once after migration.",
-    "network_error": "Unable to connect to the database migration service.",
-    "request_failed": "The request failed. Check the server logs and try again."
+  "migration_center": {
+    "title": "Database migration",
+    "description": "Import a backup and follow its migration progress here.",
+    "source": "Source",
+    "file": "Backup ZIP",
+    "auto_detect": "The server checks the archive and determines the upgrade steps from its contents.",
+    "confirm": "I kept a copy of the source backup and understand this will replace the destination data.",
+    "import": "Import backup",
+    "install": "Back to setup",
+    "admin": "Open control panel",
+    "restarting": "Backup queued. Waiting for Komari to restart. If it is not supervised, restart it manually.",
+    "restore_rejected": "Komari restarted without activating the backup. Check the restore error in the server logs and try again.",
+    "finished": "Migration complete. The control panel is ready.",
+    "detected": "Komari detected pending database work. Progress and any required actions stay on this page.",
+    "unavailable": "The migration service is unavailable. Check the server connection.",
+    "sources": {
+      "komari125": {
+        "name": "Komari 1.2.5",
+        "description": "Export a ZIP from the original panel. Komari can import monitoring records present in the original database."
+      },
+      "upstream": {
+        "name": "Upstream Komari 1.6.2",
+        "description": "Use a backup containing the SQLite monitoring database. This release saves historical summaries; raw samples that were never stored cannot be restored."
+      },
+      "lite": {
+        "name": "nuomiiiii Lite 2.4.0",
+        "description": "Choose a full Lite backup to include SQLite monitoring history. A configuration-only Lite backup does not contain history."
+      }
+    }
   },
   "database_recovery": {
     "completed_description": "The server is starting the normal control panel again.",

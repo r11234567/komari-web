@@ -495,14 +495,6 @@
   "copy_success": "Berhasil disalin!",
   "current_online": "Sedang online",
   "current_time": "Waktu saat ini",
-  "database_migration": {
-    "after": "Setelah migrasi",
-    "before": "Sebelum migrasi",
-    "failed_title": "Migrasi basis data tidak selesai",
-    "legacy_full_history": "Migrasikan seluruh basis data. Ruang direklamasi satu kali setelah migrasi.",
-    "network_error": "Tidak dapat terhubung ke layanan migrasi basis data.",
-    "request_failed": "Permintaan gagal. Periksa log server lalu coba lagi."
-  },
   "database_recovery": {
     "completed_description": "Server sedang memulai kembali panel kontrol normal.",
     "completed_title": "Koneksi basis data pulih",

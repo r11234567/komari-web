@@ -495,14 +495,6 @@
   "copy_success": "已複製到剪貼簿",
   "current_online": "當前線上",
   "current_time": "當前時間",
-  "database_migration": {
-    "after": "遷移後",
-    "before": "遷移前",
-    "failed_title": "資料庫遷移未完成",
-    "legacy_full_history": "完整遷移資料庫，遷移完成後會回收一次空間。",
-    "network_error": "無法連線資料庫遷移服務。",
-    "request_failed": "請求失敗，請檢查服務日誌後重試。"
-  },
   "database_recovery": {
     "completed_description": "伺服器正在重新啟動一般控制檯。",
     "completed_title": "資料庫連線已恢復",

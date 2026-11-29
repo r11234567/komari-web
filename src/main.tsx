@@ -11,7 +11,7 @@ import {
 } from "./contexts/ThemeContext";
 import { useLocalStorage } from "./hooks/useLocalStorage";
 import { useSystemTheme } from "./hooks/useSystemTheme";
-import { BrowserRouter } from "react-router-dom";
+import { BrowserRouter, useLocation } from "react-router-dom";
 // Ensure i18n is initialized before any component renders
 import "./i18n/config";
 import ErrorBoundary from "./components/ErrorBoundary";
@@ -27,7 +27,7 @@ import { Toaster } from "./components/ui/sonner";
 import { NodeListProvider } from "./contexts/NodeListContext";
 import { ConnectProvider } from "./contexts/ConnectContext";
 const App = () => {
-  const restrictedPath = window.location.pathname.replace(/\/$/, "");
+  const restrictedPath = useLocation().pathname.replace(/\/$/, "");
   const isRestrictedGuideRoute = [
     "/admin/database-migration",
     "/admin/update/1.2.7",

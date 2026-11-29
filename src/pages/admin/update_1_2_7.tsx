@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Button,
   Callout,
-  Container,
   Dialog,
   Flex,
   Heading,
@@ -23,7 +22,6 @@ import {
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
-import GuideHeader from "@/components/GuideHeader";
 import RestrictedLoginDialog from "@/components/RestrictedLoginDialog";
 import { SettingCard, SettingCardLabel } from "@/components/admin/SettingCard";
 
@@ -189,12 +187,6 @@ const Upgrade127 = () => {
     return () => window.clearInterval(timer);
   }, [auth?.logged_in, refreshStatus, status]);
 
-  useEffect(() => {
-    if (status?.state !== "completed") return;
-    const timer = window.setTimeout(() => window.location.replace("/"), 3200);
-    return () => window.clearTimeout(timer);
-  }, [status?.state]);
-
   const summary = status?.summary;
   const sqliteRisk =
     driver === "sqlite" &&
@@ -307,21 +299,7 @@ const Upgrade127 = () => {
   };
 
   return (
-    <main className="min-h-screen bg-[var(--color-background)] text-[var(--gray-12)]">
-      <header
-        className="border-b bg-[var(--color-panel-solid)]"
-        style={{ borderColor: "var(--gray-a5)" }}
-      >
-        <Container size="3" px={{ initial: "4", sm: "6" }} py="3">
-          <GuideHeader />
-        </Container>
-      </header>
-
-      <Container
-        size="3"
-        px={{ initial: "4", sm: "6" }}
-        py={{ initial: "6", sm: "8" }}
-      >
+    <>
         <Flex direction="column" gap="5">
           <div>
             <Heading size="7" weight="bold">
@@ -574,7 +552,6 @@ const Upgrade127 = () => {
             </Flex>
           )}
         </Flex>
-      </Container>
 
       <RestrictedLoginDialog
         auth={auth}
@@ -690,7 +667,7 @@ const Upgrade127 = () => {
           </Flex>
         </Dialog.Content>
       </Dialog.Root>
-    </main>
+    </>
   );
 };
 

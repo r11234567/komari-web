@@ -22,7 +22,7 @@ import {
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import GuideHeader from "@/components/GuideHeader";
-import UploadDialog from "@/components/UploadDialog";
+import { Link } from "react-router-dom";
 import { isSQLiteDSN } from "@/utils/metric";
 
 type APIResponse<T> = {
@@ -58,10 +58,6 @@ export default function Install() {
   );
   const [metricDSN, setMetricDSN] = useState("./data/metrics.db");
   const [busy, setBusy] = useState(false);
-  const [restoreOpen, setRestoreOpen] = useState(false);
-  const [restoring, setRestoring] = useState(false);
-  const [restoreProgress, setRestoreProgress] = useState(0);
-  const [restoreXhr, setRestoreXhr] = useState<XMLHttpRequest | null>(null);
   const [error, setError] = useState("");
   const [ready, setReady] = useState<boolean | null>(null);
 
@@ -115,77 +111,6 @@ export default function Install() {
       setError(reason instanceof Error ? reason.message : t("install.failed"));
       setBusy(false);
     }
-  };
-
-  const restoreBackup = (file: File) => {
-    if (!file.name.toLowerCase().endsWith(".zip")) {
-      setError(t("install.restore_file_type"));
-      return;
-    }
-
-    setError("");
-    setRestoring(true);
-    setRestoreProgress(0);
-    const formData = new FormData();
-    formData.append("backup", file);
-    const xhr = new XMLHttpRequest();
-    setRestoreXhr(xhr);
-
-    xhr.upload.addEventListener("progress", (event) => {
-      if (event.lengthComputable) {
-        setRestoreProgress(Math.round((event.loaded / event.total) * 100));
-      }
-    });
-    xhr.addEventListener("load", () => {
-      if (xhr.status === 413) {
-        setError(t("install.restore_413"));
-        setRestoring(false);
-        setRestoreProgress(0);
-        setRestoreXhr(null);
-        return;
-      }
-      try {
-        const payload: Partial<APIResponse<unknown>> = xhr.responseText
-          ? (JSON.parse(xhr.responseText) as APIResponse<unknown>)
-          : {};
-        if (
-          xhr.status < 200 ||
-          xhr.status >= 300 ||
-          payload.status !== "success"
-        ) {
-          throw new Error(payload.message || `HTTP ${xhr.status}`);
-        }
-        // The server restarts after a successful upload, so retain the progress state.
-        setRestoreXhr(null);
-        window.setTimeout(() => window.location.assign("/"), 5000);
-      } catch (reason) {
-        setError(
-          reason instanceof Error
-            ? reason.message
-            : t("install.restore_failed"),
-        );
-        setRestoring(false);
-        setRestoreProgress(0);
-        setRestoreXhr(null);
-      }
-    });
-    xhr.addEventListener("error", () => {
-      setError(t("install.restore_failed"));
-      setRestoring(false);
-      setRestoreProgress(0);
-      setRestoreXhr(null);
-    });
-    xhr.addEventListener("abort", () => {
-      setRestoring(false);
-      setRestoreProgress(0);
-      setRestoreXhr(null);
-    });
-    xhr.open("POST", "/api/install/restore");
-    xhr.send(formData);
-  };
-
-  const cancelRestore = () => {
-    restoreXhr?.abort();
   };
 
   if (ready === false)
@@ -364,7 +289,7 @@ export default function Install() {
               type="button"
               variant="soft"
               color="gray"
-              disabled={step === 0 || busy || restoring}
+              disabled={step === 0 || busy}
               onClick={() => {
                 setError("");
                 setStep((current) => current - 1);
@@ -376,25 +301,14 @@ export default function Install() {
             {step < 4 ? (
               <Flex gap="3">
                 {step === 0 && (
-                  <Button
-                    type="button"
-                    variant="soft"
-                    disabled={busy || restoring || ready === null}
-                    onClick={() => setRestoreOpen(true)}
-                  >
-                    {restoring ? (
-                      <LoaderCircle size={16} className="animate-spin" />
-                    ) : (
+                  <Button asChild variant="soft">
+                    <Link to="/admin/database-migration">
                       <Upload size={16} />
-                    )}
-                    {t(
-                      restoring
-                        ? "install.restore_restarting"
-                        : "install.restore",
-                    )}
+                      {t("install.restore")}
+                    </Link>
                   </Button>
                 )}
-                <Button type="button" disabled={restoring} onClick={next}>
+                <Button type="button" onClick={next}>
                   {t(step === 0 ? "install.start" : "install.next")}
                   <ArrowRight size={16} />
                 </Button>
@@ -411,23 +325,6 @@ export default function Install() {
             )}
           </Flex>
         </form>
-        <UploadDialog
-          open={restoreOpen}
-          onOpenChange={setRestoreOpen}
-          title={t("install.restore")}
-          description={error || t("install.restore_description")}
-          accept=".zip"
-          dragDropText={t("theme.drag_drop")}
-          clickToBrowseText={t("theme.or_click_to_browse")}
-          hintText={t("theme.zip_files_only")}
-          uploading={restoring}
-          progress={restoreProgress}
-          uploadingText={t("install.restore_restarting")}
-          cancelUploadLabel={t("common.cancel")}
-          onCancelUpload={cancelRestore}
-          onFileSelected={restoreBackup}
-          closeLabel={t("common.cancel")}
-        />
       </Container>
     </main>
   );

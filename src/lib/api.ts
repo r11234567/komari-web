@@ -31,69 +31,6 @@ export interface SettingsResponse {
   [key: string]: any;
 }
 
-type SettingsRestart = {
-  guidePath: string;
-};
-
-const migrationGuideStatusPath = "/api/admin/database-migration/auth";
-const migrationGuidePollInterval = 500;
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function settingsRestartFrom(responseData: unknown): SettingsRestart | undefined {
-  if (!isRecord(responseData) || !isRecord(responseData.data)) {
-    return undefined;
-  }
-
-  const { restart_required: restartRequired, guide_path: guidePath } =
-    responseData.data;
-  if (
-    restartRequired !== true ||
-    typeof guidePath !== "string" ||
-    !guidePath.startsWith("/") ||
-    guidePath.startsWith("//")
-  ) {
-    return undefined;
-  }
-  return { guidePath };
-}
-
-function waitForMigrationGuide(guidePath: string) {
-  let attempts = 0;
-  const maxAttempts = 40;
-  let delay = migrationGuidePollInterval;
-
-  const check = async () => {
-    attempts++;
-    try {
-      const response = await fetch(migrationGuideStatusPath, {
-        cache: "no-store",
-      });
-      if (response.ok) {
-        const payload: unknown = await response.json();
-        if (isRecord(payload) && payload.status === "success") {
-          window.location.replace(guidePath);
-          return;
-        }
-      }
-    } catch {
-      // The previous process may still be stopping or the replacement may not be ready.
-    }
-
-    if (attempts >= maxAttempts) {
-      window.location.replace(guidePath);
-      return;
-    }
-
-    delay = Math.min(2_000, Math.round(delay * 1.2));
-    window.setTimeout(check, delay);
-  };
-
-  window.setTimeout(check, delay);
-}
-
 /**
  * Fetch settings from the API
  * @returns Promise containing the settings data
@@ -139,7 +76,7 @@ export async function getSettings(): Promise<SettingsResponse> {
 export async function updateSettings(
   settings: Partial<SettingsResponse>,
   proof?: { token: string; signal: AbortSignal },
-): Promise<SettingsRestart | undefined> {
+): Promise<void> {
   const response = await fetch("/api/admin/settings", {
     method: "POST",
     headers: {
@@ -166,21 +103,8 @@ export async function updateSettings(
     throw new Error(message);
   }
 
-  let responseData: unknown;
-  try {
-    responseData = await response.json();
-  } catch {
-    return undefined;
-  }
-
-  const restart = settingsRestartFrom(responseData);
-  if (restart) {
-    waitForMigrationGuide(restart.guidePath);
-  } else {
-    cachedSettings = { ...cachedSettings, ...settings };
-    notifySettingsListeners();
-  }
-  return restart;
+  cachedSettings = { ...cachedSettings, ...settings };
+  notifySettingsListeners();
 }
 export async function updateSettingsWithToast(
   settings: Partial<SettingsResponse>,
@@ -188,10 +112,8 @@ export async function updateSettingsWithToast(
   proof?: { token: string; signal: AbortSignal },
 ): Promise<void> {
   try {
-    const restart = await updateSettings(settings, proof);
-    if (!restart) {
-      toast.success(t("settings.settings_saved"));
-    }
+    await updateSettings(settings, proof);
+    toast.success(t("settings.settings_saved"));
   } catch (error) {
     toast.error(t("settings.settings_save_failed") + ": " + error);
     throw error;
@@ -208,7 +130,7 @@ export async function updateSettingsWithToast(
 export async function updateSingleSetting<K extends keyof SettingsResponse>(
   key: K,
   value: SettingsResponse[K]
-): Promise<SettingsRestart | undefined> {
+): Promise<void> {
   return updateSettings({ [key]: value });
 }
 
@@ -290,8 +212,7 @@ export function useSettings() {
     value: SettingsResponse[K]
   ) => {
     try {
-      const restart = await updateSingleSetting(key, value);
-      return restart;
+      await updateSingleSetting(key, value);
     } catch (err) {
       settingsError =
         err instanceof Error ? err.message : `Failed to update ${String(key)}`;
@@ -304,8 +225,7 @@ export function useSettings() {
     newSettings: Partial<SettingsResponse>
   ) => {
     try {
-      const restart = await updateSettings(newSettings);
-      return restart;
+      await updateSettings(newSettings);
     } catch (err) {
       settingsError =
         err instanceof Error ? err.message : "Failed to update settings";
