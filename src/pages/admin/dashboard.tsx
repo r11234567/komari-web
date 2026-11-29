@@ -57,6 +57,7 @@ import {
   type DashboardModuleId,
 } from "@/utils/dashboardSettings";
 import { formatBytes } from "@/utils/unitHelper";
+import { evidenceByteLabel } from "@/utils/trafficEvidence";
 import {
   billingQuery,
   formatBillingMoney,
@@ -382,14 +383,16 @@ export default function AdminDashboard() {
   const trafficTrendAxisWidth = React.useMemo(
     () => dashboardTrafficAxisWidth(
       (trafficTrend ?? []).flatMap((item) => [item.up, item.down]),
+      locale,
     ),
-    [trafficTrend],
+    [trafficTrend, locale],
   );
   const dailyTrafficAxisWidth = React.useMemo(
     () => dashboardTrafficAxisWidth(
       (charts?.traffic.daily ?? []).map((item) => item.billable),
+      locale,
     ),
-    [charts?.traffic.daily],
+    [charts?.traffic.daily, locale],
   );
 
   const renderModule = (module: DashboardModuleId): React.ReactNode => {
@@ -415,17 +418,17 @@ export default function AdminDashboard() {
           <SummaryPanel
             icon={<WalletCards size={18} />}
             label={t("admin_dashboard.today_billable")}
-            value={charts && !charts.traffic.error && !charts.traffic.today_error ? formatBytes(charts.traffic.today_billable) : "-"}
+            value={charts && !charts.traffic.error && !charts.traffic.today_error ? evidenceByteLabel(charts.traffic.today_billable, locale) : "-"}
           >
             {charts && !charts.traffic.error && !charts.traffic.today_error ? (
               <div className="grid grid-cols-2 gap-3">
                 <span className="flex min-w-0 items-center gap-1.5">
                   <ArrowUpFromLine size={14} className="shrink-0 text-[var(--accent-11)]" />
-                  <span className="truncate">{t("admin_dashboard.upload")} {formatBytes(charts.traffic.today_up)}</span>
+                  <span className="truncate">{t("admin_dashboard.upload")} {evidenceByteLabel(charts.traffic.today_up, locale)}</span>
                 </span>
                 <span className="flex min-w-0 items-center justify-end gap-1.5 text-right">
                   <ArrowDownToLine size={14} className="shrink-0 text-[var(--orange-11)]" />
-                  <span className="truncate">{t("admin_dashboard.download")} {formatBytes(charts.traffic.today_down)}</span>
+                  <span className="truncate">{t("admin_dashboard.download")} {evidenceByteLabel(charts.traffic.today_down, locale)}</span>
                 </span>
               </div>
             ) : <span>{chartsError ? t("admin_dashboard.data_unavailable") : t("admin_dashboard.chart_loading")}</span>}

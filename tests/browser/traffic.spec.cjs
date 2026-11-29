@@ -7,7 +7,7 @@ test('the live bar exposes RX, TX and coverage while socket totals stay separate
   await expect(today).toContainText('600 of 72600 seconds covered');
   const bar = page.getByRole('button', { name: /151 MB/ });
   await bar.hover();
-  const detail = page.getByRole('status');
+  const detail = page.getByRole('tooltip');
   await expect(detail).toContainText('71 MB');
   await expect(detail).toContainText('80 MB');
   await expect(detail).toContainText(/600\s*\/\s*600/);
@@ -15,7 +15,30 @@ test('the live bar exposes RX, TX and coverage while socket totals stay separate
   await expect(bar).toHaveAttribute('aria-pressed', 'true');
   await bar.press('Escape');
   await expect(detail).toHaveCount(0);
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Tab');
+  await expect(bar).toBeFocused();
+  await expect(detail).toContainText('151 MB');
   const workload = page.getByRole('row', { name: /gateway.service/ });
   await expect(workload).toContainText('69 MB');
   await expect(workload).toContainText('76 MB');
+});
+
+test.describe('touch', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test('tapping an edge bar keeps its detail inside the chart', async ({ page }) => {
+    await page.goto('/tests/browser/fixtures/traffic.html');
+    const chart = page.getByRole('region', { name: /24.hour/i });
+    const bar = page.getByRole('button', { name: /151 MB/ });
+    const detail = page.getByRole('tooltip');
+    await bar.tap();
+    await expect(detail).toContainText('151 MB');
+    const chartBounds = await chart.boundingBox();
+    const detailBounds = await detail.boundingBox();
+    expect(detailBounds.x).toBeGreaterThanOrEqual(chartBounds.x);
+    expect(detailBounds.x + detailBounds.width).toBeLessThanOrEqual(chartBounds.x + chartBounds.width);
+    await bar.tap();
+    await expect(detail).toHaveCount(0);
+  });
 });

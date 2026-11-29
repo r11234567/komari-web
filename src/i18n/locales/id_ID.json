@@ -1342,6 +1342,7 @@
       "alert_login": "Masuk",
       "alert_ping_loss": "Kehilangan paket",
       "alert_ping_latency": "Latensi",
+      "alert_traffic_usage": "Pengingat penggunaan trafik",
       "alert_traffic_report_daily": "Laporan trafik harian",
       "alert_traffic_report_weekly": "Laporan trafik mingguan",
       "alert_traffic_report_monthly": "Laporan trafik bulanan",

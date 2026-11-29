@@ -21,8 +21,10 @@ export function evidenceBytes(row?: TrafficEvidenceHour) {
 
 export function attributedBytes(row: TrafficEvidenceHour) {
   const observed = evidenceBytes(row);
+  const groups = Object.values(row.attributedServices);
+  if (!groups.length) return undefined;
   let rx = 0n, tx = 0n;
-  for (const bytes of Object.values(row.attributedServices)) {
+  for (const bytes of groups) {
     rx += bytes.rxBytes;
     tx += bytes.txBytes;
   }
@@ -40,7 +42,8 @@ export function observedTotals(rows: readonly TrafficEvidenceHour[]) {
 export function coverageNeedsAttention(coverage?: TrafficEvidenceCoverage) {
   return !!coverage && (coverage.workloadState === "partial" || coverage.workloadState === "unavailable" ||
     coverage.latestIssues.some((issue) =>
-      ["sample_gap", "incomplete_slice", "invalid_ip", "collector_changed", "clock_overlap", "read_error", "peer_detail_limited", "split_default_route"].includes(issue),
+      ["sample_gap", "incomplete_slice", "invalid_ip", "collector_changed", "clock_overlap", "read_error",
+        "peer_detail_limited", "firewall_drops_unavailable", "split_default_route"].includes(issue),
     ));
 }
 
@@ -49,7 +52,8 @@ export function evidenceFresh(through: number, received: number, now: number) {
     now - through <= FRESH_SECONDS && now - received <= FRESH_SECONDS;
 }
 
-export function evidenceByteLabel(count: bigint, locale: string) {
+export function evidenceByteLabel(count: bigint | number, locale: string) {
+  if (typeof count === "number" && (!Number.isFinite(count) || count < 0)) return "—";
   const tiers = [
     [1_000_000_000_000n, "TB"], [1_000_000_000n, "GB"], [1_000_000n, "MB"], [1_000n, "kB"], [1n, "B"],
   ] as const;

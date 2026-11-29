@@ -31,7 +31,7 @@ test("the current bucket renders new evidence and missing hours stay absent", ()
 });
 
 test("raw counters and alert residual cannot enter attribution or mark capture degraded", () => {
-  assert.deepEqual(attributedBytes(row), { rx: 0n, tx: 0n, total: 0n });
+  assert.equal(attributedBytes(row), undefined);
   assert.equal(coverageNeedsAttention(row.coverage), false);
   assert.equal(coverageNeedsAttention({ ...row.coverage!, latestIssues: ["incomplete_slice"] }), true);
   assert.equal(attributedBytes({ ...row, coverage: undefined }), undefined);
