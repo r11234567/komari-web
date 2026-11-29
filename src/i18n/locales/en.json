@@ -75,6 +75,9 @@
       "mixed": "Mixed capture scope in this hour"
     },
     "issues": {
+      "helper_setpriv_unavailable": "Cannot start the restricted collector. Check the system installation of setpriv.",
+      "collector_locked": "Another collector still owns the node's traffic archive.",
+      "interface_unavailable": "The selected interface is no longer available.",
       "helper_failed": "Collector failed to start; check the node log.",
       "peer_capture_unavailable": "Peer capture unavailable; interface counters continue.",
       "workloads_unavailable": "Socket accounting unavailable; interface counters continue.",

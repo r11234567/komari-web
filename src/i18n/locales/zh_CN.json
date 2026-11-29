@@ -75,6 +75,9 @@
       "mixed": "本小时包含不同采集口径"
     },
     "issues": {
+      "helper_setpriv_unavailable": "无法启动受限采集进程，请检查节点是否安装了 setpriv。",
+      "collector_locked": "另一个采集进程仍持有流量存档锁。",
+      "interface_unavailable": "所选网卡已不可用。",
       "helper_failed": "采集器未就绪，请查看节点日志。",
       "peer_capture_unavailable": "对端 IP 采集不可用，网卡计数继续。",
       "workloads_unavailable": "工作负载归属不可用，网卡计数继续。",
