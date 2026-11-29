@@ -1,5 +1,22 @@
 {
   "trafficEvidence": {
+    "interfaceTotal": "網路介面總量",
+    "workloads": "工作負載用量",
+    "workloadNote": "按 socket 統計，與網路介面總量分別計量，涵蓋範圍可能不同。",
+    "noWorkloads": "這段時間沒有工作負載計數。",
+    "triggerWindow": "觸發時段",
+    "triggerVolume": "觸發時的網路流量",
+    "triggerLimit": "觸發門檻（單方向）",
+    "snapshotVolume": "快照期間的總流量",
+    "packetTimes": "留證的首封包／末封包時間",
+    "spansSlices": "跨採樣時段",
+    "unclassified": "未符合診斷地址的流量",
+    "noPeerRetention": "僅記錄用量，未保留對端 IP。",
+    "workloadState": {
+      "healthy": "工作負載採集中",
+      "partial": "工作負載採集受限",
+      "unavailable": "無法採集工作負載"
+    },
     "collecting": "採集中",
     "title": "流量監控",
     "toggle": "啟用流量異常偵測",
@@ -49,6 +66,13 @@
     "observation": "位址是在所選介面觀測到的。NAT、通道和代理可能改變可見的對端。",
     "close": "關閉",
     "reasons": {
+      "legacy_rule": "舊規則 · 用量超過門檻",
+      "usage_high": "流量用量升高",
+      "ingress_unexplained": "嚴重入站突增 · 原因待查",
+      "egress_unexplained": "嚴重出站突增 · 原因待查",
+      "bidirectional_unexplained": "嚴重雙向突增 · 原因待查",
+      "ingress_firewall_drop": "入站突增 · 觀測到防火牆丟棄",
+      "ingress_delivery_suspected": "入站突增 · 疑似未交付",
       "fast_unexplained_ingress": "突發 · 未歸因入站",
       "fast_unexplained_egress": "突發 · 未歸因出站",
       "fast_unexplained_bidirectional": "突發 · 未歸因雙向流量",

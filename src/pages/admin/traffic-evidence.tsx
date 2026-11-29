@@ -7,6 +7,7 @@ import type {
   TrafficEvidenceIncident,
   TrafficEvidencePeer,
 } from "@komari/proto/komari/metrics/v1/metrics_pb";
+import { TrafficEvidencePeerScope } from "@komari/proto/komari/metrics/v1/metrics_pb";
 import { TrafficMonitoringState } from "@komari/proto/komari/report/v1/report_pb";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -26,6 +27,10 @@ function localTime(value: Timestamp | undefined, language: string) {
 function bytes(value: bigint | undefined, language: string) {
   const count = value ?? 0n;
   return <span className="tabular-nums" title={`${count.toLocaleString(language)} B`}>{evidenceByteLabel(count, language)}</span>;
+}
+
+function reasonKey(event: TrafficEvidenceIncident) {
+  return event.peerScope === TrafficEvidencePeerScope.UNSPECIFIED ? "legacy_rule" : event.reason;
 }
 
 function DirectionCells({ value }: { value: TrafficEvidenceBytes | undefined }) {
@@ -77,23 +82,37 @@ function IncidentDetail({ agentId, selected, close, onRead }: { agentId: string;
     return () => controller.abort();
   }, [agentId, metrics, onRead, selected.id]);
   const language = i18n.resolvedLanguage ?? "en";
+  const event = state.row ?? selected;
+  const scope = event.peerScope;
+  const legacy = scope === TrafficEvidencePeerScope.UNSPECIFIED;
   return (
     <Dialog.Root open onOpenChange={(open) => { if (!open) close(); }}>
       <Dialog.Content maxWidth="54rem">
         <Dialog.Title>{t("trafficEvidence.detail")}</Dialog.Title>
         <Dialog.Description size="2" className="mb-4">
-          {t(`trafficEvidence.reasons.${selected.reason}`, { defaultValue: selected.reason })} · {selected.interfaceName} · {selected.sampler}
+          {t(`trafficEvidence.reasons.${reasonKey(event)}`, { defaultValue: event.reason })} · {event.interfaceName} · {event.sampler}
           <br />
-          {localTime(selected.start, language)} – {localTime(selected.end, language)}
+          {localTime(event.start, language)} – {localTime(event.end, language)}
         </Dialog.Description>
         {state.error && <Callout.Root color="red"><Callout.Text>{t(state.row ? "trafficEvidence.readError" : "trafficEvidence.detailError")}</Callout.Text></Callout.Root>}
         {!state.error && !state.row && <p role="status">{t("trafficEvidence.loading")}</p>}
         {state.row && (
           <>
-            <p className="mb-4 text-sm text-muted-foreground">{t("trafficEvidence.observation")}</p>
+            <dl className="mb-4 grid grid-cols-2 gap-3 rounded-md border p-3 text-sm">
+              <div><dt>{t("trafficEvidence.triggerWindow")}</dt><dd>{localTime(event.triggerStart, language)} – {localTime(event.triggeredAt, language)}</dd></div>
+              <div><dt>{t(legacy ? "trafficEvidence.unexplained" : "trafficEvidence.triggerVolume")}</dt><dd>↓ {bytes((event.triggerObserved ?? event.triggerUnexplained)?.rxBytes, language)} · ↑ {bytes((event.triggerObserved ?? event.triggerUnexplained)?.txBytes, language)}</dd></div>
+              {!legacy && <div><dt>{t("trafficEvidence.triggerLimit")}</dt><dd>{bytes(event.triggerLimitBytes, language)}</dd></div>}
+              <div><dt>{t("trafficEvidence.snapshotVolume")}</dt><dd>↓ {bytes(event.observed?.rxBytes, language)} · ↑ {bytes(event.observed?.txBytes, language)}</dd></div>
+              <div><dt>{t("trafficEvidence.packetTimes")}</dt><dd>{localTime(event.firstPacketAt, language)} – {localTime(event.lastPacketAt, language)}</dd></div>
+              <div><dt>{t("trafficEvidence.status")}</dt><dd>{t(!event.complete ? "trafficEvidence.collecting" : event.partial ? "trafficEvidence.partial" : "trafficEvidence.complete")}{event.flowsSpanSlices && ` · ${t("trafficEvidence.spansSlices")}`}</dd></div>
+              {!!event.unclassifiedBytes && <div><dt>{t("trafficEvidence.unclassified")}</dt><dd>{bytes(event.unclassifiedBytes, language)}</dd></div>}
+            </dl>
+            <p className="mb-4 text-sm text-muted-foreground">{t(scope === TrafficEvidencePeerScope.NONE ? "trafficEvidence.noPeerRetention" : "trafficEvidence.observation")}</p>
             <div className="grid gap-6 md:grid-cols-2">
-              <PeerTable label={t("trafficEvidence.ingressSources")} peers={state.row.ingressSources} other={state.row.other?.rxBytes ?? 0n} />
-              <PeerTable label={t("trafficEvidence.egressDestinations")} peers={state.row.egressDestinations} other={state.row.other?.txBytes ?? 0n} />
+              {(legacy || scope === TrafficEvidencePeerScope.BOTH || scope === TrafficEvidencePeerScope.INGRESS) &&
+                <PeerTable label={t("trafficEvidence.ingressSources")} peers={event.ingressSources} other={event.other?.rxBytes ?? 0n} />}
+              {(legacy || scope === TrafficEvidencePeerScope.BOTH || scope === TrafficEvidencePeerScope.EGRESS) &&
+                <PeerTable label={t("trafficEvidence.egressDestinations")} peers={event.egressDestinations} other={event.other?.txBytes ?? 0n} />}
             </div>
           </>
         )}
@@ -127,7 +146,7 @@ function NodeEvidence({ node, selector, onRead }: { node: NodeBasicInfo; selecto
   const refresh = state.refresh;
   const refreshRead = useCallback(() => { refresh(); onRead(); }, [onRead, refresh]);
   const data = state.data;
-  const now = Math.floor(Date.now() / 1_000);
+  const now = Number(data?.serverTime?.seconds ?? Math.floor(Date.now() / 1_000));
   const latest = data?.hours[0];
   const coverage = latest?.coverage;
   const maxBuckets = data?.hourRetentionDays ? data.hourRetentionDays * 24 : 168;
@@ -147,16 +166,18 @@ function NodeEvidence({ node, selector, onRead }: { node: NodeBasicInfo; selecto
         <Badge color={status === "captureUnavailable" || status === "noInterface" ? "amber" : "gray"}>
           {t(`trafficEvidence.monitor.${status}`)}
         </Badge>
-        <span className="font-mono">{coverage?.sampler} {data.monitoring?.interfaceName || coverage?.interfaceName}</span>
-        <Badge color={fresh && coverage && !coverageNeedsAttention(coverage) ? "green" : "amber"}>
-          {t(!coverage ? "trafficEvidence.qualityUnknown" : !fresh ? "trafficEvidence.stale" : coverageNeedsAttention(coverage) ? "trafficEvidence.degraded" : "trafficEvidence.fresh")}
+        <span className="font-mono">{data.monitoring?.sampler || coverage?.sampler} {data.monitoring?.interfaceName || coverage?.interfaceName}</span>
+        {data.monitoring?.reasonCode && <Badge color="amber">{t(`trafficEvidence.issues.${data.monitoring.reasonCode}`, { defaultValue: data.monitoring.reasonCode })}</Badge>}
+        <Badge color={fresh && coverage && !coverageNeedsAttention(coverage) && !data.monitoring?.reasonCode ? "green" : "amber"}>
+          {t(!coverage ? "trafficEvidence.qualityUnknown" : !fresh ? "trafficEvidence.stale" : coverageNeedsAttention(coverage) || data.monitoring?.reasonCode ? "trafficEvidence.degraded" : "trafficEvidence.fresh")}
         </Badge>
         <span>{t("trafficEvidence.observedUntil", { value: localTime(latest?.through, language) })}</span>
         <span>{t("trafficEvidence.receivedAt", { value: localTime(data.lastReportedAt, language) })}</span>
         {coverage && <>
+          {coverage.workloadState ? <span>{t(`trafficEvidence.workloadState.${coverage.workloadState}`, { defaultValue: coverage.workloadState })}</span> :
           <span>{t(!coverage.attributionSources.length ? "trafficEvidence.noAttribution" : coverage.latestIssues.includes("attribution_unavailable") ? "trafficEvidence.attributionFailed" : "trafficEvidence.attributionConfigured")}
             {!!coverage.attributionSources.length && `: ${coverage.attributionSources.map((source) => t(`trafficEvidence.groups.${source}`, { defaultValue: source })).join(", ")}`}
-          </span>
+          </span>}
           <CoverageDetails coverage={coverage} latest />
         </>}
         <Link to="/admin/servers" className="underline">{t("trafficEvidence.monitor.configure")}</Link>
@@ -178,7 +199,7 @@ function NodeEvidence({ node, selector, onRead }: { node: NodeBasicInfo; selecto
                 {data.incidents.map((event) => (
                   <TableRow key={event.id}>
                     <TableCell>{localTime(event.triggeredAt, language)}</TableCell>
-                    <TableCell>{t(`trafficEvidence.reasons.${event.reason}`, { defaultValue: event.reason })} {!event.read && data.hourRetentionDays > 0 && <Badge>{t("trafficEvidence.unread")}</Badge>}</TableCell>
+                    <TableCell>{t(`trafficEvidence.reasons.${reasonKey(event)}`, { defaultValue: event.reason })} {!event.read && data.hourRetentionDays > 0 && <Badge>{t("trafficEvidence.unread")}</Badge>}</TableCell>
                     <DirectionCells value={event.observed} />
                     <TableCell><Badge color={!event.complete ? "blue" : event.partial ? "amber" : "green"}>
                       {t(!event.complete ? "trafficEvidence.collecting" : event.partial ? "trafficEvidence.partial" : "trafficEvidence.complete")}
@@ -215,12 +236,12 @@ export default function TrafficEvidencePage() {
   ), [metrics]);
   const overview = useEvidencePoll(load, 15_000);
   const node = nodeList?.find((row) => row.uuid === selection) ?? nodeList?.[0];
-  const now = Math.floor(Date.now() / 1_000);
+  const now = Number(overview.data?.serverTime?.seconds ?? Math.floor(Date.now() / 1_000));
   const nodes = overview.data?.nodes ?? [];
   const byId = new Map(nodes.map((row) => [row.agentId, row]));
   const enabled = (row: TrafficEvidenceNode) => row.monitoringEnabled || row.monitoring?.state === TrafficMonitoringState.MANUAL ||
     row.monitoring?.state === TrafficMonitoringState.RUNNING;
-  const health = (row: TrafficEvidenceNode) => row.agentOnline && !!row.coverage &&
+  const health = (row: TrafficEvidenceNode) => row.agentOnline && !!row.coverage && !row.monitoring?.reasonCode &&
     (row.monitoring?.state === TrafficMonitoringState.RUNNING || row.monitoring?.state === TrafficMonitoringState.MANUAL) &&
     (!row.monitoring?.interfaceName || row.monitoring.interfaceName === row.coverage.interfaceName) &&
     evidenceFresh(Number(row.dataThrough?.seconds ?? 0n), Number(row.lastReportedAt?.seconds ?? 0n), now) &&

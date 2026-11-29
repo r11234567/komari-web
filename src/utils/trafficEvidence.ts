@@ -1,7 +1,7 @@
 import type { TrafficEvidenceCoverage, TrafficEvidenceHour } from "@komari/proto/komari/metrics/v1/metrics_pb";
 
 export const HOUR = 3_600;
-export const FRESH_SECONDS = 60;
+export const FRESH_SECONDS = 150;
 export const hourStart = (seconds: number) => Math.floor(seconds / HOUR) * HOUR;
 
 export function hourBuckets(rows: TrafficEvidenceHour[], now: number, count: number) {
@@ -26,7 +26,7 @@ export function attributedBytes(row: TrafficEvidenceHour) {
     rx += bytes.rxBytes;
     tx += bytes.txBytes;
   }
-  if (!row.coverage || row.coverage.observationScope === "mixed" || rx > observed.rx || tx > observed.tx || rx < 0n || tx < 0n) return undefined;
+  if (!row.coverage || !["interface_ip", "host_addresses"].includes(row.coverage.observationScope) || rx > observed.rx || tx > observed.tx || rx < 0n || tx < 0n) return undefined;
   return { rx, tx, total: rx + tx };
 }
 
@@ -38,13 +38,14 @@ export function observedTotals(rows: readonly TrafficEvidenceHour[]) {
 }
 
 export function coverageNeedsAttention(coverage?: TrafficEvidenceCoverage) {
-  return coverage?.latestIssues.some((issue) =>
-    ["sample_gap", "incomplete_slice", "invalid_ip", "collector_changed", "clock_overlap", "read_error"].includes(issue),
-  ) ?? false;
+  return !!coverage && (coverage.workloadState === "partial" || coverage.workloadState === "unavailable" ||
+    coverage.latestIssues.some((issue) =>
+      ["sample_gap", "incomplete_slice", "invalid_ip", "collector_changed", "clock_overlap", "read_error", "peer_detail_limited", "split_default_route"].includes(issue),
+    ));
 }
 
 export function evidenceFresh(through: number, received: number, now: number) {
-  return through > 0 && received > 0 && through <= now && received <= now &&
+  return through > 0 && received > 0 && through <= now + 60 && received <= now + 5 &&
     now - through <= FRESH_SECONDS && now - received <= FRESH_SECONDS;
 }
 

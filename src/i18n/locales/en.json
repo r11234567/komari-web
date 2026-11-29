@@ -1,5 +1,22 @@
 {
   "trafficEvidence": {
+    "interfaceTotal": "Interface total",
+    "workloads": "Workloads",
+    "workloadNote": "Socket accounting. These counts are measured separately from the interface and can have different coverage.",
+    "noWorkloads": "No workload counts for this range.",
+    "triggerWindow": "Trigger window",
+    "triggerVolume": "Interface volume at trigger",
+    "triggerLimit": "Trigger limit (per direction)",
+    "snapshotVolume": "Total during snapshot",
+    "packetTimes": "First / last retained packet",
+    "spansSlices": "Crosses sample boundaries",
+    "unclassified": "Traffic outside diagnostic address scope",
+    "noPeerRetention": "Usage event only. No peer IPs were retained.",
+    "workloadState": {
+      "healthy": "Workload accounting active",
+      "partial": "Workload accounting limited",
+      "unavailable": "Workload accounting unavailable"
+    },
     "total": "Total",
     "coverage": "Capture coverage",
     "chart": "24-hour traffic",
@@ -52,11 +69,16 @@
     "degradedNodes": "Delayed or degraded",
     "alertNodes": "Nodes with retained incidents (up to 72 h)",
     "scope": {
+      "interface_counters": "Interface counters",
       "interface_ip": "IP on selected interface",
       "host_addresses": "Configured host addresses only",
       "mixed": "Mixed capture scope in this hour"
     },
     "issues": {
+      "helper_failed": "Collector failed to start; check the node log.",
+      "peer_capture_unavailable": "Peer capture unavailable; interface counters continue.",
+      "workloads_unavailable": "Socket accounting unavailable; interface counters continue.",
+      "split_default_route": "IPv4 and IPv6 use different routes; only the selected interface is counted.",
       "started_mid_hour": "Capture started after the hour began.",
       "sample_gap": "A capture slice is missing.",
       "incomplete_slice": "The sampler did not cover the entire slice.",
@@ -133,6 +155,13 @@
     "observation": "Addresses are observed on the selected interface. NAT, tunnels and proxies can change which peer is visible.",
     "close": "Close",
     "reasons": {
+      "legacy_rule": "Legacy volume rule",
+      "usage_high": "High traffic usage",
+      "ingress_unexplained": "Severe ingress surge · cause unknown",
+      "egress_unexplained": "Severe egress surge · cause unknown",
+      "bidirectional_unexplained": "Severe bidirectional surge · cause unknown",
+      "ingress_firewall_drop": "Ingress surge · firewall drops observed",
+      "ingress_delivery_suspected": "Ingress surge · delivery to sockets uncertain",
       "fast_unexplained_ingress": "Burst · unexplained ingress",
       "fast_unexplained_egress": "Burst · unexplained egress",
       "fast_unexplained_bidirectional": "Burst · unexplained bidirectional traffic",

@@ -12,10 +12,12 @@ const row: TrafficEvidenceHour = {
   observed: octets(71_172_788n, 80_590_468n),
   coverage: { $typeName: "komari.metrics.v1.TrafficEvidenceCoverage", sampler: "ebpf", interfaceName: "eth0",
     coveredSeconds: 60, attributionSources: ["xray"], observationScope: "interface_ip",
-    issues: ["sample_gap", "unmatched_ip"], latestIssues: ["unmatched_ip"], unmatchedIpBytes: 872n, invalidIpBytes: 0n },
+    issues: ["sample_gap", "unmatched_ip"], latestIssues: ["unmatched_ip"], unmatchedIpBytes: 872n, invalidIpBytes: 0n, workloadState: "" },
   services: { xray: octets(88_000_000n) },
   unexplained: octets(1n),
   attributedServices: {},
+  segmentId: "",
+  workloads: {},
   partial: true,
 };
 
@@ -34,7 +36,9 @@ test("raw counters and alert residual cannot enter attribution or mark capture d
   assert.equal(coverageNeedsAttention({ ...row.coverage!, latestIssues: ["incomplete_slice"] }), true);
   assert.equal(attributedBytes({ ...row, coverage: undefined }), undefined);
   assert.equal(attributedBytes({ ...row, coverage: { ...row.coverage!, observationScope: "mixed" } }), undefined);
-  assert.equal(evidenceFresh(now - 61, now - 1, now), false);
+  assert.equal(evidenceFresh(now - 151, now - 1, now), false);
+  assert.equal(evidenceFresh(now - 61, now - 1, now), true);
+  assert.equal(evidenceFresh(now + 1, now + 1, now), true);
   assert.equal(evidenceFresh(now - 59, now - 3, now), true);
 });
 
