@@ -1,4 +1,25 @@
 {
+  "storage_health": {
+    "title": "Storage health",
+    "description": "SQLite reclaim mode and cold archive integrity.",
+    "refresh": "Refresh",
+    "failed": "Could not read storage health.",
+    "primary": "Primary database",
+    "monitoring": "Monitoring database",
+    "incremental": "Incremental",
+    "disabled": "Disabled (free pages remain reusable)",
+    "full": "Full auto-vacuum",
+    "unavailable": "Unavailable or not SQLite",
+    "running": "Checking cold archives…",
+    "scan_failed": "The archive check was interrupted. It will retry; see the server log for details.",
+    "finished": "Last complete check: {{time}}",
+    "pending": "The first cold archive check has not completed.",
+    "issues": "Archive issues found: {{count}}. No files were changed.",
+    "missing": "Missing archive",
+    "corrupt": "Corrupt archive",
+    "orphan": "Archive with no catalog entry",
+    "clean": "No archive issues found."
+  },
   "trafficEvidence": {
     "total": "Total",
     "coverage": "Capture coverage",

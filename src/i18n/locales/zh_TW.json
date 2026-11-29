@@ -1,4 +1,25 @@
 {
+  "storage_health": {
+    "title": "儲存自檢",
+    "description": "查看 SQLite 回收模式及冷歸檔完整性。",
+    "refresh": "重新整理",
+    "failed": "無法讀取儲存自檢結果。",
+    "primary": "主資料庫",
+    "monitoring": "監控資料庫",
+    "incremental": "增量回收",
+    "disabled": "未啟用（空閒頁仍可重用）",
+    "full": "自動全量回收",
+    "unavailable": "無法取得或非 SQLite",
+    "running": "正在巡檢冷歸檔…",
+    "scan_failed": "歸檔巡檢中斷，將自動重試。詳情請查看伺服器日誌。",
+    "finished": "最近一次完整巡檢：{{time}}",
+    "pending": "首次冷歸檔巡檢尚未完成。",
+    "issues": "發現 {{count}} 項歸檔問題。巡檢未更動檔案。",
+    "missing": "歸檔遺失",
+    "corrupt": "歸檔損壞",
+    "orphan": "無目錄記錄的歸檔",
+    "clean": "未發現歸檔問題。"
+  },
   "trafficEvidence": {
     "collecting": "採集中",
     "title": "流量監控",

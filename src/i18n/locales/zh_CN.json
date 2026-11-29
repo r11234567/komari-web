@@ -1,4 +1,25 @@
 {
+  "storage_health": {
+    "title": "存储自检",
+    "description": "查看 SQLite 回收模式及冷归档完整性。",
+    "refresh": "刷新",
+    "failed": "无法读取存储自检结果。",
+    "primary": "主数据库",
+    "monitoring": "监控数据库",
+    "incremental": "增量回收",
+    "disabled": "未启用（空闲页仍可复用）",
+    "full": "自动全量回收",
+    "unavailable": "不可用或非 SQLite",
+    "running": "正在巡检冷归档…",
+    "scan_failed": "归档巡检中断，将自动重试。详情请查看服务端日志。",
+    "finished": "最近一次完整巡检：{{time}}",
+    "pending": "首次冷归档巡检尚未完成。",
+    "issues": "发现 {{count}} 项归档问题。巡检未改动文件。",
+    "missing": "归档缺失",
+    "corrupt": "归档损坏",
+    "orphan": "无目录记录的归档",
+    "clean": "未发现归档问题。"
+  },
   "trafficEvidence": {
     "total": "合计",
     "coverage": "采集覆盖",
