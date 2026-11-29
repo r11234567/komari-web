@@ -2373,6 +2373,7 @@
     "ssh_source": "来源 IP 地址",
     "ssh_replace": "替换临时 SSH 授权",
     "ssh_not_configured": "临时 SSH 接入点未就绪。",
+    "ssh_ufw_ipset_missing": "UFW 已启用。请在此节点安装 ipset，再执行临时 SSH 设置。",
     "ssh_docs": "临时 SSH 配置与排查",
     "ssh_nat_hint": "默认填写面板看到的来源 IP。SSH 客户端走不同网络或 VPN 时，请在客户端查出口 IPv4。Windows PowerShell 请用 curl.exe。",
     "ssh_upgrade": "请升级救援助手以启用临时 SSH。",

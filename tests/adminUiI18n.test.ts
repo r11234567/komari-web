@@ -52,6 +52,10 @@ test("temporary SSH help follows the UI language and opens the matching diagnosi
   }
   assert.equal(temporarySSHHelpURL("zh_CN"), `${root}temporary-ssh.zh-CN.md#申请并验证`);
   assert.equal(temporarySSHHelpURL("en", "UNKNOWN_CODE"), `${root}temporary-ssh.md#request-and-confirm-access`);
+  for (const code of ["SSH_FIREWALL_UNSUPPORTED", "SSH_FIREWALL_CHECK_FAILED", "SSH_UFW_IPSET_MISSING", "SSH_UFW_CHECK_FAILED"]) {
+    assert.equal(temporarySSHHelpURL("zh_CN", code), `${root}temporary-ssh.zh-CN.md#${code.toLowerCase()}`);
+    assert.equal(temporarySSHHelpURL("en", code), `${root}temporary-ssh.md#${code.toLowerCase()}`);
+  }
 });
 
 test("temporary SSH binds the fixed port, IPv6 source, prior grant and enrollment to its 2FA proof", async () => {

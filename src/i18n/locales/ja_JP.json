@@ -2133,6 +2133,7 @@
     "ssh_source": "接続元 IP アドレス",
     "ssh_replace": "一時 SSH 許可を置き換える",
     "ssh_not_configured": "一時 SSH の接続口はまだ準備できていません。",
+    "ssh_ufw_ipset_missing": "UFW が有効です。このノードに ipset をインストールしてから、一時 SSH を再設定してください。",
     "ssh_docs": "一時 SSH の設定とトラブルシューティング",
     "ssh_nat_hint": "パネルから見える送信元 IP が自動入力されます。SSH 端末が別のネットワークや VPN を使う場合は、その端末で公開 IPv4 を確認してください。Windows PowerShell では curl.exe を使います。",
     "ssh_upgrade": "一時 SSH を有効にするにはレスキューヘルパーを更新してください。",

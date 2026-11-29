@@ -3,6 +3,10 @@ import { forkDocumentURL } from "./forkDocumentation.ts";
 const diagnosticCodes = new Set([
   "SSH_CONFIG_MISSING",
   "SSH_CONFIG_INVALID",
+  "SSH_FIREWALL_UNSUPPORTED",
+  "SSH_FIREWALL_CHECK_FAILED",
+  "SSH_UFW_IPSET_MISSING",
+  "SSH_UFW_CHECK_FAILED",
   "SSH_NFT_READ_FAILED",
   "SSH_NFT_RULES_INVALID",
   "SSH_STATE_INVALID",

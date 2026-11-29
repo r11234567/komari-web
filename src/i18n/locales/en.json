@@ -2379,6 +2379,7 @@
     "ssh_source": "Source IP address",
     "ssh_replace": "Replace temporary SSH window",
     "ssh_not_configured": "The temporary SSH entry point is not ready.",
+    "ssh_ufw_ipset_missing": "UFW is active. Install ipset on this node, then run temporary SSH setup again.",
     "ssh_docs": "Temporary SSH setup and troubleshooting",
     "ssh_nat_hint": "The panel fills in the IP it sees. If your SSH device uses a different network or VPN, check its public IPv4 address. Use curl.exe in Windows PowerShell.",
     "ssh_upgrade": "Update the rescue helper to enable temporary SSH.",
