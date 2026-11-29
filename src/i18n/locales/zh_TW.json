@@ -1387,6 +1387,7 @@
       "alert_login": "登入",
       "alert_ping_loss": "封包遺失",
       "alert_ping_latency": "延遲",
+      "alert_traffic_usage": "流量用量提醒",
       "alert_traffic_report_daily": "流量日報",
       "alert_traffic_report_weekly": "流量週報",
       "alert_traffic_report_monthly": "流量月報",

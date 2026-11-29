@@ -284,10 +284,10 @@ export function shortDashboardDay(day: string, locale: string): string {
   }).format(parsed);
 }
 
-export function dashboardTrafficAxisWidth(values: readonly number[]): number {
+export function dashboardTrafficAxisWidth(values: readonly number[], locale = "en"): number {
   const longestLabel = values.reduce((longest, value) => {
     if (!Number.isFinite(value)) return longest;
-    const label = formatBytes(Math.max(0, value)).replace(" ", "");
+    const label = evidenceByteLabel(Math.max(0, value), locale).replace(" ", "");
     return Math.max(longest, label.length);
   }, 0);
   return Math.min(104, Math.max(68, longestLabel * 8 + 16));
@@ -310,4 +310,4 @@ export function isAbortError(error: unknown): boolean {
   return false;
 }
 
-import { formatBytes } from "./unitHelper.ts";
+import { evidenceByteLabel } from "./trafficEvidence.ts";

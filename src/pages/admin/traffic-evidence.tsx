@@ -19,8 +19,7 @@ import { useConnect } from "@/contexts/ConnectContext";
 import { useNodeList, type NodeBasicInfo } from "@/contexts/NodeListContext";
 import { CoverageDetails, TrafficHourPanel } from "@/components/admin/TrafficHourPanel";
 import { useEvidencePoll } from "@/hooks/useEvidencePoll";
-import { coverageNeedsAttention, evidenceByteLabel, evidenceFresh } from "@/utils/trafficEvidence";
-import { formatBytes } from "@/utils/unitHelper";
+import { coverageNeedsAttention, evidenceByteLabel, evidenceFresh, observedBillingDay } from "@/utils/trafficEvidence";
 
 function localTime(value: Timestamp | undefined, language: string) {
   return value ? timestampDate(value).toLocaleString(language) : "—";
@@ -134,7 +133,7 @@ const monitorStates: Partial<Record<TrafficMonitoringState, string>> = {
   [TrafficMonitoringState.MANUAL]: "manual",
 };
 
-function DailyAccounting({ agentId }: { agentId: string }) {
+function DailyAccounting({ agentId, observed }: { agentId: string; observed?: ReturnType<typeof observedBillingDay> }) {
   const { dashboard } = useConnect();
   const { t, i18n } = useTranslation();
   const language = i18n.resolvedLanguage ?? "en";
@@ -150,12 +149,21 @@ function DailyAccounting({ agentId }: { agentId: string }) {
       {error ? <p role="status">{t("admin_dashboard.traffic_today_unavailable")}</p> : !data ? <p role="status">{t("trafficEvidence.loading")}</p> : <>
         <p className="text-xs text-muted-foreground">{t("trafficEvidence.accountingDay", { day: data.day })}
           {data.readAt && ` · ${t("trafficEvidence.accountingReadAt", { value: localTime(data.readAt, language) })}`}</p>
-        <dl className="grid gap-2 sm:grid-cols-3">
-          <div><dt>{t("trafficEvidence.fleetBillable")}</dt><dd title={`${data.fleetBillableBytes.toLocaleString(language)} B`}>{formatBytes(Math.min(Number(data.fleetBillableBytes), Number.MAX_SAFE_INTEGER))}</dd></div>
-          <div><dt>{t("trafficEvidence.nodeBillable")}</dt><dd>{node ? node.included ? <span title={`${node.billableBytes.toLocaleString(language)} B`}>{formatBytes(Math.min(Number(node.billableBytes), Number.MAX_SAFE_INTEGER))}</span> : t("trafficEvidence.notIncluded") : "—"}</dd></div>
-          <div><dt>{t("trafficEvidence.nodeRaw")}</dt><dd>↓ {node ? format(node.rawDownloadBytes) : "—"} · ↑ {node ? format(node.rawUploadBytes) : "—"}</dd></div>
+        <dl className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+          <div><dt>{t("trafficEvidence.fleetBillable")}</dt><dd title={`${data.fleetBillableBytes.toLocaleString(language)} B`}>{format(data.fleetBillableBytes)}</dd></div>
+          <div><dt>{t("trafficEvidence.nodeBillable")}</dt><dd>{node ? node.included ? <span title={`${node.billableBytes.toLocaleString(language)} B`}>{format(node.billableBytes)}</span> : t("trafficEvidence.notIncluded") : "—"}</dd></div>
+          <div><dt>{t("trafficEvidence.nodeRaw")}</dt><dd>↓ {node ? format(node.rawDownloadBytes) : "—"} · ↑ {node ? format(node.rawUploadBytes) : "—"}</dd>
+            <dd className="text-xs text-muted-foreground">{through ? t("trafficEvidence.accountedUntil", { value: localTime(through, language) }) : t("trafficEvidence.noAccountingCutoff")}</dd></div>
+          <div><dt>{t("trafficEvidence.today")}</dt>
+            {observed && observed.day === data.day && observed.hours.length > 0 ? <>
+              <dd>↓ {format(observed.totals.rx)} · ↑ {format(observed.totals.tx)}</dd>
+              <dd className="text-xs text-muted-foreground">
+                {observed.interfaces.length > 0 && `${observed.interfaces.join(", ")} · `}
+                {observed.through > 0 && t("trafficEvidence.observedUntil", { value: new Date(observed.through * 1000).toLocaleString(language) })}
+              </dd>
+            </> : <dd>—</dd>}
+          </div>
         </dl>
-        <p className="text-xs text-muted-foreground">{through ? t("trafficEvidence.accountedUntil", { value: localTime(through, language) }) : t("trafficEvidence.noAccountingCutoff")}</p>
       </>}
       <p className="text-xs text-muted-foreground">{t("trafficEvidence.comparisonNote")}</p>
     </section>
@@ -215,7 +223,7 @@ function NodeEvidence({ node, selector, onRead }: { node: NodeBasicInfo; selecto
       </div>}
       {state.error && <Callout.Root color="red"><Callout.Text>{t("trafficEvidence.loadError")}</Callout.Text></Callout.Root>}
       {!state.error && !state.data && <p role="status">{t("trafficEvidence.loading")}</p>}
-      <DailyAccounting agentId={agentId} />
+      <DailyAccounting agentId={agentId} observed={data && observedBillingDay(data.hours, now)} />
       {data && (
         <Tabs.Root defaultValue="hours" className="min-w-0 space-y-4">
           <Tabs.List><Tabs.Trigger value="hours">{t("trafficEvidence.hours")}</Tabs.Trigger><Tabs.Trigger value="incidents">

@@ -22,7 +22,7 @@ import { ChartContainer } from "@/components/ui/chart";
 import {
     dashboardTrafficPlot, type DashboardChartsData, type DashboardTrafficBucket
 } from "@/utils/dashboard";
-import { formatBytes } from "@/utils/unitHelper";
+import { evidenceByteLabel } from "@/utils/trafficEvidence";
 
 export function TrafficTrendPanel({
   trend,
@@ -35,7 +35,8 @@ export function TrafficTrendPanel({
   error: string | null;
   axisWidth: number;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const formatTraffic = (value: number) => evidenceByteLabel(value, i18n.resolvedLanguage ?? "en");
   const plot = React.useMemo(() => trend && dashboardTrafficPlot(trend, status), [trend, status]);
   const ticks = React.useMemo(
     () => (plot ?? [])
@@ -98,13 +99,13 @@ export function TrafficTrendPanel({
               tickLine={false}
               axisLine={false}
             />
-            <YAxis tickLine={false} axisLine={false} width={axisWidth} tickFormatter={(value) => formatBytes(Number(value)).replace(" ", "")} />
+            <YAxis tickLine={false} axisLine={false} width={axisWidth} tickFormatter={(value) => formatTraffic(Number(value)).replace(" ", "")} />
             <Tooltip
               content={({ active, payload }) => active && payload?.length ? (
                 <div className="rounded-md border bg-background px-3 py-2 text-xs shadow-sm">
                   <div className="mb-1.5 text-muted-foreground">{String(payload[0]?.payload?.hour ?? "-")}</div>
-                  <div className="font-medium text-[var(--accent-11)]">{t("admin_dashboard.upload")}: {formatBytes(Number(payload[0]?.value ?? 0))}</div>
-                  <div className="mt-1 font-medium text-[var(--orange-11)]">{t("admin_dashboard.download")}: {formatBytes(Number(payload[1]?.value ?? 0))}</div>
+                  <div className="font-medium text-[var(--accent-11)]">{t("admin_dashboard.upload")}: {formatTraffic(Number(payload[0]?.value ?? 0))}</div>
+                  <div className="mt-1 font-medium text-[var(--orange-11)]">{t("admin_dashboard.download")}: {formatTraffic(Number(payload[1]?.value ?? 0))}</div>
                 </div>
               ) : null}
             />
@@ -128,7 +129,8 @@ export function BillingTrendPanel({
   data: Array<Omit<DashboardChartsData["traffic"]["daily"][number], "billable"> & { label: string; billable: number | null }>;
   axisWidth: number;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const formatTraffic = (value: number) => evidenceByteLabel(value, i18n.resolvedLanguage ?? "en");
   return (
     <section className="@container flex h-full min-w-0 flex-col rounded-md border bg-[var(--color-panel-solid)] p-3">
       <PanelHeader
@@ -150,13 +152,13 @@ export function BillingTrendPanel({
           <BarChart data={data} margin={{ top: 8, right: 4, left: 0, bottom: 0 }}>
             <CartesianGrid vertical={false} strokeDasharray="3 3" />
             <XAxis dataKey="label" tickLine={false} axisLine={false} interval="preserveStartEnd" minTickGap={24} />
-            <YAxis tickLine={false} axisLine={false} width={axisWidth} tickFormatter={(value) => formatBytes(Number(value)).replace(" ", "")} />
+            <YAxis tickLine={false} axisLine={false} width={axisWidth} tickFormatter={(value) => formatTraffic(Number(value)).replace(" ", "")} />
             <Tooltip
               cursor={{ fill: "var(--accent-a3)" }}
               content={({ active, payload, label }) => active && payload?.length ? (
                 <div className="rounded-md border bg-background px-3 py-2 text-xs shadow-sm">
                   <div className="mb-1 text-muted-foreground">{label}</div>
-                  <div className="font-medium">{t("admin_dashboard.billable")}: {formatBytes(Number(payload[0]?.value ?? 0))}</div>
+                  <div className="font-medium">{t("admin_dashboard.billable")}: {formatTraffic(Number(payload[0]?.value ?? 0))}</div>
                 </div>
               ) : null}
             />
@@ -177,7 +179,8 @@ export function DailyTrafficRankingPanel({
   error: string | null;
   limit: number;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const formatTraffic = (value: number) => evidenceByteLabel(value, i18n.resolvedLanguage ?? "en");
   const items = charts?.traffic.ranking ?? [];
   const maximum = items[0]?.billable ?? 0;
   return (
@@ -208,7 +211,7 @@ export function DailyTrafficRankingPanel({
               <DashboardRankingItem
                 index={index}
                 name={item.name}
-                value={formatBytes(item.billable)}
+                value={formatTraffic(item.billable)}
                 progress={(
                   <div
                     className="flex h-full overflow-hidden rounded-full"
@@ -228,11 +231,11 @@ export function DailyTrafficRankingPanel({
                   <div className="flex min-w-0 flex-wrap items-center justify-end gap-y-1">
                     <span className="inline-flex items-center gap-1.5 pr-2">
                       <span className="size-1.5 rounded-full bg-[var(--orange-9)]" />
-                      {t("admin_dashboard.upload")} {formatBytes(item.up)}
+                      {t("admin_dashboard.upload")} {formatTraffic(item.up)}
                     </span>
                     <span className="inline-flex items-center gap-1.5 border-l border-[var(--gray-a6)] pl-2">
                       <span className="size-1.5 rounded-full bg-[var(--blue-9)]" />
-                      {t("admin_dashboard.download")} {formatBytes(item.down)}
+                      {t("admin_dashboard.download")} {formatTraffic(item.down)}
                     </span>
                   </div>
                 )}

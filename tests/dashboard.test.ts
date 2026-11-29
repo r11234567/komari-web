@@ -123,7 +123,7 @@ test("reserves enough chart space for complete traffic labels on desktop and mob
   const sixDigitGigabytes = 1001.55 * 1024 ** 3;
   assert.ok(dashboardTrafficAxisWidth([value]) > 58);
   assert.equal(dashboardTrafficAxisWidth([]), 68);
-  assert.ok(dashboardTrafficAxisWidth([sixDigitGigabytes]) >= 88);
+  assert.ok(dashboardTrafficAxisWidth([sixDigitGigabytes]) >= 68); // Decimal formatter promotes the label to TB.
   assert.ok(dashboardTrafficAxisWidth([Number.MAX_VALUE]) <= 104);
 });
 

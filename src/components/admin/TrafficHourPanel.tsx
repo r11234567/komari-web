@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { Badge, Button } from "@radix-ui/themes";
 import type { TrafficEvidenceCoverage, TrafficEvidenceHour } from "@komari/proto/komari/metrics/v1/metrics_pb";
 import { useTranslation } from "react-i18next";
@@ -29,7 +29,9 @@ export function TrafficHourPanel({ rows, now, count, node }: { rows: TrafficEvid
   const { t, i18n } = useTranslation();
   const [view, setView] = useState<View>("total");
   const [hover, setHover] = useState<number>();
+  const [focused, setFocused] = useState<number>();
   const [pinned, setPinned] = useState<number>();
+  const tooltipId = useId();
   const locale = i18n.resolvedLanguage ?? "en";
   const label = (n: bigint) => evidenceByteLabel(n, locale);
   const time = (n: number) => new Date(n * 1_000).toLocaleString(locale, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", timeZoneName: "shortOffset" });
@@ -41,7 +43,9 @@ export function TrafficHourPanel({ rows, now, count, node }: { rows: TrafficEvid
   const today = observedBillingDay(rows, now);
   const currentRow = chart[chart.length - 1].row;
   const maxBytes = chartRows.reduce((max, row) => evidenceBytes(row)[view] > max ? evidenceBytes(row)[view] : max, 1n);
-  const active = chart.find(({ start }) => start === (hover ?? pinned));
+  const activeIndex = chart.findIndex(({ start }) => start === (focused ?? hover ?? pinned));
+  const active = chart[activeIndex];
+  const chartHeight = (value: bigint) => value === 0n ? 0 : Math.max(2, Number(value) / Number(maxBytes) * 100);
   const workloadCounts = new Map<string, { rx: bigint; tx: bigint; total: bigint }>();
   for (const row of available) {
     for (const [name, counts] of Object.entries(row.workloads)) {
@@ -89,27 +93,36 @@ export function TrafficHourPanel({ rows, now, count, node }: { rows: TrafficEvid
               variant={view === key ? "solid" : "soft"} onClick={() => setView(key)}>{t(`trafficEvidence.${key}`)}</Button>)}
           </div>
         </div>
-        <div className="grid h-32 grid-cols-[repeat(24,minmax(0,1fr))] gap-1">
+        <div className="relative">
+          <div className="grid h-32 grid-cols-[repeat(24,minmax(0,1fr))] gap-1">
           {chart.map(({ start, row }) => {
             const value = evidenceBytes(row)[view];
             const known = row ? attributedBytes(row)?.[view] : undefined;
             const fraction = value === 0n ? 0 : Number(known ?? 0n) / Number(value) * 100;
             const tip = `${time(start)} · ${row ? label(value) : t("trafficEvidence.missing")}${known == null ? "" : ` · ${t("trafficEvidence.attributed")}: ${label(known)}`}`;
             return <button key={start} type="button" aria-label={tip} aria-pressed={pinned === start}
-              onMouseEnter={() => setHover(start)} onMouseLeave={() => setHover(undefined)}
-              onFocus={() => setHover(start)} onBlur={() => setHover(undefined)}
+              aria-describedby={active?.start === start ? tooltipId : undefined}
+              onPointerEnter={(event) => { if (event.pointerType === "mouse") setHover(start); }}
+              onPointerLeave={(event) => { if (event.pointerType === "mouse") setHover(undefined); }}
+              onFocus={(event) => { if (event.currentTarget.matches(":focus-visible")) setFocused(start); }}
+              onBlur={() => setFocused(undefined)}
               onClick={() => setPinned((old) => old === start ? undefined : start)}
-              onKeyDown={(event) => { if (event.key === "Escape") { setHover(undefined); setPinned(undefined); } }}
+              onKeyDown={(event) => { if (event.key === "Escape") { setHover(undefined); setFocused(undefined); setPinned(undefined); } }}
               className={`flex flex-col justify-end rounded-sm outline-offset-1 focus-visible:outline ${!row ? "border border-dashed border-[var(--gray-6)]" : ""} ${start === current ? "outline outline-[var(--accent-8)]" : ""}`}>
               {row && <div className={`w-full overflow-hidden rounded-sm ${known == null ? "bg-[var(--gray-9)]" : "bg-[var(--blue-7)]"}`}
-                style={{ height: value === 0n ? "2px" : `${Math.max(2, Number(value) / Number(maxBytes) * 100)}%` }}>
+                style={{ height: value === 0n ? "2px" : `${chartHeight(value)}%` }}>
                 <div className="bg-[var(--blue-10)]" style={{ height: `${fraction}%` }} />
               </div>}
             </button>;
           })}
-        </div>
-        <div className="flex flex-wrap justify-between gap-2 text-xs text-muted-foreground"><span>{time(chart[0].start)}</span><span>{time(current)}</span></div>
-        {active && <div role="status" className="flex flex-wrap gap-x-4 gap-y-1 rounded-md bg-[var(--gray-3)] px-3 py-2 text-xs tabular-nums">
+          </div>
+          {active && <div id={tooltipId} role="tooltip"
+            className="pointer-events-none absolute z-20 grid gap-1 rounded-md border bg-[var(--color-panel-solid)] px-3 py-2 text-xs tabular-nums shadow-lg"
+            style={{
+              width: "min(17rem, 100%)",
+              left: `clamp(0px, calc(${(activeIndex + 0.5) / chart.length * 100}% - 8.5rem), max(0px, calc(100% - 17rem)))`,
+              bottom: `calc(${active.row ? chartHeight(evidenceBytes(active.row)[view]) : 50}% + 0.35rem)`,
+            }}>
           <strong>{time(active.start)} – {time(active.start + HOUR)}</strong>
           {active.row ? <>
             {(["rx", "tx", "total"] as const).map((key) => <span key={key} title={`${evidenceBytes(active.row)[key].toLocaleString(locale)} B`}>
@@ -119,7 +132,9 @@ export function TrafficHourPanel({ rows, now, count, node }: { rows: TrafficEvid
             {active.row.coverage && <span>{t("trafficEvidence.coveredSeconds", { got: active.row.coverage.coveredSeconds,
               total: active.start === current ? Math.max(0, Number(active.row.through?.seconds ?? BigInt(active.start)) - active.start) : HOUR })}</span>}
           </> : <span>{t("trafficEvidence.missing")}</span>}
-        </div>}
+          </div>}
+        </div>
+        <div className="flex flex-wrap justify-between gap-2 text-xs text-muted-foreground"><span>{time(chart[0].start)}</span><span>{time(current)}</span></div>
         <div className="flex flex-wrap gap-3 text-xs">
           <span className="text-[var(--blue-11)]">■ {t("trafficEvidence.attributed")}</span>
           <span className="text-[var(--blue-9)]">■ {t("trafficEvidence.unattributed")}</span>
