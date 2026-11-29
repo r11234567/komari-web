@@ -1,7 +1,7 @@
 import type { TrafficEvidenceCoverage, TrafficEvidenceHour } from "@komari/proto/komari/metrics/v1/metrics_pb";
 
 export const HOUR = 3_600;
-export const FRESH_SECONDS = 60;
+export const FRESH_SECONDS = 150;
 export const hourStart = (seconds: number) => Math.floor(seconds / HOUR) * HOUR;
 
 export function hourBuckets(rows: TrafficEvidenceHour[], now: number, count: number) {
@@ -26,7 +26,7 @@ export function attributedBytes(row: TrafficEvidenceHour) {
     rx += bytes.rxBytes;
     tx += bytes.txBytes;
   }
-  if (!row.coverage || row.coverage.observationScope === "mixed" || rx > observed.rx || tx > observed.tx || rx < 0n || tx < 0n) return undefined;
+  if (!row.coverage || !["interface_ip", "host_addresses"].includes(row.coverage.observationScope) || rx > observed.rx || tx > observed.tx || rx < 0n || tx < 0n) return undefined;
   return { rx, tx, total: rx + tx };
 }
 
@@ -38,13 +38,14 @@ export function observedTotals(rows: readonly TrafficEvidenceHour[]) {
 }
 
 export function coverageNeedsAttention(coverage?: TrafficEvidenceCoverage) {
-  return coverage?.latestIssues.some((issue) =>
-    ["sample_gap", "incomplete_slice", "invalid_ip", "collector_changed", "clock_overlap", "read_error"].includes(issue),
-  ) ?? false;
+  return !!coverage && (coverage.workloadState === "partial" || coverage.workloadState === "unavailable" ||
+    coverage.latestIssues.some((issue) =>
+      ["sample_gap", "incomplete_slice", "invalid_ip", "collector_changed", "clock_overlap", "read_error", "peer_detail_limited", "split_default_route"].includes(issue),
+    ));
 }
 
 export function evidenceFresh(through: number, received: number, now: number) {
-  return through > 0 && received > 0 && through <= now && received <= now &&
+  return through > 0 && received > 0 && through <= now + 60 && received <= now + 5 &&
     now - through <= FRESH_SECONDS && now - received <= FRESH_SECONDS;
 }
 
@@ -56,10 +57,24 @@ export function evidenceByteLabel(count: bigint, locale: string) {
   return `${(Number(count) / Number(unit)).toLocaleString(locale, { maximumFractionDigits: 2 })} ${name}`;
 }
 
-export function todayBucketStart(now: number) {
-  const midnight = new Date(now * 1_000);
-  midnight.setHours(0, 0, 0, 0);
-  const exact = midnight.getTime() / 1_000;
-  const firstFull = Math.ceil(exact / HOUR) * HOUR;
-  return { firstFull, omittedEdge: firstFull !== exact };
+export function billingDayBounds(now: number) {
+  // Dashboard billing uses a fixed UTC+08:00 calendar, independent of the viewer.
+  const shift = 8 * HOUR;
+  const local = new Date((now + shift) * 1_000);
+  local.setUTCHours(0, 0, 0, 0);
+  return { day: local.toISOString().slice(0, 10), start: local.getTime() / 1_000 - shift };
+}
+
+export function observedBillingDay(rows: readonly TrafficEvidenceHour[], now: number) {
+  const { day, start } = billingDayBounds(now);
+  const hours = rows.filter((row) => {
+    const from = Number(row.hourUtc?.seconds);
+    return from >= start && from <= hourStart(now);
+  });
+  const covered = hours.reduce((sum, row) => sum + (row.coverage?.coveredSeconds ?? 0), 0);
+  const through = hours.reduce((latest, row) => Math.max(latest, Number(row.through?.seconds ?? 0n)), 0);
+  const scopes = new Set(hours.map((row) => row.coverage?.observationScope));
+  const interfaces = [...new Set(hours.flatMap((row) => row.coverage?.interfaceName ? [row.coverage.interfaceName] : []))];
+  return { day, start, through, covered, hours, totals: observedTotals(hours), interfaces,
+    netdevOnly: scopes.size === 1 && scopes.has("interface_counters") };
 }

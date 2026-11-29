@@ -23,10 +23,9 @@ const adminDashboardSource = readFileSync(
   new URL("../src/pages/admin/dashboard.tsx", import.meta.url),
   "utf8",
 );
-const dashboardPanelsSource = readFileSync(
-  new URL("../src/components/admin/DashboardPanels.tsx", import.meta.url),
-  "utf8",
-);
+const dashboardPanelsSource = ["DashboardPanelParts", "DashboardStatusPanels", "DashboardTrafficPanels"]
+  .map((name) => readFileSync(new URL(`../src/components/admin/${name}.tsx`, import.meta.url), "utf8"))
+  .join("\n");
 const globalCssSource = readFileSync(
   new URL("../src/global.css", import.meta.url),
   "utf8",

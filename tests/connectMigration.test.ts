@@ -101,7 +101,7 @@ test("admin console reads go through typed Connect adapters, not REST bridges", 
   const read = (path: string) => readFile(new URL(path, import.meta.url), "utf8");
   const [panels, alertFilters, sessions, logs, terminalSettings, database, pingContext, nodeDetailsContext] =
     await Promise.all([
-      read("../src/components/admin/DashboardPanels.tsx"),
+      read("../src/components/admin/dashboardRequests.ts"),
       read("../src/utils/adminAlertFilters.ts"),
       read("../src/pages/admin/sessions.tsx"),
       read("../src/pages/admin/log.tsx"),

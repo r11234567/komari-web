@@ -177,7 +177,7 @@ test("getMetricLabel localizes system metrics from settings.metrics.system", () 
 
 test("charts keep explicit unknown buckets while using each series own timestamps", () => {
   const loadChartSource = readFileSync(
-    new URL("../src/pages/instance/LoadChart.tsx", import.meta.url),
+    new URL("../src/pages/instance/LoadChartCard.tsx", import.meta.url),
     "utf8",
   );
   const miniPingSource = readFileSync(

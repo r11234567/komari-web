@@ -6,6 +6,7 @@ import {
   SettingCardShortTextInput,
 } from "@/components/admin/SettingCard";
 import { DatabaseMaintenanceCard } from "@/components/admin/DatabaseMaintenanceCard";
+import { StorageHealthCard } from "@/components/admin/StorageHealthCard";
 import { TrafficRetentionCard } from "@/components/admin/TrafficRetentionCard";
 import { DownsamplingCard } from "@/components/admin/DownsamplingCard";
 import {
@@ -180,6 +181,7 @@ export default function MetricsSettings() {
     <Flex direction="column" gap="3" className="km-page-admin-settings-metrics">
       <SettingCardLabel>{t("settings.metrics.title")}</SettingCardLabel>
       <DatabaseMaintenanceCard />
+      <StorageHealthCard />
       <TrafficRetentionCard />
 
       {/*<Callout.Root color="blue" variant="surface">
