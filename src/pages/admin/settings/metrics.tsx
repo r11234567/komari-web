@@ -156,10 +156,7 @@ export default function MetricsSettings() {
   const saveMetricSettings = React.useCallback(
     async (changes: Partial<SettingsResponse>) => {
       try {
-        const restart = await updateMultipleSettings(changes);
-        if (restart) {
-          return;
-        }
+        await updateMultipleSettings(changes);
         toast.success(t("settings.settings_saved"));
         setSaveError(null);
       } catch (e) {

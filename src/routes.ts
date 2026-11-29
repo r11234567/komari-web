@@ -14,7 +14,7 @@ const LoginPage = lazy(() => import("./pages/login"));
 export const routes: RouteObject[] = [
   {
     path: "/admin/update/storage-v4",
-    element: React.createElement(lazy(() => import("./pages/storage_update"))),
+    element: React.createElement(Navigate, { to: "/admin/database-migration", replace: true }),
   },
   {
     path: "/",
@@ -39,9 +39,7 @@ export const routes: RouteObject[] = [
   },
   {
     path: "/admin/update/1.2.7",
-    element: React.createElement(
-      lazy(() => import("./pages/admin/update_1_2_7")),
-    ),
+    element: React.createElement(Navigate, { to: "/admin/database-migration", replace: true }),
   },
   {
     path: "/install",

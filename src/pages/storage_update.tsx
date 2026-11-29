@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
-import { Button, Callout, Container, Flex, Heading, Text } from "@radix-ui/themes";
+import { Button, Callout, Flex, Heading, Text } from "@radix-ui/themes";
 import { LoaderCircle } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import GuideHeader from "@/components/GuideHeader";
 import RestrictedLoginDialog, { type RestrictedAuthStatus } from "@/components/RestrictedLoginDialog";
 
 const base = "/api/admin/update/storage-v4";
@@ -24,13 +23,6 @@ export default function StorageUpdate() {
   const load = useCallback(async (signal?: AbortSignal) => {
     try {
       const methods = await fetch(`${base}/auth`, { cache: "no-store", signal });
-      if (methods.status === 404) {
-        // The restricted listener disappears when startup hands over to the
-        // ordinary router. Probe that router before navigating, including if
-        // this page was reopened after completion.
-        const probe = await fetch("/api/public", { cache: "no-store", signal });
-        if (probe.ok) { window.location.replace("/admin"); return; }
-      }
       if (!methods.ok) throw new Error(`HTTP ${methods.status}`);
       const payload = await methods.json();
       const me = await fetch("/api/me", { cache: "no-store", signal });
@@ -67,9 +59,7 @@ export default function StorageUpdate() {
     } catch (e) { setError(e instanceof Error ? e.message : String(e)); }
     finally { setBusy(false); }
   };
-  return <main className="km-storage-update min-h-screen p-6">
-    <Container size="2">
-      <GuideHeader />
+  return <>
       <Flex direction="column" gap="4" mt="8" aria-live="polite">
         <Heading>{t("storage_update.title")}</Heading>
         <Text>{t("storage_update.description")}</Text>
@@ -88,6 +78,5 @@ export default function StorageUpdate() {
         </>}
       </Flex>
       <RestrictedLoginDialog auth={auth} onAuthenticated={() => load()} />
-    </Container>
-  </main>;
+  </>;
 }

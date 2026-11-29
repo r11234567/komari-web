@@ -602,13 +602,35 @@
     "viewChart": "查看24小时图表",
     "yesterday": "昨天"
   },
-  "database_migration": {
-    "after": "迁移后",
-    "before": "迁移前",
-    "failed_title": "数据库迁移未完成",
-    "legacy_full_history": "全量迁移数据库，迁移完成后会回收一次空间。",
-    "network_error": "无法连接数据库迁移服务。",
-    "request_failed": "请求失败，请检查服务日志后重试。"
+  "migration_center": {
+    "title": "数据库迁移",
+    "description": "在这里导入备份，并跟踪迁移进度。",
+    "source": "迁移来源",
+    "file": "备份 ZIP",
+    "auto_detect": "服务端会校验备份，并根据文件内容判断需要的升级步骤。",
+    "confirm": "我已保留源备份，并了解导入会替换目标实例的数据。",
+    "import": "导入备份",
+    "install": "返回首次安装",
+    "admin": "进入管理后台",
+    "restarting": "备份已排队，正在等待 Komari 重启。如果没有服务管理器，请手动重新启动。",
+    "restore_rejected": "Komari 已重启，但没有启用新备份。请查看服务端恢复日志中的错误后重试。",
+    "finished": "迁移完成，可以进入管理后台。",
+    "detected": "Komari 检测到待迁移的数据。迁移进度和需要确认的操作都会显示在这里。",
+    "unavailable": "暂时无法连接迁移服务，请检查服务端连接。",
+    "sources": {
+      "komari125": {
+        "name": "Komari 1.2.5",
+        "description": "从原面板导出 ZIP。Komari 可以导入原库中保存的监控记录。"
+      },
+      "upstream": {
+        "name": "上游 Komari 1.6.2",
+        "description": "请使用包含 SQLite 监控库的备份。该版本持久化的是历史汇总，源库未保存的原始采样无法恢复。"
+      },
+      "lite": {
+        "name": "nuomiiiii Lite 2.4.0",
+        "description": "要带上 SQLite 监控历史，请选 Lite 的完整备份。仅配置备份不包含历史数据。"
+      }
+    }
   },
   "database_recovery": {
     "completed_description": "服务器正在重新启动普通控制台。",
