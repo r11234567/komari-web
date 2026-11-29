@@ -57,10 +57,24 @@ export function evidenceByteLabel(count: bigint, locale: string) {
   return `${(Number(count) / Number(unit)).toLocaleString(locale, { maximumFractionDigits: 2 })} ${name}`;
 }
 
-export function todayBucketStart(now: number) {
-  const midnight = new Date(now * 1_000);
-  midnight.setHours(0, 0, 0, 0);
-  const exact = midnight.getTime() / 1_000;
-  const firstFull = Math.ceil(exact / HOUR) * HOUR;
-  return { firstFull, omittedEdge: firstFull !== exact };
+export function billingDayBounds(now: number) {
+  // Dashboard billing uses a fixed UTC+08:00 calendar, independent of the viewer.
+  const shift = 8 * HOUR;
+  const local = new Date((now + shift) * 1_000);
+  local.setUTCHours(0, 0, 0, 0);
+  return { day: local.toISOString().slice(0, 10), start: local.getTime() / 1_000 - shift };
+}
+
+export function observedBillingDay(rows: readonly TrafficEvidenceHour[], now: number) {
+  const { day, start } = billingDayBounds(now);
+  const hours = rows.filter((row) => {
+    const from = Number(row.hourUtc?.seconds);
+    return from >= start && from <= hourStart(now);
+  });
+  const covered = hours.reduce((sum, row) => sum + (row.coverage?.coveredSeconds ?? 0), 0);
+  const through = hours.reduce((latest, row) => Math.max(latest, Number(row.through?.seconds ?? 0n)), 0);
+  const scopes = new Set(hours.map((row) => row.coverage?.observationScope));
+  const interfaces = [...new Set(hours.flatMap((row) => row.coverage?.interfaceName ? [row.coverage.interfaceName] : []))];
+  return { day, start, through, covered, hours, totals: observedTotals(hours), interfaces,
+    netdevOnly: scopes.size === 1 && scopes.has("interface_counters") };
 }

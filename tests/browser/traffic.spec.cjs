@@ -2,6 +2,9 @@ const { test, expect } = require('@playwright/test');
 
 test('the live bar exposes RX, TX and coverage while socket totals stay separate', async ({ page }) => {
   await page.goto('/tests/browser/fixtures/traffic.html');
+  const today = page.getByText('Observed on interface today (UTC+08:00)', { exact: true }).locator('..');
+  await expect(today).toContainText('eth0 · ↓ 71 MB · ↑ 80 MB');
+  await expect(today).toContainText('600 of 72600 seconds covered');
   const bar = page.getByRole('button', { name: /151 MB/ });
   await bar.hover();
   const detail = page.getByRole('status');

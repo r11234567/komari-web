@@ -11,6 +11,7 @@ import { TrafficEvidencePeerScope } from "@komari/proto/komari/metrics/v1/metric
 import { TrafficMonitoringState } from "@komari/proto/komari/report/v1/report_pb";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
+import type { GetDashboardTrafficTodayResponse } from "@komari/proto/komari/admin/v1/dashboard_pb";
 import { connectUnary } from "@/api/connect/client";
 import AdminPageTitle, { AdminSectionTitle } from "@/components/admin/AdminPageTitle";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -19,6 +20,7 @@ import { useNodeList, type NodeBasicInfo } from "@/contexts/NodeListContext";
 import { CoverageDetails, TrafficHourPanel } from "@/components/admin/TrafficHourPanel";
 import { useEvidencePoll } from "@/hooks/useEvidencePoll";
 import { coverageNeedsAttention, evidenceByteLabel, evidenceFresh } from "@/utils/trafficEvidence";
+import { formatBytes } from "@/utils/unitHelper";
 
 function localTime(value: Timestamp | undefined, language: string) {
   return value ? timestampDate(value).toLocaleString(language) : "—";
@@ -132,6 +134,34 @@ const monitorStates: Partial<Record<TrafficMonitoringState, string>> = {
   [TrafficMonitoringState.MANUAL]: "manual",
 };
 
+function DailyAccounting({ agentId }: { agentId: string }) {
+  const { dashboard } = useConnect();
+  const { t, i18n } = useTranslation();
+  const language = i18n.resolvedLanguage ?? "en";
+  const load = useCallback((signal: AbortSignal): Promise<GetDashboardTrafficTodayResponse> =>
+    connectUnary({ signal }, (signal, timeoutMs) => dashboard.getDashboardTrafficToday({ agentId }, { signal, timeoutMs })), [agentId, dashboard]);
+  const { data, error } = useEvidencePoll(load, 30_000);
+  const node = data?.node;
+  const through = node?.accountingThrough;
+  const format = (value: bigint) => bytes(value, language);
+  return (
+    <section className="space-y-2 rounded-lg border p-3 text-sm" aria-label={t("trafficEvidence.dailyAccounting")}>
+      <h3 className="font-medium">{t("trafficEvidence.dailyAccounting")}</h3>
+      {error ? <p role="status">{t("admin_dashboard.traffic_today_unavailable")}</p> : !data ? <p role="status">{t("trafficEvidence.loading")}</p> : <>
+        <p className="text-xs text-muted-foreground">{t("trafficEvidence.accountingDay", { day: data.day })}
+          {data.readAt && ` · ${t("trafficEvidence.accountingReadAt", { value: localTime(data.readAt, language) })}`}</p>
+        <dl className="grid gap-2 sm:grid-cols-3">
+          <div><dt>{t("trafficEvidence.fleetBillable")}</dt><dd title={`${data.fleetBillableBytes.toLocaleString(language)} B`}>{formatBytes(Math.min(Number(data.fleetBillableBytes), Number.MAX_SAFE_INTEGER))}</dd></div>
+          <div><dt>{t("trafficEvidence.nodeBillable")}</dt><dd>{node ? node.included ? <span title={`${node.billableBytes.toLocaleString(language)} B`}>{formatBytes(Math.min(Number(node.billableBytes), Number.MAX_SAFE_INTEGER))}</span> : t("trafficEvidence.notIncluded") : "—"}</dd></div>
+          <div><dt>{t("trafficEvidence.nodeRaw")}</dt><dd>↓ {node ? format(node.rawDownloadBytes) : "—"} · ↑ {node ? format(node.rawUploadBytes) : "—"}</dd></div>
+        </dl>
+        <p className="text-xs text-muted-foreground">{through ? t("trafficEvidence.accountedUntil", { value: localTime(through, language) }) : t("trafficEvidence.noAccountingCutoff")}</p>
+      </>}
+      <p className="text-xs text-muted-foreground">{t("trafficEvidence.comparisonNote")}</p>
+    </section>
+  );
+}
+
 function NodeEvidence({ node, selector, onRead }: { node: NodeBasicInfo; selector: ReactNode; onRead: () => void }) {
   const { metrics } = useConnect();
   const { t, i18n } = useTranslation();
@@ -185,6 +215,7 @@ function NodeEvidence({ node, selector, onRead }: { node: NodeBasicInfo; selecto
       </div>}
       {state.error && <Callout.Root color="red"><Callout.Text>{t("trafficEvidence.loadError")}</Callout.Text></Callout.Root>}
       {!state.error && !state.data && <p role="status">{t("trafficEvidence.loading")}</p>}
+      <DailyAccounting agentId={agentId} />
       {data && (
         <Tabs.Root defaultValue="hours" className="min-w-0 space-y-4">
           <Tabs.List><Tabs.Trigger value="hours">{t("trafficEvidence.hours")}</Tabs.Trigger><Tabs.Trigger value="incidents">

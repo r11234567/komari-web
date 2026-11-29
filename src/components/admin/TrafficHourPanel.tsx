@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { NodeBasicInfo } from "@/contexts/NodeListContext";
 import { formatTrafficGB } from "@/utils/trafficDisplay";
-import { attributedBytes, evidenceByteLabel, evidenceBytes, HOUR, hourBuckets, hourStart, observedTotals, todayBucketStart } from "@/utils/trafficEvidence";
+import { attributedBytes, evidenceByteLabel, evidenceBytes, HOUR, hourBuckets, hourStart, observedBillingDay, observedTotals } from "@/utils/trafficEvidence";
 
 export function CoverageDetails({ coverage, latest = false }: { coverage: TrafficEvidenceCoverage; latest?: boolean }) {
   const { t, i18n } = useTranslation();
@@ -38,11 +38,7 @@ export function TrafficHourPanel({ rows, now, count, node }: { rows: TrafficEvid
   const range = hourBuckets(rows, now, count);
   const available = range.flatMap(({ row }) => row ? [row] : []);
   const chartRows = chart.flatMap(({ row }) => row ? [row] : []);
-  const { firstFull, omittedEdge } = todayBucketStart(now);
-  const today = rows.filter((row) => {
-    const start = Number(row.hourUtc?.seconds);
-    return start >= firstFull && start <= current;
-  });
+  const today = observedBillingDay(rows, now);
   const currentRow = chart[chart.length - 1].row;
   const maxBytes = chartRows.reduce((max, row) => evidenceBytes(row)[view] > max ? evidenceBytes(row)[view] : max, 1n);
   const active = chart.find(({ start }) => start === (hover ?? pinned));
@@ -63,8 +59,13 @@ export function TrafficHourPanel({ rows, now, count, node }: { rows: TrafficEvid
   const cards = [
     { title: t("trafficEvidence.liveHour"), value: currentRow ? label(evidenceBytes(currentRow).total) : "—",
       note: currentRow?.through ? t("trafficEvidence.observedUntil", { value: time(Number(currentRow.through.seconds)) }) : t("trafficEvidence.noLive") },
-    { title: t("trafficEvidence.today"), value: today.length ? label(observedTotals(today).total) : "—",
-      note: t(omittedEdge ? "trafficEvidence.todayEdge" : "trafficEvidence.observedOnly") },
+    { title: t("trafficEvidence.today"), value: today.hours.length ? label(today.totals.total) : "—",
+      note: today.hours.length ? <>
+        <div>{today.day} · {today.interfaces.length ? `${today.interfaces.join(", ")} · ` : ""}↓ {label(today.totals.rx)} · ↑ {label(today.totals.tx)}</div>
+        {today.through > 0 && <div>{t("trafficEvidence.observedUntil", { value: time(today.through) })}</div>}
+        {today.netdevOnly ? <div>{t("trafficEvidence.dailyCoverage", { covered: today.covered, expected: Math.max(0, today.through - today.start) })}</div>
+          : <div>{t("trafficEvidence.filteredDailyCoverage")}</div>}
+      </> : t("trafficEvidence.missing") },
     { title: t("trafficEvidence.window24"), value: chartRows.length ? label(observedTotals(chartRows).total) : "—",
       note: t("trafficEvidence.recordedBuckets", { n: chartRows.length, total: 24 }) },
     { title: t("trafficEvidence.billing"), value: node.traffic_limit <= 0 ? t("trafficEvidence.unlimited")
