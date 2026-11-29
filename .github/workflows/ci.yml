@@ -28,23 +28,8 @@ jobs:
         run: npm install --global "npm@$(cat .npm-version)"
       - name: Install dependencies
         run: npm ci
-      - name: Run lint
-        run: npm run lint
-      - name: Run tests
-        run: npm test
       - name: Build project
         run: npm run build
-      - name: Reject legacy transports in default theme
-        run: |
-          set -euo pipefail
-          matches=$(find dist -type f \( -name '*.html' -o -name '*.js' -o -name '*.css' \) \
-            ! -name 'bundle-analysis.html' -print0 \
-            | xargs -0 grep -IlE 'rpc2|jsonrpc|/api/rpc|new WebSocket' || true)
-          if [ -n "$matches" ]; then
-            echo "Legacy transport references found in published files:"
-            echo "$matches"
-            exit 1
-          fi
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         with:
@@ -58,7 +43,7 @@ jobs:
     env:
       NODE_OPTIONS: --max-old-space-size=4096
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           submodules: recursive
       - uses: actions/setup-node@v5
@@ -83,6 +68,17 @@ jobs:
         run: bash scripts/ci/run-audit-check.sh unit npm test
       - name: Theme build
         run: bash scripts/ci/run-audit-check.sh theme-build npm run build
+      - name: Reject legacy transports in default theme
+        run: |
+          set -euo pipefail
+          matches=$(find dist -type f \( -name '*.html' -o -name '*.js' -o -name '*.css' \) \
+            ! -name 'bundle-analysis.html' -print0 \
+            | xargs -0 grep -IlE 'rpc2|jsonrpc|/api/rpc|new WebSocket' || true)
+          if [ -n "$matches" ]; then
+            echo "Legacy transport references found in published files:"
+            echo "$matches"
+            exit 1
+          fi
       - name: Keep the theme bundle
         run: mv dist dist-theme
       - name: System build
@@ -127,7 +123,7 @@ jobs:
     env:
       NODE_OPTIONS: --max-old-space-size=4096
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           submodules: recursive
       - uses: actions/setup-node@v5
