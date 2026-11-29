@@ -93,6 +93,18 @@ test('an approved root shortcut requires fresh proof scoped to the target node a
  }
 });
 
+test('root shortcut requires a Linux root agent even if Windows reports the capability', async () => {
+ const host=document.createElement('div');document.body.appendChild(host);const root=createRoot(host);
+ try {
+  await act(async()=>root.render(wrap(h('div'))));
+  await act(async()=>workspaceState.requestUnlock('windows-node'));await settle();
+  const dialog=document.querySelector('[role="dialog"]');assert.ok(dialog);
+  assert.equal(dialog.textContent?.includes('Sign in as root'),false);
+ } finally {
+  await act(async()=>{root.unmount();workspaceState.cancel('windows-node');});host.remove();
+ }
+});
+
 test('terminal page shares a single real live provider with editor portal and preserves actual offline status',async()=>{
  const host=document.createElement('div');document.body.appendChild(host);const root=createRoot(host);
  const portal=document.createElement('div');document.body.appendChild(portal);

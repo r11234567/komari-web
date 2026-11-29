@@ -6,6 +6,7 @@ import TrustedCredentialVerification from "@/components/TrustedCredentialVerific
 import * as Dialog from "@radix-ui/react-dialog";
 import { X } from "lucide-react";
 import { CredentialPurpose } from "@komari/proto/komari/credential/v1/credential_pb";
+import { PrivilegeMode } from "@komari/proto/komari/report/v1/report_pb";
 import { workspaceCredentialResource } from "@/api/connect/trustedCredential";
 import { useTranslation } from "react-i18next";
 
@@ -24,7 +25,9 @@ function UnlockDialog({ agentId, appearance }: { agentId: string; appearance?: "
     const controller = new AbortController();
     void connectClients.browser.getAgent({ agentId }, { signal: controller.signal }).then(({ agent }) => {
       if (!controller.signal.aborted) {
-        setRootAvailable(agent?.capabilities?.webssh?.available === true && agent.capabilities.rootExecution?.available === true);
+        const capabilities = agent?.capabilities;
+        setRootAvailable(capabilities?.privilegeMode === PrivilegeMode.LINUX_ROOT &&
+          capabilities.webssh?.available === true && capabilities.rootExecution?.available === true);
       }
     }).catch(() => { /* The usual username entry still works without capability metadata. */ });
     return () => controller.abort();

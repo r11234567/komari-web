@@ -77,6 +77,8 @@ export function PrivilegedDeliveryPanel({ agentId, history = false, operatingSys
     }
     return () => controller.abort();
   }, [agentId, operatingSystem]);
+  const unsupportedPlatform = unsupportedHostPlatform(operatingSystem || reportedOS);
+  const windowsMonitoringOnly = unsupportedPlatform === "Windows";
   const currentAgent = React.useRef(agentId);
   currentAgent.current = agentId;
   const read = React.useCallback((signal: AbortSignal) => connectUnary({ signal }, (signal, timeoutMs) =>
@@ -99,11 +101,12 @@ export function PrivilegedDeliveryPanel({ agentId, history = false, operatingSys
   React.useEffect(() => {
     const controller = new AbortController();
     setState(undefined); setEditing(false); setCredentialAction(null); setRevisions([]); setError("");
+    if (windowsMonitoringOnly) return;
     void load(controller.signal);
     const poll = window.setInterval(() => void load(controller.signal), 5_000);
     const timer = window.setInterval(() => setNow(Date.now()), 1_000);
     return () => { controller.abort(); window.clearInterval(poll); window.clearInterval(timer); };
-  }, [load]);
+  }, [load, windowsMonitoringOnly]);
   const desired = state?.desired;
   const applied = state && appliedSnapshot(state);
   // An approval code belongs to one revision, never to the next poll result.
@@ -112,7 +115,6 @@ export function PrivilegedDeliveryPanel({ agentId, history = false, operatingSys
   const expiresAt = expiry ? timestampDate(expiry).getTime() : undefined;
   const expired = expiresAt !== undefined && expiresAt <= now;
   const countdown = expiresAt === undefined ? undefined : Math.max(0, Math.ceil((expiresAt - now) / 1000));
-  const unsupportedPlatform = unsupportedHostPlatform(reportedOS);
   const ready = state?.protocolVersion === 2 && !unsupportedPlatform;
   const rescueInstallNeeded = state && needsRescueInstall(state);
   const rescueInstallSupported = state?.supportedHostActions.includes(HostAction.INSTALL_RESCUE_HELPER);
@@ -164,6 +166,11 @@ export function PrivilegedDeliveryPanel({ agentId, history = false, operatingSys
     } catch (err) { toast.error(err instanceof Error ? err.message : "保存失败"); }
     finally { setBusy(false); await load(controller.signal); }
   };
+  if (windowsMonitoringOnly) return <Flex direction="column" gap="2" className="rounded-lg border p-4">
+    <Text size="3" weight="bold">特权配置下发</Text>
+    <Text size="2" color="gray">{t("terminal.windows_monitoring_only")}</Text>
+  </Flex>;
+
   return <Flex direction="column" gap="3" className="rounded-lg border p-4">
     <SensitiveActionDialog request={credentialAction} onClose={() => setCredentialAction(null)} />
     <Text size="3" weight="bold">特权配置下发状态</Text>

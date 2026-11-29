@@ -28,6 +28,7 @@ import {
     SettingCardSwitch,
 } from "@/components/admin/SettingCard";
 import { AgentDeploymentDialog } from "@/components/admin/AgentDeploymentDialog";
+import { unsupportedHostPlatform } from "@/utils/deploymentObservation";
 
 
 export const ActionButtons = ({ node }: { node: NodeDetail }) => {
@@ -36,7 +37,7 @@ export const ActionButtons = ({ node }: { node: NodeDetail }) => {
     <div className="flex items-center gap-4">
       <AgentDeploymentDialog agentId={node.uuid} title="配置下发" />
       <TrafficSettingsDialog uuid={node.uuid} name={node.name} />
-      <IconButton
+      {unsupportedHostPlatform(node.os) !== "Windows" && <IconButton
         title={t("terminal.title")}
         variant="ghost"
         onClick={() => {
@@ -44,7 +45,7 @@ export const ActionButtons = ({ node }: { node: NodeDetail }) => {
         }}
       >
         <Terminal size="18" />
-      </IconButton>
+      </IconButton>}
       <EditButton node={node} />
       <BillingButton node={node} />
       <DeleteButton node={node} />

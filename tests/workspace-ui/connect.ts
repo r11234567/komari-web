@@ -1,10 +1,17 @@
+import { PrivilegeMode } from '@komari/proto/komari/report/v1/report_pb';
+
 export const streamCalls: {signal:AbortSignal;agentIds:string[]}[]=[];
 type Event={agent?:{agentId:string;status:number;eventId:string};latestReport?:unknown};
 let deliver: ((value:IteratorResult<Event>)=>void)|undefined;
 export function emitStatus(event:Event) { if(!deliver)throw new Error('no live stream waiting');const receive=deliver;deliver=undefined;receive({done:false,value:event}); }
 export const connectClients = {browser:{
   async getAgent({ agentId }: { agentId: string }) {
-    return { agent: { capabilities: { webssh: { available: true }, rootExecution: { available: agentId === 'root-approved' } } } };
+    const windows = agentId === 'windows-node';
+    return { agent: { capabilities: {
+      privilegeMode: windows ? PrivilegeMode.WINDOWS_ADMINISTRATOR : PrivilegeMode.LINUX_ROOT,
+      webssh: { available: true },
+      rootExecution: { available: windows || agentId === 'root-approved' },
+    } } };
   },
   watchAgentStatus(request:{agentIds:string[]},options:{signal:AbortSignal}) {
    streamCalls.push({signal:options.signal,agentIds:request.agentIds});
