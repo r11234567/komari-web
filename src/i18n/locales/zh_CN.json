@@ -1,5 +1,8 @@
 {
   "forensicArchives": {
+    "installOption": "安装时一并准备 QGA 审计（Linux systemd，在本次 SSH 中确认）",
+    "setupHint": "尚未收到本机许可。安装时可勾选 QGA 审计，已有节点也可单独授权。",
+    "authorized": "节点已授权 helper",
     "audit": "QGA 操作审计",
     "consent": "需先在节点 SSH 授权独立 helper。",
     "title": "取证归档",
@@ -43,6 +46,11 @@
     "clean": "未发现归档问题。"
   },
   "trafficEvidence": {
+    "noLiveState": "等待 Agent 上报监测状态",
+    "noManagedCapability": "尚未收到托管监测能力，手动采集模式也不提供此开关。",
+    "exchangeScope": "仅计本机 socket 写入，不计入网卡用量。箭头按左右两端表示方向，— 表示未观测到。展开可查看每小时字节数。",
+    "exchangeRecorded": "有交换明细：{{rows}} / {{total}} 个小时桶",
+    "systemPairs": "系统通信",
     "programDetails": "进程明细",
     "containerTitle": "容器网络用量",
     "containerCoverage": "路径可确认的小时：{{n}} / {{total}}。容器两端分别计量，不计入网卡合计。",

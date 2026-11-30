@@ -240,7 +240,7 @@ export function PrivilegedDeliveryPanel({ agentId, history = false, operatingSys
         </Flex>)}
         <Flex direction="column" gap="1">
           <Flex gap="2">
-            <Checkbox aria-label={t("forensicArchives.audit")} disabled={!draft.qgaAuditEnabled && (!state.qgaAuditAuthorized || draft.requiredPrivilegeMode !== PrivilegeMode.LINUX_ROOT)} checked={draft.qgaAuditEnabled ?? false} onCheckedChange={(v) => setDraft((s) => ({...s,qgaAuditEnabled:v === true}))}/><Text>{t("forensicArchives.audit")} · {t("forensicArchives.consent")}</Text>
+            <Checkbox aria-label={t("forensicArchives.audit")} disabled={!draft.qgaAuditEnabled && (!state.qgaAuditAuthorized || draft.requiredPrivilegeMode !== PrivilegeMode.LINUX_ROOT)} checked={draft.qgaAuditEnabled ?? false} onCheckedChange={(v) => setDraft((s) => ({...s,qgaAuditEnabled:v === true}))}/><Text>{t("forensicArchives.audit")} · {t(!state.qgaAuditAuthorized ? "forensicArchives.setupHint" : draft.requiredPrivilegeMode !== PrivilegeMode.LINUX_ROOT ? "trafficEvidence.monitor.requiresRoot" : "forensicArchives.authorized")}</Text>
           </Flex><Flex gap="2">
             <Checkbox aria-label={t("trafficEvidence.toggle")}
               disabled={!draft.trafficMonitoringEnabled && (!state.trafficMonitoringSupported || draft.requiredPrivilegeMode !== PrivilegeMode.LINUX_ROOT)}
@@ -249,7 +249,7 @@ export function PrivilegedDeliveryPanel({ agentId, history = false, operatingSys
             <Text>{t("trafficEvidence.toggle")}</Text>
           </Flex>
           <Text size="1" color="gray">{t(!state.trafficMonitoringSupported
-            ? "trafficEvidence.monitor.upgrade"
+            ? "trafficEvidence.noManagedCapability"
             : draft.requiredPrivilegeMode !== PrivilegeMode.LINUX_ROOT
               ? "trafficEvidence.monitor.requiresRoot" : "trafficEvidence.monitor.automatic")}</Text>
         </Flex>

@@ -1,5 +1,8 @@
 {
   "forensicArchives": {
+    "installOption": "Prepare the QGA audit helper during installation (Linux systemd, SSH confirmation)",
+    "setupHint": "Local authorization not reported. Select the QGA option during installation or authorize the helper on the node.",
+    "authorized": "Helper authorized on this node",
     "audit": "QGA operation audit",
     "consent": "Requires a separately authorized local helper.",
     "title": "Forensic archives",
@@ -43,6 +46,11 @@
     "clean": "No archive issues found."
   },
   "trafficEvidence": {
+    "noLiveState": "Waiting for monitoring status from the Agent",
+    "noManagedCapability": "Managed monitoring capability not reported (also applies to manual capture).",
+    "exchangeScope": "Local socket writes only; these bytes are not added to interface usage. Arrows follow the service names; a dash means no observation. Expand a pair for hourly bytes.",
+    "exchangeRecorded": "Exchange data in {{rows}} / {{total}} hourly buckets",
+    "systemPairs": "System communication",
     "programDetails": "Socket programs",
     "containerTitle": "Container network usage",
     "containerCoverage": "Hours with confirmed paths: {{n}} / {{total}}. Each endpoint is counted separately from interface totals.",
