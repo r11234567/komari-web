@@ -1,5 +1,17 @@
 {
   "trafficEvidence": {
+    "containerTitle": "コンテナ通信量",
+    "containerCoverage": "経路を確認できた時間：{{n}} / {{total}}。端点ごとの独立集計です。",
+    "runtimeNote": "ランタイムの通信にはイメージ取得が含まれます。個々のイメージは識別できません。",
+    "noContainerRows": "経路の観測なし",
+    "otherPaths": "その他の経路",
+    "paths": {
+      "uplink": "選択した外部回線",
+      "vpn": "VPN",
+      "container_peer": "コンテナ間",
+      "host_service": "ホストサービス ↔ コンテナ",
+      "unknown": "経路不明"
+    },
     "exchanges": "ローカルサービス間の通信",
     "exchangeNote": "各ホップの書き込み量です。インターフェイス総量からは差し引けません。",
     "exchangeCoverage": "完全な時間：TCP {{tcp}} / {{n}}、Unix {{unix}} / {{n}}",

@@ -1,5 +1,17 @@
 {
   "trafficEvidence": {
+    "containerTitle": "Trafik jaringan kontainer",
+    "containerCoverage": "Jam dengan jalur terkonfirmasi: {{n}} / {{total}}. Tiap ujung dihitung terpisah.",
+    "runtimeNote": "Trafik runtime termasuk unduhan image; image tertentu tidak dapat diidentifikasi.",
+    "noContainerRows": "Tidak ada jalur teramati",
+    "otherPaths": "Jalur lainnya",
+    "paths": {
+      "uplink": "Antarmuka terpilih",
+      "vpn": "VPN",
+      "container_peer": "Antarkontainer",
+      "host_service": "Layanan host ↔ kontainer",
+      "unknown": "Jalur tidak diketahui"
+    },
     "exchanges": "Pertukaran layanan lokal",
     "exchangeNote": "Byte yang berhasil ditulis per lompatan; jangan dikurangi dari total antarmuka.",
     "exchangeCoverage": "Jam lengkap: TCP {{tcp}} / {{n}}, Unix {{unix}} / {{n}}",
