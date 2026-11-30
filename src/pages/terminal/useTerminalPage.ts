@@ -13,7 +13,6 @@ import type {
 } from "react";
 import { useTranslation } from "react-i18next";
 import throttle from "lodash/throttle";
-import { unsupportedHostPlatform } from "@/utils/deploymentObservation";
 import type { TerminalSessionApi } from "./TerminalSession";
 import {
   DEFAULT_TERMINAL_FONT_FAMILY,
@@ -117,19 +116,14 @@ export const useTerminalPage = () => {
         if (!mounted) {
           return;
         }
-        const allClients = Array.isArray(data) ? (data as TerminalClient[]) : [];
-        const list = allClients.filter((client) => unsupportedHostPlatform(client.os) !== "Windows");
+        const list = Array.isArray(data) ? (data as TerminalClient[]) : [];
         setClients(list);
         setClientsLoading(false);
         const initialUuid = initialUuidRef.current;
         if (!initialUuid) {
           return;
         }
-        const client = allClients.find((item) => item.uuid === initialUuid);
-        if (client && unsupportedHostPlatform(client.os) === "Windows") {
-          toast.info(t("terminal.windows_monitoring_only"));
-          return;
-        }
+        const client = list.find((item) => item.uuid === initialUuid);
         if (!client) {
           if (list.length === 0) {
             toast.error(t("terminal.no_active_connection"));

@@ -9,7 +9,6 @@ import {
   Search,
   X,
   LockKeyhole,
-  UserRoundCog,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import {
@@ -91,10 +90,6 @@ const TabMenu = ({
         
         className="min-w-[170px] !border-neutral-800 !bg-[#161616] !text-neutral-200 backdrop-blur-md"
       >
-        <DropdownMenuItem onSelect={() => lockWorkspace(tab.uuid, true)} className="flex items-center gap-2">
-          <UserRoundCog size={14} />
-          <span>{t("terminal.workspace_switch_account")}</span>
-        </DropdownMenuItem>
         <DropdownMenuItem onSelect={() => lockWorkspace(tab.uuid)} className="flex items-center gap-2">
           <LockKeyhole size={14} />
           <span>{t("terminal.lock_workspace", "锁定此机器工作台")}</span>

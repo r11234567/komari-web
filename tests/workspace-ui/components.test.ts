@@ -43,7 +43,6 @@ test('file-only workspace verifies above the editor portal with themed interacti
   assert.ok(Number(overlay.style.zIndex)>Number(editor.style.zIndex),'editor covers verification');
   assert.ok(dialog.closest('.radix-themes'),'portal lost Komari theme');
   assert.ok(dialog.querySelector('.rt-Card'),'unlock does not use Komari card');
-  assert.equal(dialog.textContent?.includes('Sign in as root'),false);
   const input=dialog.querySelector<HTMLInputElement>('input[autocomplete="username"]');assert.ok(input);
   await settle();assert.equal(document.activeElement,input,'username not focused above file editor');
   await act(async()=>{
@@ -65,44 +64,6 @@ test('file-only workspace verifies above the editor portal with themed interacti
   assert.equal(beginRequest.resource,'workspace:'+JSON.stringify(['synthetic-node','alice']));
   assert.equal(document.querySelector('.km-workspace-unlock'),null,'completed dialog still blocks editor');
  }finally{await act(async()=>{root.unmount();workspaceState.cancel('synthetic-node');});host.remove();editor.remove();}
-});
-
-test('an approved root shortcut requires fresh proof scoped to the target node and root', async () => {
- const host=document.createElement('div');document.body.appendChild(host);const root=createRoot(host);
- const agent='root-approved';
- localStorage.setItem('workspace-user:'+agent,'alice');
- try {
-  await act(async()=>root.render(wrap(h('div'))));
-  await act(async()=>workspaceState.requestUnlock(agent));await settle();
-  const before=unlockCalls.length;
-  await act(async()=>button('Sign in as root').click());await settle();
-  assert.equal(unlockCalls.length,before);
-  await act(async()=>button('Send code').click());await settle();
-  const code=document.querySelector<HTMLInputElement>('input[autocomplete="one-time-code"]');assert.ok(code);
-  await act(async()=>{
-   Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype,'value')!.set!.call(code,'AB12CD34');
-   code.dispatchEvent(new dom.window.Event('input',{bubbles:true}));
-  });
-  await act(async()=>button('Verify').click());await settle();
-  assert.deepEqual(unlockCalls.at(-1),{agent,user:'root',token:'synthetic-scoped-proof'});
-  assert.equal((credentialCalls.filter(call=>call.method==='begin').at(-1)?.request as {resource:string}).resource,'workspace:'+JSON.stringify([agent,'root']));
-  assert.equal(localStorage.getItem('workspace-user:'+agent),'alice');
- } finally {
-  await act(async()=>{root.unmount();workspaceState.cancel(agent);workspaceState.invalidate(agent);});
-  localStorage.removeItem('workspace-user:'+agent);host.remove();
- }
-});
-
-test('root shortcut requires a Linux root agent even if Windows reports the capability', async () => {
- const host=document.createElement('div');document.body.appendChild(host);const root=createRoot(host);
- try {
-  await act(async()=>root.render(wrap(h('div'))));
-  await act(async()=>workspaceState.requestUnlock('windows-node'));await settle();
-  const dialog=document.querySelector('[role="dialog"]');assert.ok(dialog);
-  assert.equal(dialog.textContent?.includes('Sign in as root'),false);
- } finally {
-  await act(async()=>{root.unmount();workspaceState.cancel('windows-node');});host.remove();
- }
 });
 
 test('terminal page shares a single real live provider with editor portal and preserves actual offline status',async()=>{

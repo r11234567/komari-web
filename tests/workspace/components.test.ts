@@ -6,7 +6,7 @@ import i18next from 'i18next';
 import { initReactI18next } from 'react-i18next';
 import TerminalSession from '../../src/pages/terminal/TerminalSession.tsx';
 import WorkspaceBoundary from '../../src/pages/terminal/WorkspaceBoundary.tsx';
-import { lockWorkspace, rememberWorkspaceSession, workspaceSessionAccess, workspaceSessionValid, workspaceState } from '../../src/api/connect/workspace.ts';
+import { rememberWorkspaceSession, workspaceSessionAccess, workspaceSessionValid, workspaceState } from '../../src/api/connect/workspace.ts';
 import { terminals, starts, failures, waitingForAttachment, attachRemoteSession } from './peripherals.ts';
 
 // DOM setup runs in register.mjs before static React/Radix imports.
@@ -66,25 +66,6 @@ test('real WorkspaceBoundary: cancellation never reveals another machine or make
     assert.equal(workspaceState.pending.has('fourth-machine'), true);
   } finally {
     await act(async () => { workspaceState.cancel('fourth-machine'); await otherRejected; root.unmount(); }); host.remove();
-  }
-});
-
-test('switching system accounts requires an explicit new grant and only locks the selected node', () => {
-  const alice = grant('switch-target', 'alice-grant');
-  const other = grant('switch-other', 'other-grant');
-  workspaceState.install(alice);
-  workspaceState.install(other);
-  try {
-    lockWorkspace(alice.agentId, true);
-    assert.equal(alice.controller.signal.aborted, true);
-    assert.equal(workspaceState.grants.has(alice.agentId), false);
-    assert.equal(workspaceState.promptAgent, alice.agentId);
-    assert.equal(workspaceState.pending.has(alice.agentId), true);
-    assert.equal(workspaceState.grants.get(other.agentId), other);
-    assert.equal(other.controller.signal.aborted, false);
-  } finally {
-    workspaceState.cancel(alice.agentId);
-    workspaceState.invalidate(other.agentId);
   }
 });
 
