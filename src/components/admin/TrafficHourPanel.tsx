@@ -162,7 +162,7 @@ export function TrafficHourPanel({ rows, now, count, node }: { rows: TrafficEvid
         <h3 className="font-medium">{t("trafficEvidence.workloads")} · {windowLabel}</h3>
         <p className="text-xs">{time(range[0].start)} – {time(now)} · {t("trafficEvidence.workloadHours", { n: workloadHours.length, total: count })}</p>
         <p className="text-xs text-muted-foreground">{t("trafficEvidence.workloadNote")}</p>
-        <p className="text-xs">{t("trafficEvidence.programCoverage",{n:programs.healthy,total:available.length})}</p>
+        <p className="text-xs">{t("trafficEvidence.programCoverage",{n:programs.healthy,total:count})} · {t("trafficEvidence.recordedBuckets",{n:available.length,total:count})}</p>
         {(programs.otherRX > 0n || programs.otherTX > 0n) && <p className="text-xs">{t("trafficEvidence.otherPrograms")} · ↓ {label(programs.otherRX)} · ↑ {label(programs.otherTX)}</p>}
         {workloadRows.length === 0 ? <p className="text-sm">{t("trafficEvidence.noWorkloads")}</p> :
           <Table><TableHeader><TableRow><TableHead>{t("trafficEvidence.workloads")}</TableHead>
@@ -178,8 +178,8 @@ export function TrafficHourPanel({ rows, now, count, node }: { rows: TrafficEvid
             </TableRow>)}
           </TableBody></Table>}
       </section>
-      <TrafficLocalExchanges hours={available} label={label}/>
-      <TrafficContainerPaths hours={available} label={label}/>
+      <TrafficLocalExchanges count={count} hours={available} label={label}/>
+      <TrafficContainerPaths count={count} hours={available} label={label}/>
       {!available.length ? <p className="rounded-lg border p-4 text-sm">{t("trafficEvidence.noHours")}</p> : <Table>
         <TableHeader><TableRow>{["period", "coverage", "service", "rx", "tx", "total"].map((name) =>
           <TableHead key={name}>{t(`trafficEvidence.${name}`)}</TableHead>)}</TableRow></TableHeader>

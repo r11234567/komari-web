@@ -1,4 +1,5 @@
 {
+  "api_tokens": {"delete_title": "{{name}} を削除しますか？", "delete_confirm": "このトークンは直ちに無効になり、復元できません。", "empty": "API トークンはありません。"},
   "forensicArchives": {
     "audit": "QGA 操作監査",
     "consent": "SSH で専用ヘルパーを事前に承認してください。",
@@ -15,6 +16,9 @@
     "download": ".tar.gz をダウンロード"
   },
   "trafficEvidence": {
+    "programDetails": "プロセス別の内訳",
+    "triggerTotal": "送受信の合計",
+    "combinedLimit": "合計しきい値（15 分間の送受信）",
     "containerTitle": "コンテナ通信量",
     "containerCoverage": "経路を確認できた時間：{{n}} / {{total}}。端点ごとの独立集計です。",
     "runtimeNote": "ランタイムの通信にはイメージ取得が含まれます。個々のイメージは識別できません。",
@@ -87,6 +91,7 @@
     "observation": "選択したインターフェースで観測したアドレスです。NAT、トンネル、プロキシにより観測される通信相手は変わります。",
     "close": "閉じる",
     "reasons": {
+    "usage_total_15m": "15 分間の合計通信量がしきい値を超過",
       "fast_unexplained_ingress": "急増 · 未分類の受信",
       "fast_unexplained_egress": "急増 · 未分類の送信",
       "fast_unexplained_bidirectional": "急増 · 未分類の双方向通信",
@@ -1386,7 +1391,7 @@
       "alert_login": "ログイン",
       "alert_ping_loss": "パケットロス",
       "alert_ping_latency": "遅延",
-      "alert_qga": "QGA operation audit",
+      "alert_qga": "QGA 操作監査",
       "alert_traffic_usage": "通信量の使用量通知",
       "alert_traffic_report_daily": "通信量の日次レポート",
       "alert_traffic_report_weekly": "通信量の週次レポート",

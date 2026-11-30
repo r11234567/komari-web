@@ -287,7 +287,7 @@ export default function TrafficEvidencePage() {
     (row.monitoring?.state === TrafficMonitoringState.RUNNING || row.monitoring?.state === TrafficMonitoringState.MANUAL) &&
     (!row.monitoring?.interfaceName || row.monitoring.interfaceName === row.coverage.interfaceName) &&
     evidenceFresh(Number(row.dataThrough?.seconds ?? 0n), Number(row.lastReportedAt?.seconds ?? 0n), now) &&
-    !coverageNeedsAttention(row.coverage);
+    !coverageNeedsAttention(row.coverage) && ![row.socketProgramState,row.localTcpState,row.localUnixState,row.containerPathState].some(state => state === "partial" || state === "unavailable");
   const alerts = nodeList?.filter((item) => (byId.get(item.uuid)?.unreadIncidentsIn72Hours ?? 0) > 0) ?? [];
   function nextAlert() {
     if (!alerts.length) return;
@@ -325,6 +325,11 @@ export default function TrafficEvidencePage() {
               </Select.Item>;
             })}</Select.Content>
           </Select.Root>
+          {byId.get(node.uuid) && <div className="text-xs text-muted-foreground">{([
+              [t("trafficEvidence.programDetails"), byId.get(node.uuid)?.socketProgramState],
+              ["TCP",byId.get(node.uuid)?.localTcpState],["Unix",byId.get(node.uuid)?.localUnixState],
+              [t("trafficEvidence.containerTitle"),byId.get(node.uuid)?.containerPathState],
+            ]).map(([name,state])=><span className="mr-2" key={name}>{name}: {state?t("trafficEvidence.workloadState."+state,{defaultValue:state}):"—"}</span>)}</div>}
           {!!alerts.length && <Button type="button" variant="soft" size="1" onClick={nextAlert}>{t("trafficEvidence.nextAlert")}</Button>}
         </div>} />
       ) : <p role="status">{t(nodeList === null ? "trafficEvidence.loading" : "trafficEvidence.noNodes")}</p>}

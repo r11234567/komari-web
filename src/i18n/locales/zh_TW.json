@@ -1,4 +1,5 @@
 {
+  "api_tokens": {"delete_title": "刪除 {{name}}？", "delete_confirm": "此權杖將立即失效，且無法還原。", "empty": "沒有 API 權杖。"},
   "forensicArchives": {
     "audit": "QGA 操作稽核",
     "consent": "需先在節點 SSH 授權獨立的輔助程式。",
@@ -43,6 +44,7 @@
     "clean": "未發現歸檔問題。"
   },
   "trafficEvidence": {
+    "programDetails": "程序明細",
     "containerTitle": "容器網路用量",
     "containerCoverage": "路徑可確認的小時：{{n}} / {{total}}。各端獨立計量。",
     "runtimeNote": "主機執行階段包含拉取映像等操作，無法判定個別映像。",
@@ -1441,7 +1443,7 @@
       "alert_login": "登入",
       "alert_ping_loss": "封包遺失",
       "alert_ping_latency": "延遲",
-      "alert_qga": "QGA operation audit",
+      "alert_qga": "QGA 操作稽核",
       "alert_traffic_usage": "流量用量提醒",
       "alert_traffic_report_daily": "流量日報",
       "alert_traffic_report_weekly": "流量週報",

@@ -43,6 +43,7 @@
     "clean": "未发现归档问题。"
   },
   "trafficEvidence": {
+    "programDetails": "进程明细",
     "containerTitle": "容器网络用量",
     "containerCoverage": "路径可确认的小时：{{n}} / {{total}}。容器两端分别计量，不计入网卡合计。",
     "runtimeNote": "宿主运行时用量包含拉取镜像等操作，无法确定具体镜像。",

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button, Callout } from "@radix-ui/themes";
 import { useTranslation } from "react-i18next";
 import AdminPageTitle from "@/components/admin/AdminPageTitle";
@@ -33,6 +33,11 @@ function parseArchiveList(bytes: Uint8Array): Archive[] {
 
 export default function ForensicArchives() {
   const { t, i18n } = useTranslation();
+  const links = useRef(new Set<string>());
+  useEffect(() => {
+    const urls = links.current;
+    return () => { for (const url of urls) URL.revokeObjectURL(url); urls.clear(); };
+  }, []);
   const [status, setStatus] = useState<ArchiveStatus>({});
   const [revision, setRevision] = useState(0);
   const [action, setAction] = useState<SensitiveAction | null>(null);
@@ -56,8 +61,13 @@ export default function ForensicArchives() {
           const link = document.createElement("a");
           link.href = url;
           link.download = row.name;
+          links.current.add(url);
           link.click();
-          window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+          // Keep a bounded number of downloads available while the save dialog is open.
+          if (links.current.size > 8) {
+            const first = links.current.values().next().value;
+            if (first) { URL.revokeObjectURL(first); links.current.delete(first); }
+          }
         } catch {
           if (!signal.aborted) throw new Error(t("forensicArchives.downloadError"));
         }

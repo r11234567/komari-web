@@ -1,4 +1,5 @@
 {
+  "api_tokens": {"delete_title": "Hapus {{name}}?", "delete_confirm": "Token ini akan langsung kehilangan akses dan tidak dapat dipulihkan.", "empty": "Tidak ada token API."},
   "forensicArchives": {
     "audit": "Audit operasi QGA",
     "consent": "Otorisasi helper terpisah melalui SSH terlebih dahulu.",
@@ -15,6 +16,9 @@
     "download": "Unduh .tar.gz"
   },
   "trafficEvidence": {
+    "programDetails": "Rincian proses",
+    "triggerTotal": "Total diterima dan dikirim",
+    "combinedLimit": "Ambang gabungan (RX + TX / 15 menit)",
     "containerTitle": "Trafik jaringan kontainer",
     "containerCoverage": "Jam dengan jalur terkonfirmasi: {{n}} / {{total}}. Tiap ujung dihitung terpisah.",
     "runtimeNote": "Trafik runtime termasuk unduhan image; image tertentu tidak dapat diidentifikasi.",
@@ -87,6 +91,7 @@
     "observation": "Alamat diamati pada antarmuka yang dipilih. NAT, terowongan, dan proksi dapat mengubah peer yang terlihat.",
     "close": "Tutup",
     "reasons": {
+    "usage_total_15m": "Total lalu lintas 15 menit melampaui batas",
       "fast_unexplained_ingress": "Lonjakan · lalu lintas masuk tanpa atribusi",
       "fast_unexplained_egress": "Lonjakan · lalu lintas keluar tanpa atribusi",
       "fast_unexplained_bidirectional": "Lonjakan · lalu lintas dua arah tanpa atribusi",
@@ -1386,7 +1391,7 @@
       "alert_login": "Masuk",
       "alert_ping_loss": "Kehilangan paket",
       "alert_ping_latency": "Latensi",
-      "alert_qga": "QGA operation audit",
+      "alert_qga": "Audit operasi QGA",
       "alert_traffic_usage": "Pengingat penggunaan trafik",
       "alert_traffic_report_daily": "Laporan trafik harian",
       "alert_traffic_report_weekly": "Laporan trafik mingguan",
