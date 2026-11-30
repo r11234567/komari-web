@@ -1,5 +1,7 @@
 {
   "trafficEvidence": {
+    "programCoverage": "ソケット作成元の内訳が完全な時間：{{n}} / {{total}}",
+    "otherPrograms": "その他のプログラム（ワークロードに含む）",
     "rangeChart": "{{range}}の通信量（各棒は24時間）",
     "workloadHours": "対象 {{total}} 時間中 {{n}} 時間にワークロードの記録あり",
     "noHourlyWorkloads": "この時間帯のワークロード明細はありません",

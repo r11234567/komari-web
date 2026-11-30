@@ -28,6 +28,8 @@
     "clean": "No archive issues found."
   },
   "trafficEvidence": {
+    "programCoverage": "Hours with complete socket creator detail: {{n}} / {{total}}",
+    "otherPrograms": "Other programs (included in workloads)",
     "rangeChart": "Traffic · {{range}} (24 hours per bar)",
     "workloadHours": "{{n}} / {{total}} hours have workload counts",
     "noHourlyWorkloads": "No workload counts reported for this hour",

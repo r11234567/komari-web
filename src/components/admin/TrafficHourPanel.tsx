@@ -1,4 +1,5 @@
 import { useId, useState } from "react";
+import { socketProgramTotals } from "@/utils/socketPrograms";
 import { Badge, Button } from "@radix-ui/themes";
 import type { TrafficEvidenceCoverage, TrafficEvidenceHour } from "@komari/proto/komari/metrics/v1/metrics_pb";
 import { useTranslation } from "react-i18next";
@@ -60,6 +61,7 @@ export function TrafficHourPanel({ rows, now, count, node }: { rows: TrafficEvid
   const workloadRows = [...workloadCounts].sort(([a, x], [b, y]) =>
     x[view] === y[view] ? a.localeCompare(b) : x[view] > y[view] ? -1 : 1);
   const workloadHours = available.filter((row) => Object.keys(row.workloads).length > 0);
+  const programs = socketProgramTotals(available);
   const account = node.trafficAccounting;
   const billing = account?.cycleAvailable && Number.isFinite(account.billable)
     ? node.traffic_limit - account.billable : undefined;
@@ -150,12 +152,18 @@ export function TrafficHourPanel({ rows, now, count, node }: { rows: TrafficEvid
         <h3 className="font-medium">{t("trafficEvidence.workloads")} · {windowLabel}</h3>
         <p className="text-xs">{time(range[0].start)} – {time(now)} · {t("trafficEvidence.workloadHours", { n: workloadHours.length, total: count })}</p>
         <p className="text-xs text-muted-foreground">{t("trafficEvidence.workloadNote")}</p>
+        <p className="text-xs">{t("trafficEvidence.programCoverage",{n:programs.healthy,total:available.length})}</p>
+        {(programs.otherRX > 0n || programs.otherTX > 0n) && <p className="text-xs">{t("trafficEvidence.otherPrograms")} · ↓ {label(programs.otherRX)} · ↑ {label(programs.otherTX)}</p>}
         {workloadRows.length === 0 ? <p className="text-sm">{t("trafficEvidence.noWorkloads")}</p> :
           <Table><TableHeader><TableRow><TableHead>{t("trafficEvidence.workloads")}</TableHead>
             {(["rx", "tx", "total"] as const).map((key) => <TableHead key={key}><Button type="button" size="1" variant={view === key ? "soft" : "ghost"}
               aria-pressed={view === key} onClick={() => setView(key)}>{t(`trafficEvidence.${key}`)}</Button></TableHead>)}
           </TableRow></TableHeader><TableBody>
-            {workloadRows.map(([name, counts]) => <TableRow key={name}><TableCell>{name}</TableCell>
+            {workloadRows.map(([name, counts]) => <TableRow key={name}><TableCell>{programs.groups.has(name) ? <details>
+              <summary className="cursor-pointer">{name}</summary>
+              {[...programs.groups.get(name)!].sort(([a],[b])=>a.localeCompare(b)).map(([comm,v])=>
+                <div key={comm} className="pl-3 text-xs">{comm} · ↓ {label(v.rx)} · ↑ {label(v.tx)}</div>)}
+            </details> : name}</TableCell>
               {(["rx", "tx", "total"] as const).map((key) => <TableCell key={key} title={`${counts[key].toLocaleString(locale)} B`}>{label(counts[key])}</TableCell>)}
             </TableRow>)}
           </TableBody></Table>}

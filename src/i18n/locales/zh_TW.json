@@ -28,6 +28,8 @@
     "clean": "未發現歸檔問題。"
   },
   "trafficEvidence": {
+    "programCoverage": "程式明細完整的小時：{{n}} / {{total}}（僅統計已觀測的 socket 建立者）",
+    "otherPrograms": "其餘程式（已含在工作負載中）",
     "rangeChart": "{{range}}流量（每柱 24 小時）",
     "workloadHours": "{{n}} / {{total}} 個小時有工作負載明細",
     "noHourlyWorkloads": "此小時未回報工作負載明細",

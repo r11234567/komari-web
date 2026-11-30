@@ -1,5 +1,7 @@
 {
   "trafficEvidence": {
+    "programCoverage": "Jam dengan rincian pembuat soket lengkap: {{n}} / {{total}}",
+    "otherPrograms": "Program lain (sudah termasuk dalam beban kerja)",
     "rangeChart": "Trafik · {{range}} (24 jam per batang)",
     "workloadHours": "{{n}} dari {{total}} jam memiliki rincian beban kerja",
     "noHourlyWorkloads": "Tidak ada rincian beban kerja yang dilaporkan untuk jam ini",
