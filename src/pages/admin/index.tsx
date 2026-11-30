@@ -108,9 +108,10 @@ const EmptyNodesGuide = () => {
 const AgentInstallScripts = ({ settings }: { settings: any }) => {
   const { t } = useTranslation();
   const [platform, setPlatform] = useState<InstallPlatform>("linux");
+  const [prepareQga, setPrepareQga] = useState(false);
   const origin = typeof window === "undefined" ? "" : window.location.origin;
   const endpoint = agentInstallEndpoint(String(settings?.script_domain || ""), origin);
-  const command = endpoint ? agentInstallCommand(platform, endpoint) : null;
+  const command = endpoint ? agentInstallCommand(platform, endpoint, prepareQga) : null;
 
   const copyToClipboard = async () => {
     if (!command) return;
@@ -136,6 +137,10 @@ const AgentInstallScripts = ({ settings }: { settings: any }) => {
         <SegmentedControl.Item value="macos">macOS</SegmentedControl.Item>
         <SegmentedControl.Item value="windows">Windows</SegmentedControl.Item>
       </SegmentedControl.Root>
+      {platform === "linux" && <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" checked={prepareQga} onChange={e => setPrepareQga(e.target.checked)} />
+        {t("forensicArchives.installOption")}
+      </label>}
 
       <Flex direction="column" gap="1">
         <Text size="1" weight="medium" color="gray">

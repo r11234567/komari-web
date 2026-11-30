@@ -137,3 +137,16 @@ test('deleting the last token on page 2 returns to page 1', async ({ page }) => 
   await expect(page.getByText('Page 1 · 25 tokens')).toBeVisible();
   await expect(page.getByText('Reader 25', { exact: true })).toBeVisible();
 });
+test('QGA first-use switch uses the negotiated install action without prior consent', async ({ page }) => {
+  for (const legacy of [false, true]) {
+    await page.goto('/tests/browser/fixtures/management.html?screen=qga' + (legacy ? '&legacy' : ''));
+    await page.getByRole('button', { name: '编辑新版本' }).click();
+    const toggle = page.getByRole('checkbox', { name: 'QGA 操作审计' });
+    if (legacy) await expect(toggle).toBeDisabled();
+    else {
+      await toggle.click();
+      await expect(toggle).toBeChecked();
+      await expect(page.getByText(/Host 会自动安装并启用 QGA/)).toBeVisible();
+    }
+  }
+});

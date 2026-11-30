@@ -28,6 +28,14 @@ test("installation commands quote the validated origin for each shell", () => {
   assert.equal(quotePowerShellArg("one’two'three"), "'one’’two''three'");
 });
 
+test("local QGA setup is an explicit Linux installation option", () => {
+  const url = "https://panel.example";
+  assert.match(agentInstallCommand("linux", url, true), /--install-qga-audit/);
+  assert.doesNotMatch(agentInstallCommand("linux", url), /--install-qga-audit/);
+  for (const other of ["windows", "macos"] as const)
+    assert.equal(agentInstallCommand(other, url, true), agentInstallCommand(other, url));
+});
+
 test("copyable commands pin the installer and verify it before execution", () => {
   const endpoint = "https://panel.example";
   const linux = agentInstallCommand("linux", endpoint);

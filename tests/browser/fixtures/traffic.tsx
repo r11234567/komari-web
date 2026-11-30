@@ -26,7 +26,9 @@ const previous = create(TrafficEvidenceHourSchema, {
   workloads: { "older.service": { rxBytes: 3_000_000n, txBytes: 1_000_000n }, "session-1.scope": {rxBytes: 500n} },
   socketProgramState:"healthy", socketPrograms:[{workload:"session-1.scope",comm:"curl",bytes:{rxBytes:500n}}],
   localTcpState:"healthy", localUnixState:"unavailable",
-  localExchanges:[{sourceWorkload:"gateway.service",targetWorkload:"site.service",transport:"tcp",bytes:900n}],
+  localExchanges:[{sourceWorkload:"gateway.service",targetWorkload:"site.service",transport:"tcp",bytes:900n},
+    {sourceWorkload:"site.service",targetWorkload:"gateway.service",transport:"tcp",bytes:200n},
+    {sourceWorkload:"init.scope",targetWorkload:"rescue.service",transport:"unix",bytes:8589935552n}],
   containerPathState:"partial",containerPaths:[{containerId:"a".repeat(64),displayName:"watchtower",path:"uplink",bytes:{rxBytes:800n}}],
 });
 export function Fixture() {

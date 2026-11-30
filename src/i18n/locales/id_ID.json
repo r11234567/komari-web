@@ -1,6 +1,10 @@
 {
   "api_tokens": {"delete_title": "Hapus {{name}}?", "delete_confirm": "Token ini akan langsung kehilangan akses dan tidak dapat dipulihkan.", "empty": "Tidak ada token API."},
   "forensicArchives": {
+    "installOnEnable": "Saat pertama diaktifkan, konfirmasikan di panel lalu jalankan perintah otorisasi yang ditampilkan pada node. Host memasang dan mengaktifkan helper audit QGA.",
+    "installOption": "Siapkan audit QGA saat instalasi (Linux systemd, konfirmasi melalui SSH)",
+    "setupHint": "Izin lokal belum dilaporkan. Pilih QGA saat instalasi atau izinkan pada node.",
+    "authorized": "Helper telah diizinkan pada node",
     "audit": "Audit operasi QGA",
     "consent": "Otorisasi helper terpisah melalui SSH terlebih dahulu.",
     "title": "Arsip forensik",
@@ -16,6 +20,11 @@
     "download": "Unduh .tar.gz"
   },
   "trafficEvidence": {
+    "noLiveState": "Menunggu status pemantauan dari Agent",
+    "noManagedCapability": "Kemampuan pemantauan terkelola belum dilaporkan. Mode manual juga tidak menggunakan opsi ini.",
+    "exchangeScope": "Hanya penulisan soket lokal; tidak ditambahkan ke penggunaan antarmuka. Panah mengikuti arah nama layanan; tanda — berarti tidak teramati. Buka untuk melihat data per jam.",
+    "exchangeRecorded": "Data pertukaran tercatat: {{rows}} / {{total}} jam",
+    "systemPairs": "Komunikasi sistem",
     "programDetails": "Rincian proses",
     "triggerTotal": "Total diterima dan dikirim",
     "combinedLimit": "Ambang gabungan (RX + TX / 15 menit)",

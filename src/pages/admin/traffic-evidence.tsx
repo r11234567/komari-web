@@ -194,7 +194,7 @@ function NodeEvidence({ node, selector, onRead }: { node: NodeBasicInfo; selecto
   const monitorState = data?.monitoring?.state ?? TrafficMonitoringState.UNSPECIFIED;
   const status = !data?.agentOnline ? "offline"
     : data.monitoringEnabled && monitorState === TrafficMonitoringState.DISABLED ? "starting"
-      : monitorStates[monitorState] ?? "upgrade";
+      : monitorStates[monitorState];
 
   return (
     <>
@@ -204,7 +204,7 @@ function NodeEvidence({ node, selector, onRead }: { node: NodeBasicInfo; selecto
       </div>
       {data && <div className="flex flex-wrap items-center gap-2 rounded-lg border p-3 text-sm" role="status">
         <Badge color={status === "captureUnavailable" || status === "noInterface" ? "amber" : "gray"}>
-          {t(`trafficEvidence.monitor.${status}`)}
+          {t(status ? `trafficEvidence.monitor.${status}` : "trafficEvidence.noLiveState")}
         </Badge>
         <span className="font-mono">{data.monitoring?.sampler || coverage?.sampler} {data.monitoring?.interfaceName || coverage?.interfaceName}</span>
         {data.monitoring?.reasonCode && <Badge color="amber">{t(`trafficEvidence.issues.${data.monitoring.reasonCode}`, { defaultValue: data.monitoring.reasonCode })}</Badge>}

@@ -119,6 +119,7 @@ export function PrivilegedDeliveryPanel({ agentId, history = false, operatingSys
   const rescueInstallSupported = state?.supportedHostActions.includes(HostAction.INSTALL_RESCUE_HELPER);
   const rootExecutionNeeded = state && needsRootExecutionApproval(state);
   const rootExecutionSupported = state?.supportedHostActions.includes(HostAction.ENABLE_ROOT_EXECUTION);
+  const qgaInstallSupported = state?.supportedHostActions.includes(HostAction.INSTALL_QGA_AUDIT);
   const serviceId = desired?.authorization?.serviceId ?? state?.observation?.serviceId;
   const trustedServiceId = serviceId && /^[A-Za-z0-9_.-]{1,128}$/.test(serviceId) && !serviceId.startsWith("-");
   const actions = desired?.authorization?.actions ?? [];
@@ -223,6 +224,7 @@ export function PrivilegedDeliveryPanel({ agentId, history = false, operatingSys
                 }
               }}>复制本机授权命令</Button>
               {actions.includes(HostAction.INSTALL_RESCUE_HELPER) && <Text>此命令包含救援安装：本机认证后自动下载并验签，再安装独立的 root 救援服务。下载或验签失败不会停止原 Agent。</Text>}
+              {actions.includes(HostAction.INSTALL_QGA_AUDIT) && <Text>{t("forensicArchives.installOnEnable")}</Text>}
             </> : !expired && <Text>此节点尚未准备好所需主机操作。Linux systemd 需安装新版 host 工具、固定主机信任密钥和 PAM 依赖后重启 agent；Windows/macOS 暂不支持身份转换与救援安装。</Text>}
           </Flex>
         </Callout.Text></Callout.Root>}
@@ -240,7 +242,7 @@ export function PrivilegedDeliveryPanel({ agentId, history = false, operatingSys
         </Flex>)}
         <Flex direction="column" gap="1">
           <Flex gap="2">
-            <Checkbox aria-label={t("forensicArchives.audit")} disabled={!draft.qgaAuditEnabled && (!state.qgaAuditAuthorized || draft.requiredPrivilegeMode !== PrivilegeMode.LINUX_ROOT)} checked={draft.qgaAuditEnabled ?? false} onCheckedChange={(v) => setDraft((s) => ({...s,qgaAuditEnabled:v === true}))}/><Text>{t("forensicArchives.audit")} · {t("forensicArchives.consent")}</Text>
+            <Checkbox aria-label={t("forensicArchives.audit")} disabled={!draft.qgaAuditEnabled && ((!state.qgaAuditAuthorized && !qgaInstallSupported) || draft.requiredPrivilegeMode !== PrivilegeMode.LINUX_ROOT)} checked={draft.qgaAuditEnabled ?? false} onCheckedChange={(v) => setDraft((s) => ({...s,qgaAuditEnabled:v === true}))}/><Text>{t("forensicArchives.audit")} · {t(draft.requiredPrivilegeMode !== PrivilegeMode.LINUX_ROOT ? "trafficEvidence.monitor.requiresRoot" : state.qgaAuditAuthorized ? "forensicArchives.authorized" : qgaInstallSupported ? "forensicArchives.installOnEnable" : "forensicArchives.setupHint")}</Text>
           </Flex><Flex gap="2">
             <Checkbox aria-label={t("trafficEvidence.toggle")}
               disabled={!draft.trafficMonitoringEnabled && (!state.trafficMonitoringSupported || draft.requiredPrivilegeMode !== PrivilegeMode.LINUX_ROOT)}
@@ -249,7 +251,7 @@ export function PrivilegedDeliveryPanel({ agentId, history = false, operatingSys
             <Text>{t("trafficEvidence.toggle")}</Text>
           </Flex>
           <Text size="1" color="gray">{t(!state.trafficMonitoringSupported
-            ? "trafficEvidence.monitor.upgrade"
+            ? "trafficEvidence.noManagedCapability"
             : draft.requiredPrivilegeMode !== PrivilegeMode.LINUX_ROOT
               ? "trafficEvidence.monitor.requiresRoot" : "trafficEvidence.monitor.automatic")}</Text>
         </Flex>

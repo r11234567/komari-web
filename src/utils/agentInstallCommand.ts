@@ -19,8 +19,11 @@ export function agentInstallEndpoint(configured: string, currentOrigin: string):
   }
 }
 
-export function agentInstallCommand(platform: InstallPlatform, endpoint: string): string {
-  const base = `https://raw.githubusercontent.com/r11234567/komari-agent/${installerRevision}`;
+export function agentInstallCommand(platform: InstallPlatform, endpoint: string, prepareQga = false): string {
+  const qga = platform === "linux" && prepareQga;
+  const revision = qga ? "c446a401a0ff0d12a0a599c72d500b5f0c317b5d" : installerRevision;
+  const unixChecksum = qga ? "add86b1237546c1bafc9a6bb9655938f13f4269f7866f67948be34b20dee65d1" : unixInstallerSHA256;
+  const base = `https://raw.githubusercontent.com/r11234567/komari-agent/${revision}`;
   if (platform === "windows") {
     const install = [
       `Invoke-WebRequest -UseBasicParsing -ErrorAction Stop -Uri '${base}/install.ps1' -OutFile $installer.FullName`,
@@ -33,7 +36,7 @@ export function agentInstallCommand(platform: InstallPlatform, endpoint: string)
   return [
     "( installer=$(mktemp) && trap 'rm -f -- \"$installer\"' EXIT",
     `curl -fsSL '${base}/install.sh' -o "$installer"`,
-    `printf '%s  %s\\n' '${unixInstallerSHA256}' "$installer" | ${checksumCommand} -c -`,
-    `sudo bash "$installer" -e ${quoteShellArg(endpoint)} )`,
+    `printf '%s  %s\\n' '${unixChecksum}' "$installer" | ${checksumCommand} -c -`,
+    `sudo bash "$installer" -e ${quoteShellArg(endpoint)}${qga ? " --install-qga-audit" : ""} )`,
   ].join(" && ");
 }

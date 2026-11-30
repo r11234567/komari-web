@@ -1,6 +1,10 @@
 {
   "api_tokens": {"delete_title": "{{name}} を削除しますか？", "delete_confirm": "このトークンは直ちに無効になり、復元できません。", "empty": "API トークンはありません。"},
   "forensicArchives": {
+    "installOnEnable": "初回はパネルで確認した後、表示された承認コマンドをノードで実行してください。Host が QGA 監査ヘルパーをインストールして有効にします。",
+    "installOption": "インストール時に QGA 監査を準備（Linux systemd、SSH で確認）",
+    "setupHint": "ローカルの許可が未報告です。インストール時に QGA を選ぶか、ノードで許可してください。",
+    "authorized": "ノードで許可済み",
     "audit": "QGA 操作監査",
     "consent": "SSH で専用ヘルパーを事前に承認してください。",
     "title": "フォレンジックアーカイブ",
@@ -16,6 +20,11 @@
     "download": ".tar.gz をダウンロード"
   },
   "trafficEvidence": {
+    "noLiveState": "Agent の監視状態の報告待ち",
+    "noManagedCapability": "管理対象監視の機能が未報告です。手動収集ではこの設定を使いません。",
+    "exchangeScope": "ローカルソケットの書き込みのみ。インターフェース使用量には加算しません。矢印は左右の方向、— は未観測です。展開すると時間別に表示します。",
+    "exchangeRecorded": "交換を記録した時間枠：{{rows}} / {{total}}",
+    "systemPairs": "システム通信",
     "programDetails": "プロセス別の内訳",
     "triggerTotal": "送受信の合計",
     "combinedLimit": "合計しきい値（15 分間の送受信）",

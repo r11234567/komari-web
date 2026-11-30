@@ -57,7 +57,16 @@ test('switching to seven days includes older services, missing hours and hourly 
   const session = workloads.getByText('session-1.scope', {exact:true});
   await session.click();
   await expect(workloads).toContainText('curl · ↓ 500 B');
-  await expect(page.getByText('gateway.service → site.service · TCP · 900 B')).toBeVisible();
+  const exchange = page.getByText('gateway.service ↔ site.service · TCP · → 900 B · ← 200 B', {exact:true});
+  await expect(exchange).toBeVisible();
+  await exchange.click();
+  await expect(exchange.locator('..').getByRole('listitem')).toContainText('→ 900 B · ← 200 B');
+  const background = page.getByText(/init.scope ↔ rescue.service/);
+  await expect(background).toBeHidden();
+  await page.getByText(/System communication \(1\)/).click();
+  await expect(background).toBeVisible();
+  await background.click();
+  await expect(background.locator('..').getByRole('listitem')).toContainText('8589935552');
   await expect(page.getByText('watchtower', {exact:true})).toBeVisible();
   const chart = page.getByRole('region', { name: /24 hours per bar/ });
   await expect(chart.locator('button[aria-describedby],button[aria-label]')).toHaveCount(7);
