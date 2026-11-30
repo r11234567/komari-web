@@ -28,6 +28,18 @@
     "clean": "No archive issues found."
   },
   "trafficEvidence": {
+    "containerTitle": "Container network usage",
+    "containerCoverage": "Hours with confirmed paths: {{n}} / {{total}}. Each endpoint is counted separately from interface totals.",
+    "runtimeNote": "Host runtime traffic includes image pulls; individual images cannot be identified.",
+    "noContainerRows": "No container paths observed",
+    "otherPaths": "Other container paths",
+    "paths": {
+      "uplink": "Selected uplink",
+      "vpn": "VPN",
+      "container_peer": "Container peer",
+      "host_service": "Host service ↔ container",
+      "unknown": "Unknown path"
+    },
     "exchanges": "Local service exchanges",
     "exchangeNote": "Successful writes per hop. A request can cross multiple hops; these bytes cannot be deducted from interface totals.",
     "exchangeCoverage": "Hours with full detail: TCP {{tcp}} / {{n}}, Unix {{unix}} / {{n}}",

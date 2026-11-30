@@ -21,9 +21,13 @@ const row = create(TrafficEvidenceHourSchema, {
 });
 const node = { traffic_limit: 0 } as NodeBasicInfo;
 const previous = create(TrafficEvidenceHourSchema, {
-  ...row, hourUtc: timestamp("2026-11-25T12:00:00Z"), through: timestamp("2026-11-25T13:00:00Z"),
+  observed: row.observed, hourUtc: timestamp("2026-11-25T12:00:00Z"), through: timestamp("2026-11-25T13:00:00Z"),
   coverage: { ...row.coverage!, coveredSeconds: 3600 },
-  workloads: { "older.service": { rxBytes: 3_000_000n, txBytes: 1_000_000n } },
+  workloads: { "older.service": { rxBytes: 3_000_000n, txBytes: 1_000_000n }, "session-1.scope": {rxBytes: 500n} },
+  socketProgramState:"healthy", socketPrograms:[{workload:"session-1.scope",comm:"curl",bytes:{rxBytes:500n}}],
+  localTcpState:"healthy", localUnixState:"unavailable",
+  localExchanges:[{sourceWorkload:"gateway.service",targetWorkload:"site.service",transport:"tcp",bytes:900n}],
+  containerPathState:"partial",containerPaths:[{containerId:"a".repeat(64),displayName:"watchtower",path:"uplink",bytes:{rxBytes:800n}}],
 });
 export function Fixture() {
   const [count, setCount] = useState(24);

@@ -51,6 +51,11 @@ test('switching to seven days includes older services, missing hours and hourly 
   await page.getByRole('button', { name: '7d', exact: true }).click();
   await expect(workloads).toContainText('2 / 168 hours');
   await expect(workloads.getByRole('row', { name: /older.service/ })).toContainText('4 MB');
+  const session = workloads.getByText('session-1.scope', {exact:true});
+  await session.click();
+  await expect(workloads).toContainText('curl · ↓ 500 B');
+  await expect(page.getByText('gateway.service → site.service · TCP · 900 B')).toBeVisible();
+  await expect(page.getByText('watchtower', {exact:true})).toBeVisible();
   const chart = page.getByRole('region', { name: /24 hours per bar/ });
   await expect(chart.locator('button[aria-describedby],button[aria-label]')).toHaveCount(7);
   await expect(chart).not.toContainText('Unattributed');
@@ -60,4 +65,5 @@ test('switching to seven days includes older services, missing hours and hourly 
   await expect(earlier.locator('xpath=ancestor::tr')).not.toContainText('Workload accounting active');
   await page.getByRole('button', { name: '24h', exact: true }).click();
   await expect(workloads).not.toContainText('older.service');
+  await expect(page.getByText('watchtower', {exact:true})).toHaveCount(0);
 });

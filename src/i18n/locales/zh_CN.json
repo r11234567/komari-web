@@ -28,6 +28,18 @@
     "clean": "未发现归档问题。"
   },
   "trafficEvidence": {
+    "containerTitle": "容器网络用量",
+    "containerCoverage": "路径可确认的小时：{{n}} / {{total}}。容器两端分别计量，不计入网卡合计。",
+    "runtimeNote": "宿主运行时用量包含拉取镜像等操作，无法确定具体镜像。",
+    "noContainerRows": "未观测到容器路径",
+    "otherPaths": "其余容器路径",
+    "paths": {
+      "uplink": "经选定网卡",
+      "vpn": "经 VPN",
+      "container_peer": "容器互访",
+      "host_service": "宿主服务 ↔ 容器",
+      "unknown": "路径未知"
+    },
     "exchanges": "本机服务间交换",
     "exchangeNote": "按成功写入的方向独立计量。一次转发可能经过多跳，不能从网卡流量中直接扣除。",
     "exchangeCoverage": "明细完整的小时：TCP {{tcp}} / {{n}}，Unix {{unix}} / {{n}}",

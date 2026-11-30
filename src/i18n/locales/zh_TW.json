@@ -28,6 +28,18 @@
     "clean": "未發現歸檔問題。"
   },
   "trafficEvidence": {
+    "containerTitle": "容器網路用量",
+    "containerCoverage": "路徑可確認的小時：{{n}} / {{total}}。各端獨立計量。",
+    "runtimeNote": "主機執行階段包含拉取映像等操作，無法判定個別映像。",
+    "noContainerRows": "未觀測到容器路徑",
+    "otherPaths": "其他容器路徑",
+    "paths": {
+      "uplink": "經選定網卡",
+      "vpn": "經 VPN",
+      "container_peer": "容器互訪",
+      "host_service": "主機服務 ↔ 容器",
+      "unknown": "路徑未知"
+    },
     "exchanges": "本機服務間交換",
     "exchangeNote": "各跳獨立計算成功寫入的位元組，不從網卡流量扣除。",
     "exchangeCoverage": "明細完整的小時：TCP {{tcp}} / {{n}}，Unix {{unix}} / {{n}}",
