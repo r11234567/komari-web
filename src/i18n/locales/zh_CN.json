@@ -72,6 +72,8 @@
     "noWorkloads": "此范围内没有工作负载计数。",
     "triggerWindow": "触发窗口",
     "triggerVolume": "触发时的网卡流量",
+    "combinedLimit": "合计阈值（收发 / 15 分钟）",
+    "triggerTotal": "收发合计",
     "triggerLimit": "触发阈值（单方向）",
     "snapshotVolume": "快照期间总流量",
     "packetTimes": "留证首包／末包时间",
@@ -251,6 +253,7 @@
     "close": "关闭",
     "reasons": {
       "legacy_rule": "旧规则 · 用量越线",
+      "usage_total_15m": "15 分钟收发合计超限",
       "usage_high": "流量用量升高",
       "ingress_unexplained": "严重入站突增 · 原因待查",
       "egress_unexplained": "严重出站突增 · 原因待查",
