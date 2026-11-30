@@ -1,4 +1,19 @@
 {
+  "forensicArchives": {
+    "audit": "QGA operation audit",
+    "consent": "Requires a separately authorized local helper.",
+    "title": "Forensic archives",
+    "description": "Encrypted evidence bundles with signed receipts.",
+    "refresh": "Refresh",
+    "loading": "Loading archives…",
+    "empty": "No evidence archives have been received.",
+    "loadError": "Could not load forensic archives.",
+    "downloadError": "Could not download the verified archive.",
+    "file": "Archive",
+    "saved": "Stored at",
+    "size": "Size",
+    "download": "Download .tar.gz"
+  },
   "storage_health": {
     "title": "Storage health",
     "description": "SQLite reclaim mode and cold archive integrity.",
@@ -1647,6 +1662,7 @@
       "alert_login": "Sign-in",
       "alert_ping_loss": "Packet loss",
       "alert_ping_latency": "Latency",
+      "alert_qga": "QGA operation audit",
       "alert_traffic_usage": "Traffic usage reminder",
       "alert_traffic_report_daily": "Daily traffic report",
       "alert_traffic_report_weekly": "Weekly traffic report",

@@ -1,4 +1,19 @@
 {
+  "forensicArchives": {
+    "audit": "Audit operasi QGA",
+    "consent": "Otorisasi helper terpisah melalui SSH terlebih dahulu.",
+    "title": "Arsip forensik",
+    "description": "Paket bukti terenkripsi dengan tanda terima bertanda tangan.",
+    "refresh": "Muat ulang",
+    "loading": "Memuat arsip…",
+    "empty": "Belum ada arsip bukti yang diterima.",
+    "loadError": "Gagal memuat arsip forensik.",
+    "downloadError": "Gagal mengunduh arsip yang terverifikasi.",
+    "file": "Arsip",
+    "saved": "Waktu penyimpanan",
+    "size": "Ukuran",
+    "download": "Unduh .tar.gz"
+  },
   "trafficEvidence": {
     "containerTitle": "Trafik jaringan kontainer",
     "containerCoverage": "Jam dengan jalur terkonfirmasi: {{n}} / {{total}}. Tiap ujung dihitung terpisah.",
@@ -1371,6 +1386,7 @@
       "alert_login": "Masuk",
       "alert_ping_loss": "Kehilangan paket",
       "alert_ping_latency": "Latensi",
+      "alert_qga": "QGA operation audit",
       "alert_traffic_usage": "Pengingat penggunaan trafik",
       "alert_traffic_report_daily": "Laporan trafik harian",
       "alert_traffic_report_weekly": "Laporan trafik mingguan",

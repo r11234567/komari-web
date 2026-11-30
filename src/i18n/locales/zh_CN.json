@@ -1,4 +1,19 @@
 {
+  "forensicArchives": {
+    "audit": "QGA 操作审计",
+    "consent": "需先在节点 SSH 授权独立 helper。",
+    "title": "取证归档",
+    "description": "已加密的证据包，附签名回执。",
+    "refresh": "刷新",
+    "loading": "正在加载归档…",
+    "empty": "尚未收到取证归档。",
+    "loadError": "无法加载取证归档。",
+    "downloadError": "无法下载已校验的归档。",
+    "file": "归档",
+    "saved": "存档时间",
+    "size": "大小",
+    "download": "下载 .tar.gz"
+  },
   "storage_health": {
     "title": "存储自检",
     "description": "查看 SQLite 回收模式及冷归档完整性。",
@@ -1647,6 +1662,7 @@
       "alert_login": "登录",
       "alert_ping_loss": "丢包",
       "alert_ping_latency": "延迟",
+      "alert_qga": "QGA 操作审计",
       "alert_traffic_usage": "流量用量提醒",
       "alert_traffic_report_daily": "流量日报",
       "alert_traffic_report_weekly": "流量周报",

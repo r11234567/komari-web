@@ -1,4 +1,19 @@
 {
+  "forensicArchives": {
+    "audit": "QGA 操作監査",
+    "consent": "SSH で専用ヘルパーを事前に承認してください。",
+    "title": "フォレンジックアーカイブ",
+    "description": "署名付き受領証を含む暗号化された証拠です。",
+    "refresh": "更新",
+    "loading": "アーカイブを読み込み中…",
+    "empty": "証拠アーカイブはまだ受信されていません。",
+    "loadError": "フォレンジックアーカイブを読み込めませんでした。",
+    "downloadError": "検証済みアーカイブをダウンロードできませんでした。",
+    "file": "アーカイブ",
+    "saved": "保存日時",
+    "size": "サイズ",
+    "download": ".tar.gz をダウンロード"
+  },
   "trafficEvidence": {
     "containerTitle": "コンテナ通信量",
     "containerCoverage": "経路を確認できた時間：{{n}} / {{total}}。端点ごとの独立集計です。",
@@ -1371,6 +1386,7 @@
       "alert_login": "ログイン",
       "alert_ping_loss": "パケットロス",
       "alert_ping_latency": "遅延",
+      "alert_qga": "QGA operation audit",
       "alert_traffic_usage": "通信量の使用量通知",
       "alert_traffic_report_daily": "通信量の日次レポート",
       "alert_traffic_report_weekly": "通信量の週次レポート",

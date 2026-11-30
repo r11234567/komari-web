@@ -49,6 +49,7 @@ function Snapshot({ revision }: { revision: PrivilegedRevision }) {
   if (!settings) return null;
   return <Flex direction="column" gap="1">
     {settingLabels.map(([key, label]) => <Text size="2" key={key}>{label}：{settings[key] ? "开启" : "关闭"}</Text>)}
+    <Text size="2">{t("forensicArchives.audit")} · {t(settings.qgaAuditEnabled ? "trafficEvidence.monitor.enabled" : "trafficEvidence.monitor.disabled")}</Text>
     <Text size="2">{t("trafficEvidence.toggle")} · {t(settings.trafficMonitoringEnabled ? "trafficEvidence.monitor.enabled" : "trafficEvidence.monitor.disabled")}</Text>
     <Text size="2">Agent 目标身份：{modeLabels[settings.requiredPrivilegeMode]}</Text>
   </Flex>;
@@ -239,6 +240,8 @@ export function PrivilegedDeliveryPanel({ agentId, history = false, operatingSys
         </Flex>)}
         <Flex direction="column" gap="1">
           <Flex gap="2">
+            <Checkbox aria-label={t("forensicArchives.audit")} disabled={!draft.qgaAuditEnabled && (!state.qgaAuditAuthorized || draft.requiredPrivilegeMode !== PrivilegeMode.LINUX_ROOT)} checked={draft.qgaAuditEnabled ?? false} onCheckedChange={(v) => setDraft((s) => ({...s,qgaAuditEnabled:v === true}))}/><Text>{t("forensicArchives.audit")} · {t("forensicArchives.consent")}</Text>
+          </Flex><Flex gap="2">
             <Checkbox aria-label={t("trafficEvidence.toggle")}
               disabled={!draft.trafficMonitoringEnabled && (!state.trafficMonitoringSupported || draft.requiredPrivilegeMode !== PrivilegeMode.LINUX_ROOT)}
               checked={draft.trafficMonitoringEnabled ?? false}
@@ -252,6 +255,7 @@ export function PrivilegedDeliveryPanel({ agentId, history = false, operatingSys
         </Flex>
         <Text size="1" color="gray">root 会话权限与 Agent 服务身份分别设置。远程执行默认使用 komari，每次使用 root 需单独选择，且 Agent 须具备切换用户的系统权限。</Text>
         <Select.Root value={String(draft.requiredPrivilegeMode)} onValueChange={(value) => setDraft((s) => ({ ...s, requiredPrivilegeMode: Number(value),
+          qgaAuditEnabled: Number(value) === PrivilegeMode.LINUX_ROOT && s.qgaAuditEnabled,
           rootExecutionAllowed: Number(value) === PrivilegeMode.LINUX_ROOT && s.rootExecutionAllowed,
           trafficMonitoringEnabled: Number(value) === PrivilegeMode.LINUX_ROOT && s.trafficMonitoringEnabled }))}>
           <Select.Trigger aria-label="目标服务身份" /><Select.Content>
