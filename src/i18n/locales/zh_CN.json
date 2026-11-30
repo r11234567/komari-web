@@ -28,6 +28,11 @@
     "clean": "未发现归档问题。"
   },
   "trafficEvidence": {
+    "exchanges": "本机服务间交换",
+    "exchangeNote": "按成功写入的方向独立计量。一次转发可能经过多跳，不能从网卡流量中直接扣除。",
+    "exchangeCoverage": "明细完整的小时：TCP {{tcp}} / {{n}}，Unix {{unix}} / {{n}}",
+    "noExchanges": "未观测到可确认的服务间交换",
+    "otherExchanges": "其余交换",
     "programCoverage": "程序明细完整的小时：{{n}} / {{total}}（仅统计已观测的 socket 创建者）",
     "otherPrograms": "其余程序（已含在工作负载中）",
     "rangeChart": "{{range}}流量（每柱 24 小时）",

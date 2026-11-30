@@ -28,6 +28,11 @@
     "clean": "未發現歸檔問題。"
   },
   "trafficEvidence": {
+    "exchanges": "本機服務間交換",
+    "exchangeNote": "各跳獨立計算成功寫入的位元組，不從網卡流量扣除。",
+    "exchangeCoverage": "明細完整的小時：TCP {{tcp}} / {{n}}，Unix {{unix}} / {{n}}",
+    "noExchanges": "未觀測到可確認的服務間交換",
+    "otherExchanges": "其他交換",
     "programCoverage": "程式明細完整的小時：{{n}} / {{total}}（僅統計已觀測的 socket 建立者）",
     "otherPrograms": "其餘程式（已含在工作負載中）",
     "rangeChart": "{{range}}流量（每柱 24 小時）",

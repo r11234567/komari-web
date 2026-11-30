@@ -1,5 +1,6 @@
 import { useId, useState } from "react";
 import { socketProgramTotals } from "@/utils/socketPrograms";
+import {TrafficLocalExchanges} from "./TrafficLocalExchanges";
 import { Badge, Button } from "@radix-ui/themes";
 import type { TrafficEvidenceCoverage, TrafficEvidenceHour } from "@komari/proto/komari/metrics/v1/metrics_pb";
 import { useTranslation } from "react-i18next";
@@ -168,6 +169,7 @@ export function TrafficHourPanel({ rows, now, count, node }: { rows: TrafficEvid
             </TableRow>)}
           </TableBody></Table>}
       </section>
+      <TrafficLocalExchanges hours={available} label={label}/>
       {!available.length ? <p className="rounded-lg border p-4 text-sm">{t("trafficEvidence.noHours")}</p> : <Table>
         <TableHeader><TableRow>{["period", "coverage", "service", "rx", "tx", "total"].map((name) =>
           <TableHead key={name}>{t(`trafficEvidence.${name}`)}</TableHead>)}</TableRow></TableHeader>
