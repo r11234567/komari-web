@@ -1,5 +1,6 @@
 {
   "forensicArchives": {
+    "installOnEnable": "On first use, confirm in the panel and run the authorization command shown here on the node. Host installs and enables the QGA audit helper.",
     "installOption": "Prepare the QGA audit helper during installation (Linux systemd, SSH confirmation)",
     "setupHint": "Local authorization not reported. Select the QGA option during installation or authorize the helper on the node.",
     "authorized": "Helper authorized on this node",

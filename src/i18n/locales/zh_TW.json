@@ -1,6 +1,7 @@
 {
   "api_tokens": {"delete_title": "刪除 {{name}}？", "delete_confirm": "此權杖將立即失效，且無法還原。", "empty": "沒有 API 權杖。"},
   "forensicArchives": {
+    "installOnEnable": "首次啟用：面板確認後，在節點執行頁面提供的授權命令。Host 會自動安裝並啟用 QGA 稽核元件。",
     "installOption": "安裝時一併準備 QGA 稽核（Linux systemd，於本次 SSH 確認）",
     "setupHint": "尚未收到本機授權。安裝時可勾選 QGA 稽核，既有節點也可單獨授權。",
     "authorized": "節點已授權 helper",

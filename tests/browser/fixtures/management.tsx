@@ -1,5 +1,8 @@
 import { createRoot } from "react-dom/client";
 import { Theme } from "@radix-ui/themes";
+import { PrivilegedDeliveryPanel } from "../../../src/components/admin/PrivilegedDeliveryPanel";
+import { GetNodeConfigStateResponseSchema } from "@komari/proto/komari/config/v1/config_pb";
+import { HostAction } from "@komari/proto/komari/host/v1/host_pb";
 import "@radix-ui/themes/styles.css";
 import { create } from "@bufbuild/protobuf";
 import i18next from "i18next";
@@ -53,9 +56,15 @@ connectClients.apiToken.revokeApiToken = async request => {
 
 await i18next.use(initReactI18next).init({ lng: params.get("lng") || "zh-CN", fallbackLng: "en", resources: { en: { translation: en }, "zh-CN": { translation: zh } } });
 const screen = params.get("screen");
+if (screen === "qga") {
+  connectClients.privilegedDelivery.getNodeConfigState = async () => create(GetNodeConfigStateResponseSchema, {
+    protocolVersion: 2, supportedHostActions: params.has("legacy") ? [] : [HostAction.INSTALL_QGA_AUDIT],
+    desired: {revision: 1n, privileged: {requiredPrivilegeMode: 1}}, appliedRevision: 1n,
+  });
+}
 if (screen === "exports") await import("../../../src/global.css");
 createRoot(document.getElementById("root")!).render(<Theme><div style={{ maxWidth: 1000, margin: "32px auto" }}>
-  {screen === "exports" ? (
+  {screen === "qga" ? <PrivilegedDeliveryPanel agentId="fixture" operatingSystem="linux" /> : screen === "exports" ? (
     <ConnectProvider><AccountProvider><NodeListProvider><HistoryExportCard /></NodeListProvider></AccountProvider></ConnectProvider>
   ) : screen === "tokens" ? <ApiTokenManager /> : screen === "about" ? <AboutPage /> : <PluginPackageManager compact onChanged={() => {}} />}
 </div></Theme>);
