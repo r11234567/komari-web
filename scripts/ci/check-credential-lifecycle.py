@@ -4,7 +4,7 @@ p=Path('ci-artifacts/credential-components.log')
 log=p.read_text()
 for name in (
  'real credential component requires fresh scoped verification and posts frozen policy',
- 'real credential component binds reapproval to selected generation and disables revoked nodes',
+ 'real credential component binds reapproval to selected generation and hides revoked nodes',
  'credential policy bounds and missing-proof checks reject before network mutation',
 ):
  assert re.search(r'^ok \d+ - '+re.escape(name)+r'$',log,re.M), name

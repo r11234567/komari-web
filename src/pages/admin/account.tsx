@@ -6,9 +6,12 @@ import { AccountProvider, useAccount } from "@/contexts/AccountContext";
 import {
   Badge,
   Button,
+  Card,
   Dialog,
   Flex,
+  Heading,
   Skeleton,
+  Text,
   TextField,
 } from "@radix-ui/themes";
 import { Github, Globe, User } from "lucide-react";
@@ -225,168 +228,106 @@ const InnerLayout = () => {
       },
     });
   };
+  const ssoInfo = getSSOInfo();
+  const platform = ssoInfo?.platform ?? "";
+  const displayName = getSSODisplayName(platform);
+  const totpEnabled = Boolean(account?.["2fa_enabled"]);
   return (
-    <Flex gap="4" direction="column" align="start">
-      <Flex gap="4" direction="row" className="km-page-admin-account p-4" wrap="wrap">
-        <Flex gap="2" direction="column" className="w-full">
-          <label className="text-2xl font-bold">{t("account.title")}</label>
-          <label className="text-lg">
-            {t("account.greeting", { username: account?.username })}
-          </label>
-          <form
-            className="km-account-profile-form flex gap-2 flex-col"
-            onSubmit={handleSubmitUsernameChange}
-          >
-            <label className="font-bold" htmlFor="username">
-              {t("account.change_username_title")}
-            </label>
-
-            <TextField.Root
-              className="max-w-128"
-              id="username"
-              name="username"
-              defaultValue={account?.username}
-            ></TextField.Root>
-            <div>
-              <Button disabled={usernameSaving} type="submit">
-                {t("account.change_username_button")}
-              </Button>
-            </div>
+    <main className="km-page-admin-account w-full max-w-6xl space-y-5 p-4">
+      <header>
+        <Heading size="6">{t("account.title")}</Heading>
+        <Text size="2" color="gray">{account?.username}</Text>
+      </header>
+      <div className="grid items-start gap-4 lg:grid-cols-2">
+        <Card className="km-setting-card min-w-0" size="3">
+          <form className="km-account-profile-form flex flex-col gap-3" onSubmit={handleSubmitUsernameChange}>
+            <Heading size="4" as="h2"><label htmlFor="username">{t("account.change_username_title")}</label></Heading>
+            <TextField.Root id="username" name="username" autoComplete="username" defaultValue={account?.username} required />
+            <Button className="self-start" disabled={usernameSaving} type="submit">{t("account.change_username_button")}</Button>
           </form>
-          <form onSubmit={changePassword} className="km-account-password-form flex flex-col gap-2">
-            <label className="font-bold" htmlFor="old_password">
-              {t("account.change_password_title")}
+        </Card>
+        <Card className="km-setting-card min-w-0" size="3">
+          <form onSubmit={changePassword} className="km-account-password-form flex flex-col gap-3">
+            <Heading size="4" as="h2">{t("account.change_password_title")}</Heading>
+            <label className="flex flex-col gap-1">
+              <Text size="2">{t("account.new_password")}</Text>
+              <TextField.Root name="password" type="password" autoComplete="new-password" required />
             </label>
-            <label htmlFor="password">{t("account.new_password")}</label>
-            <TextField.Root
-              className="max-w-128"
-              id="password"
-              name="password"
-              type="password"
-            ></TextField.Root>
-            <label htmlFor="password_repeat">
-              {t("account.new_password_repeat")}
+            <label className="flex flex-col gap-1">
+              <Text size="2">{t("account.new_password_repeat")}</Text>
+              <TextField.Root name="password_repeat" type="password" autoComplete="new-password" required />
             </label>
-            <TextField.Root
-              className="max-w-128"
-              id="password_repeat"
-              name="password_repeat"
-              type="password"
-            ></TextField.Root>
-            <div>
-              <Button disabled={passwordSaving} type="submit">
-                {t("account.change_password_button")}
-              </Button>
-            </div>
+            <Button className="self-start" disabled={passwordSaving} type="submit">{t("account.change_password_button")}</Button>
           </form>
-          <Dialog.Root open={Boolean(passwordDraft)} onOpenChange={(open) => { if (!open && !passwordSaving) setPasswordDraft(null); }}>
-            <Dialog.Content>
-              <Dialog.Title>{t("account.change_password_button")}</Dialog.Title>
-              <Dialog.Description>{t("login.two_factor")}</Dialog.Description>
-              <TrustedCredentialVerification purpose={CredentialPurpose.SENSITIVE_OPERATION} resource={`account:password:${account?.uuid ?? ""}`} onAuthorized={savePassword} />
-              <Button type="button" variant="soft" disabled={passwordSaving} onClick={() => setPasswordDraft(null)}>{t("common.cancel")}</Button>
-            </Dialog.Content>
-          </Dialog.Root>
-        </Flex>
-        <NativePasskeys key={account?.uuid} />
-        <NativeCredentialContacts />
-        <Flex direction="column" className="km-account-2fa gap-2">
-          <label className="font-bold text-2xl">2FA</label>
-          {account?.["2fa_enabled"] ? (
-            <TwoFactorEnabled />
-          ) : (
-            <TwoFactorDisabled
-              accountUuid={account?.uuid}
-              requiresStepUp={Boolean(account?.trusted_2fa_enabled)}
-              onRequestSensitiveAction={setSensitiveAction}
-              onEnabled={() => setTwoFaVerified(true)}
-            />
-          )}
-          <label className="font-bold text-2xl mt-2">
-            {t("settings.sso.title")}
-          </label>
-
-          {/* SSO账户绑定/解绑 */}
-          <div className="km-account-sso mb-8 flex flex-col gap-4 ">
-            {(() => {
-              const ssoInfo = getSSOInfo();
-              const platform = ssoInfo?.platform || '';
-              const displayName = getSSODisplayName(platform);
-              const icon = getSSOIcon(platform);
-              
-              return (
-                <>
-                  <label className="text-xl font-semibold flex items-center gap-2">
-                    {ssoInfo?.isBound ? icon : <User className="size-5" />}
-                    {ssoInfo?.isBound ? t("account_settings.sso_account_bound", { name: displayName }) : t("account_settings.sso_account")}
-                  </label>
-                  <div className="p-4 bg-[var(--accent-2)] rounded-lg">
-                    <p>
-                      {ssoInfo?.isBound ? (
-                        <div className="flex items-center gap-2">
-                          <Badge color="green">
-                            {t("account_settings.sso_bound")}
-                          </Badge>
-                          {displayName} ID: {ssoInfo.uniqueId}
-                        </div>
-                      ) : (
-                        <div className="flex items-center gap-2">
-                          <Badge color="gray">
-                            {t("account_settings.sso_not_bound")}
-                          </Badge>
-                          {t("account_settings.sso_not_bound")}
-                        </div>
-                      )}
-                    </p>
-                  </div>
-                  <div>
-                    {ssoInfo?.isBound ? (
-                      <Dialog.Root>
-                        <Dialog.Trigger>
-                          <Button>{t("account_settings.unbind_sso", { provider: displayName })}</Button>
-                        </Dialog.Trigger>
-                        <Dialog.Content>
-                          <Dialog.Title>
-                            {t("account_settings.confirm_unbind")}
-                          </Dialog.Title>
-                          <Dialog.Description>
-                            {t("account_settings.unbind_sso_warning", { provider: displayName })}
-                          </Dialog.Description>
-                          <Flex gap="2" justify="end" className="mt-4">
-                            <Dialog.Close>
-                              <Button variant="soft">
-                                {t("common.cancel")}
-                              </Button>
-                            </Dialog.Close>
-                            <Button color="red" onClick={handleSSOAuth}>
-                              {t("account_settings.confirm_unbind")}
-                            </Button>
-                          </Flex>
-                        </Dialog.Content>
-                      </Dialog.Root>
-                    ) : (
-                      <Button onClick={handleSSOAuth}>
-                        <User className="size-4" />
-                        {t("account_settings.bind_sso")}
-                      </Button>
-                    )}
-                  </div>
-                </>
-              );
-            })()}
-          </div>
-          <Flex gap="4" align="center" justify="start">
-            <label className="text-muted-foreground text-sm">
-              {t("account_settings.looking_for_backup")}
-            </label>
+        </Card>
+        <Card className="km-setting-card km-account-2fa min-w-0" size="3">
+          <Flex direction="column" gap="3">
+            <Flex align="center" gap="2">
+              <Heading size="4" as="h2">TOTP</Heading>
+              <Badge color={totpEnabled ? "green" : "gray"}>{t(totpEnabled ? "account.totp.enabled" : "account.totp.disabled")}</Badge>
+            </Flex>
+            <Text size="2" color="gray">{t("account.totp.description")}</Text>
+            {totpEnabled ? <TotpEnabled /> : (
+              <TotpDisabled
+                accountUuid={account?.uuid}
+                requiresStepUp={Boolean(account?.trusted_2fa_enabled)}
+                onRequestSensitiveAction={setSensitiveAction}
+                onEnabled={() => setTwoFaVerified(true)}
+              />
+            )}
           </Flex>
-        </Flex>
-      </Flex>
+        </Card>
+        <Card className="km-setting-card min-w-0" size="3"><NativePasskeys key={account?.uuid} /></Card>
+        <Card className="km-setting-card min-w-0" size="3"><NativeCredentialContacts /></Card>
+        <Card className="km-setting-card km-account-sso min-w-0" size="3">
+          <Flex direction="column" gap="3">
+            <Flex align="center" gap="2" wrap="wrap">
+              <Heading size="4" as="h2">{t("settings.sso.title")}</Heading>
+              <Badge color={ssoInfo?.isBound ? "green" : "gray"}>
+                {t(ssoInfo?.isBound ? "account_settings.sso_bound" : "account_settings.sso_not_bound")}
+              </Badge>
+            </Flex>
+            {ssoInfo?.isBound ? (
+              <>
+                <Flex gap="2" align="center" wrap="wrap">
+                  {getSSOIcon(platform)}
+                  <Text size="2" className="break-all">{displayName} ID: {ssoInfo.uniqueId}</Text>
+                </Flex>
+                <Dialog.Root>
+                  <Dialog.Trigger>
+                    <Button variant="soft" color="red" className="self-start">{t("account_settings.unbind_sso", { provider: displayName })}</Button>
+                  </Dialog.Trigger>
+                  <Dialog.Content>
+                    <Dialog.Title>{t("account_settings.confirm_unbind")}</Dialog.Title>
+                    <Dialog.Description>{t("account_settings.unbind_sso_warning", { provider: displayName })}</Dialog.Description>
+                    <Flex gap="2" justify="end" mt="4">
+                      <Dialog.Close><Button variant="soft">{t("common.cancel")}</Button></Dialog.Close>
+                      <Dialog.Close><Button color="red" onClick={handleSSOAuth}>{t("account_settings.confirm_unbind")}</Button></Dialog.Close>
+                    </Flex>
+                  </Dialog.Content>
+                </Dialog.Root>
+              </>
+            ) : (
+              <Button variant="soft" className="self-start" onClick={handleSSOAuth}>
+                <User className="size-4" />{t("account_settings.bind_sso")}
+              </Button>
+            )}
+          </Flex>
+        </Card>
+      </div>
+      <Dialog.Root open={Boolean(passwordDraft)} onOpenChange={(open) => { if (!open && !passwordSaving) setPasswordDraft(null); }}>
+        <Dialog.Content>
+          <Dialog.Title>{t("account.change_password_button")}</Dialog.Title>
+          <Dialog.Description>{t("login.two_factor")}</Dialog.Description>
+          <TrustedCredentialVerification purpose={CredentialPurpose.SENSITIVE_OPERATION} resource={`account:password:${account?.uuid ?? ""}`} onAuthorized={savePassword} />
+          <Button type="button" variant="soft" disabled={passwordSaving} onClick={() => setPasswordDraft(null)}>{t("common.cancel")}</Button>
+        </Dialog.Content>
+      </Dialog.Root>
       <SensitiveActionDialog request={sensitiveAction} onClose={() => setSensitiveAction(null)} />
-    </Flex>
+    </main>
   );
 };
-const TwoFactorDisabled = ({
+const TotpDisabled = ({
   accountUuid,
   requiresStepUp = false,
   onRequestSensitiveAction,
@@ -412,6 +353,8 @@ const TwoFactorDisabled = ({
     let active = true;
     let createdUrl: string | null = null;
     setIsLoading(true);
+    setQRCode(null);
+    setCode("");
     fetch("/api/admin/2fa/generate", {
       method: "POST",
       credentials: "same-origin",
@@ -457,7 +400,7 @@ const TwoFactorDisabled = ({
     const res = await fetch(url, init);
     if (!res.ok) {
       const data = await res.json().catch(() => ({}));
-      throw new Error(data.message || `Failed to enable 2FA (${res.status})`);
+      throw new Error(data.message || t("account.totp.enable_failed"));
     }
     await res.json().catch(() => ({}));
     toast.success(t("common.updated_successfully"));
@@ -467,7 +410,7 @@ const TwoFactorDisabled = ({
     await refresh();
   };
 
-  const handleEnable2fa = (event: React.FormEvent<HTMLFormElement>) => {
+  const handleEnableTotp = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const trimmedCode = code.trim();
     if (!trimmedCode) {
@@ -480,7 +423,7 @@ const TwoFactorDisabled = ({
         action: "account:enable_2fa",
         targets: [accountUuid ?? ""],
         resource: restCredentialResource("POST", "/api/admin/2fa/enable"),
-        title: t("account.enable_2fa"),
+        title: t("account.totp.enable"),
         execute: (token, signal) => submitEnable(trimmedCode, token, signal),
       });
       return;
@@ -493,36 +436,41 @@ const TwoFactorDisabled = ({
 
   return (
     <Flex direction="column" gap="2" className="km-account-2fa-enable">
-      <label className="text-lg font-bold">{t("account.2fa_disabled")}</label>
       <Dialog.Root open={isOpen} onOpenChange={setIsOpen}>
         <Dialog.Trigger>
-          <div>
-            <Button className="w-full">{t("account.enable_2fa")}</Button>
-          </div>
+          <Button className="self-start" variant="soft">{t("account.totp.enable")}</Button>
         </Dialog.Trigger>
         <Dialog.Content>
-          <Dialog.Title>{t("account.enable_2fa")}</Dialog.Title>
-          <Flex direction="column" gap="2">
-            <label>{t("account.2fa_qr_code_hint")}</label>
+          <Dialog.Title>{t("account.totp.enable")}</Dialog.Title>
+          <Dialog.Description size="2">{t("account.totp.qr_hint")}</Dialog.Description>
+          <Flex direction="column" gap="3" mt="3">
             <div className="flex justify-center">
               {isLoading ? (
                 <Skeleton width="200px" height="200px" />
-              ) : (
-                <img src={qrcode!} alt="2FA QR Code" width={200} height={200} />
-              )}
+              ) : qrcode ? (
+                <img src={qrcode} alt={t("account.totp.qr_alt")} width={200} height={200} />
+              ) : null}
             </div>
-            <label>{t("account.2fa_otp_input_prompt")}</label>
-            <form className="km-account-2fa-form flex flex-col gap-2" onSubmit={handleEnable2fa}>
-              <TextField.Root
-                type="number"
-                name="code"
-                placeholder="000000"
-                value={code}
-                onChange={(e) => setCode((e.target as HTMLInputElement).value)}
-              />
-              <Button disabled={saving} type="submit">
-                {t("account.enable_2fa")}
-              </Button>
+            <form className="km-account-2fa-form flex flex-col gap-3" onSubmit={handleEnableTotp}>
+              <label className="flex flex-col gap-1">
+                <Text size="2">{t("account.totp.code_hint")}</Text>
+                <TextField.Root
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  pattern="[0-9]{6}"
+                  maxLength={6}
+                  required
+                  name="code"
+                  placeholder="000000"
+                  value={code}
+                  disabled={!qrcode || saving}
+                  onChange={(event) => setCode(event.target.value)}
+                />
+              </label>
+              <Flex gap="2" justify="end">
+                <Dialog.Close><Button type="button" variant="soft" disabled={saving}>{t("common.cancel")}</Button></Dialog.Close>
+                <Button disabled={saving || !qrcode} type="submit">{t("account.totp.enable")}</Button>
+              </Flex>
             </form>
           </Flex>
         </Dialog.Content>
@@ -531,12 +479,12 @@ const TwoFactorDisabled = ({
   );
 };
 
-const TwoFactorEnabled = () => {
+const TotpEnabled = () => {
   const { t } = useTranslation();
   const [isOpen, setIsOpen] = React.useState(false);
   const [saving, setSaving] = React.useState(false);
   const { refresh } = useAccount();
-  const disable2fa = async (token: string, signal: AbortSignal) => {
+  const disableTotp = async (token: string, signal: AbortSignal) => {
     setSaving(true);
     try {
       const response = await fetch("/api/admin/2fa/disable", {
@@ -544,31 +492,24 @@ const TwoFactorEnabled = () => {
       });
       if (!response.ok) {
         const data = await response.json().catch(() => ({}));
-        throw new Error(data.message || "Failed to disable 2FA");
+        throw new Error(data.message || t("account.totp.disable_failed"));
       }
       toast.success(t("common.updated_successfully")); setIsOpen(false); await refresh();
     } finally { setSaving(false); }
   };
   return (
     <Flex direction="column" gap="2" className="km-account-2fa-disable">
-      <label>{t("account.2fa_enabled")}</label>
-      <div>
-        <Dialog.Root open={isOpen} onOpenChange={setIsOpen}>
-          <Dialog.Trigger>
-            <Button className="ml-2" color="red">
-              {t("account.disable_2fa")}
-            </Button>
-          </Dialog.Trigger>
-          <Dialog.Content>
-            <Dialog.Title>{t("account.disable_2fa")}</Dialog.Title>
-            <Dialog.Description>
-              {t("account.disable_2fa_confirmation")}
-            </Dialog.Description>
-            <TrustedCredentialVerification purpose={CredentialPurpose.SENSITIVE_OPERATION} resource="rest:POST:/api/admin/2fa/disable" onAuthorized={disable2fa} />
-            <Button variant="soft" disabled={saving} onClick={() => setIsOpen(false)}>{t("common.cancel")}</Button>
-          </Dialog.Content>
-        </Dialog.Root>
-      </div>
+      <Dialog.Root open={isOpen} onOpenChange={setIsOpen}>
+        <Dialog.Trigger>
+          <Button className="self-start" variant="soft" color="red">{t("account.totp.disable")}</Button>
+        </Dialog.Trigger>
+        <Dialog.Content>
+          <Dialog.Title>{t("account.totp.disable")}</Dialog.Title>
+          <Dialog.Description>{t("account.totp.disable_confirmation")}</Dialog.Description>
+          <TrustedCredentialVerification purpose={CredentialPurpose.SENSITIVE_OPERATION} resource="rest:POST:/api/admin/2fa/disable" onAuthorized={disableTotp} />
+          <Button variant="soft" disabled={saving} onClick={() => setIsOpen(false)}>{t("common.cancel")}</Button>
+        </Dialog.Content>
+      </Dialog.Root>
     </Flex>
   );
 };

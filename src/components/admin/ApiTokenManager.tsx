@@ -10,6 +10,7 @@ import SensitiveActionDialog, { type SensitiveAction } from "@/components/Sensit
 import { API_TOKEN_SCOPES, apiTokenExpiryInput, apiTokenPolicyTargets } from "@/utils/apiTokenPolicy";
 
 function date(value: ApiToken["expiresAt"], locale?: string) { return value ? timestampDate(value).toLocaleString(locale) : "—"; }
+const PAGE_SIZE = 25;
 
 export default function ApiTokenManager() {
   const { t, i18n } = useTranslation();
@@ -37,6 +38,8 @@ export default function ApiTokenManager() {
         connectClients.browser.listAgents({}, { signal }),
       ]);
       if (signal?.aborted) return;
+      const lastPage = Math.max(1, Math.ceil(result.total / PAGE_SIZE));
+      if (page > lastPage) { setData(undefined); setPage(lastPage); return; }
       setData(result); setNodes(agents.agents); setError("");
     } catch (cause) { if (!signal?.aborted) setError(cause instanceof Error ? cause.message : String(cause)); }
     finally { if (!signal?.aborted) setLoading(false); }
@@ -94,16 +97,27 @@ export default function ApiTokenManager() {
     {replaces && <Text color="orange" size="2">{t("api_tokens.rotation_notice", { id: replaces })}</Text>}
     <Flex gap="2"><Button disabled={loading || blocked} onClick={create}>{t(replaces ? "api_tokens.verify_rotate" : "api_tokens.verify_create")}</Button>{replaces && <Button variant="soft" onClick={() => setReplaces("")}>{t("api_tokens.cancel_rotation")}</Button>}<Button variant="soft" disabled={loading || blocked} onClick={() => void reload()}>{t("api_tokens.refresh")}</Button></Flex>
     <Table.Root variant="surface"><Table.Header><Table.Row><Table.ColumnHeaderCell>{t("api_tokens.name_status")}</Table.ColumnHeaderCell><Table.ColumnHeaderCell>{t("api_tokens.scope_nodes")}</Table.ColumnHeaderCell><Table.ColumnHeaderCell>{t("api_tokens.expiry_usage")}</Table.ColumnHeaderCell><Table.ColumnHeaderCell>{t("api_tokens.actions")}</Table.ColumnHeaderCell></Table.Row></Table.Header>
-      <Table.Body>{data?.tokens.map(token => <Table.Row key={token.id}>
-        <Table.Cell><Text as="p">{token.name}</Text><Text size="1" color="gray">{token.id}</Text><Badge color={token.revokedAt ? "red" : token.expiresAt && timestampDate(token.expiresAt).getTime() <= Date.now() ? "gray" : "green"}>{t(token.revokedAt ? "api_tokens.revoked" : token.expiresAt && timestampDate(token.expiresAt).getTime() <= Date.now() ? "api_tokens.expired" : "api_tokens.active")}</Badge></Table.Cell>
+      <Table.Body>{data?.tokens.filter(token => !token.revokedAt).map(token => {
+        const expired = token.expiresAt && timestampDate(token.expiresAt).getTime() <= Date.now();
+        return <Table.Row key={token.id}>
+        <Table.Cell><Text as="p">{token.name}</Text><Text size="1" color="gray">{token.id}</Text><Badge color={expired ? "gray" : "green"}>{t(expired ? "api_tokens.expired" : "api_tokens.active")}</Badge></Table.Cell>
         <Table.Cell><Text as="p" size="2">{token.scopes.map(scope => scope === "nodes:read" ? t("api_tokens.nodes_read") : scope === "metrics:read" ? t("api_tokens.metrics_read") : scope).join(" / ")}</Text><Text size="2">{token.allAgents ? t("api_tokens.all_future") : token.agentIds.map(id => nodes.find(node => node.agentId === id)?.name || id).join("、")}</Text><Text as="p" size="1">{token.allowedCidrs.join(", ")}</Text></Table.Cell>
         <Table.Cell><Text as="p" size="2">{date(token.expiresAt, i18n.resolvedLanguage)}</Text><Text size="2">{date(token.lastUsedAt, i18n.resolvedLanguage)}</Text></Table.Cell>
-        <Table.Cell><Flex gap="2"><Button variant="soft" disabled={!!token.revokedAt || blocked} onClick={() => rotate(token)}>{t("api_tokens.rotate")}</Button><Button color="red" variant="soft" disabled={!!token.revokedAt || blocked} onClick={() => setConfirmation({ title: t("api_tokens.revoke_title", { name: token.name }), description: t("api_tokens.revoke_confirm"), label: t("api_tokens.revoke"),
-          execute: async signal => { await connectClients.apiToken.revokeApiToken({ id: token.id }, { signal }); if (!signal.aborted) await reload(signal); },
-        })}>{t("api_tokens.revoke")}</Button></Flex></Table.Cell>
-      </Table.Row>)}</Table.Body>
+        <Table.Cell><Flex gap="2"><Button variant="soft" disabled={loading || blocked} onClick={() => rotate(token)}>{t("api_tokens.rotate")}</Button><Button color="red" variant="soft" disabled={loading || blocked} onClick={() => setConfirmation({ title: t("api_tokens.delete_title", { name: token.name }), description: t("api_tokens.delete_confirm"), label: t("common.delete"),
+          execute: async signal => {
+            await connectClients.apiToken.revokeApiToken({ id: token.id }, { signal });
+            if (signal.aborted) return;
+            if (replaces === token.id) setReplaces("");
+            setData(current => current && { ...current, total: Math.max(0, current.total - 1), tokens: current.tokens.filter(row => row.id !== token.id) });
+            await reload(signal);
+          },
+        })}>{t("common.delete")}</Button></Flex></Table.Cell>
+      </Table.Row>;
+      })}
+      {data?.total === 0 && <Table.Row><Table.Cell colSpan={4}><Text size="2" color="gray">{t("api_tokens.empty")}</Text></Table.Cell></Table.Row>}
+      </Table.Body>
     </Table.Root>
-    <Flex gap="2" align="center"><Button variant="soft" disabled={page <= 1 || loading || blocked} onClick={() => setPage(page - 1)}>{t("api_tokens.previous")}</Button><Text size="2">{t("api_tokens.page", { page, total: data?.total ?? 0 })}</Text><Button variant="soft" disabled={!data || page * 25 >= data.total || loading || blocked} onClick={() => setPage(page + 1)}>{t("api_tokens.next")}</Button></Flex>
+    <Flex gap="2" align="center"><Button variant="soft" disabled={page <= 1 || loading || blocked} onClick={() => setPage(page - 1)}>{t("api_tokens.previous")}</Button><Text size="2">{t("api_tokens.page", { page, total: data?.total ?? 0 })}</Text><Button variant="soft" disabled={!data || page * PAGE_SIZE >= data.total || loading || blocked} onClick={() => setPage(page + 1)}>{t("api_tokens.next")}</Button></Flex>
     <SensitiveActionDialog request={action} onClose={() => setAction(null)} />
     <ConfirmActionDialog request={confirmation} onClose={() => setConfirmation(null)} />
   </Flex></Card>;

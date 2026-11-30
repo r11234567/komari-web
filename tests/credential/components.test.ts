@@ -50,15 +50,18 @@ test('real credential component requires fresh scoped verification and posts fro
  }finally{await act(async()=>root.unmount());host.remove();}
 });
 
-test('real credential component binds reapproval to selected generation and disables revoked nodes',async()=>{
+test('real credential component binds reapproval to selected generation and hides revoked nodes',async()=>{
  const calls:{url:string;init?:RequestInit}[]=[];
  globalThis.fetch=async(input,init)=>{calls.push({url:String(input),init});return Response.json({status:'success',data:init?.method==='POST'?{accepted:true}:fixture()});};
  const host=document.createElement('div');document.body.appendChild(host);const root=createRoot(host);
  try{
   await act(async()=>root.render(createElement(AgentCredentialLifecycle)));
   const rows=host.querySelectorAll('tbody tr');
-  const active=rows[0].querySelector('button')!;const revoked=rows[1].querySelector('button')!;
-  assert.equal(revoked.disabled,true);
+  assert.equal(rows.length,1,'revoked credentials must not be shown');
+  assert.ok(rows[0].textContent?.includes('Synthetic node A'));
+  const active=rows[0].querySelector('button');
+  assert.ok(active);
+  assert.equal(active.disabled,false,'expired credentials must still be reapprovable');
   await act(async()=>active.click());
   const proof=host.querySelector<HTMLButtonElement>('[data-proof-resource]');assert.ok(proof);
   assert.equal(proof.dataset.proofResource,'rest:POST:'+credentialLifecyclePath+'/node-A/reapprove');
