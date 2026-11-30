@@ -28,6 +28,8 @@
     "clean": "未发现归档问题。"
   },
   "trafficEvidence": {
+    "programCoverage": "程序明细完整的小时：{{n}} / {{total}}（仅统计已观测的 socket 创建者）",
+    "otherPrograms": "其余程序（已含在工作负载中）",
     "rangeChart": "{{range}}流量（每柱 24 小时）",
     "workloadHours": "{{n}} / {{total}} 个小时有工作负载明细",
     "noHourlyWorkloads": "本小时未上报工作负载明细",
