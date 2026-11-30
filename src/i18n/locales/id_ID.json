@@ -1,5 +1,9 @@
 {
   "trafficEvidence": {
+    "rangeChart": "Trafik · {{range}} (24 jam per batang)",
+    "workloadHours": "{{n}} dari {{total}} jam memiliki rincian beban kerja",
+    "noHourlyWorkloads": "Tidak ada rincian beban kerja yang dilaporkan untuk jam ini",
+    "hourDiagnostics": "Diagnostik pengumpulan",
     "collecting": "Sedang mengumpulkan",
     "title": "Pemantauan lalu lintas",
     "toggle": "Aktifkan deteksi anomali lalu lintas",

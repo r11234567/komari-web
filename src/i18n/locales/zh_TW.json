@@ -28,6 +28,10 @@
     "clean": "未發現歸檔問題。"
   },
   "trafficEvidence": {
+    "rangeChart": "{{range}}流量（每柱 24 小時）",
+    "workloadHours": "{{n}} / {{total}} 個小時有工作負載明細",
+    "noHourlyWorkloads": "此小時未回報工作負載明細",
+    "hourDiagnostics": "擷取診斷",
     "interfaceTotal": "網路介面總量",
     "workloads": "工作負載用量",
     "workloadNote": "按 socket 統計，與網路介面總量分別計量，涵蓋範圍可能不同。",

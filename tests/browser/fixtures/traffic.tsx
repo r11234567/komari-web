@@ -3,6 +3,7 @@ import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { TrafficEvidenceHourSchema } from "@komari/proto/komari/metrics/v1/metrics_pb";
 import { Theme } from "@radix-ui/themes";
 import i18next from "i18next";
+import { useState } from "react";
 import { createRoot } from "react-dom/client";
 import { initReactI18next } from "react-i18next";
 import { TrafficHourPanel } from "@/components/admin/TrafficHourPanel";
@@ -19,6 +20,18 @@ const row = create(TrafficEvidenceHourSchema, {
   workloads: { "gateway.service": { rxBytes: 69_000_000n, txBytes: 76_000_000n } },
 });
 const node = { traffic_limit: 0 } as NodeBasicInfo;
+const previous = create(TrafficEvidenceHourSchema, {
+  ...row, hourUtc: timestamp("2026-11-25T12:00:00Z"), through: timestamp("2026-11-25T13:00:00Z"),
+  coverage: { ...row.coverage!, coveredSeconds: 3600 },
+  workloads: { "older.service": { rxBytes: 3_000_000n, txBytes: 1_000_000n } },
+});
+export function Fixture() {
+  const [count, setCount] = useState(24);
+  return <Theme>
+    <button onClick={() => setCount(24)}>24h</button><button onClick={() => setCount(168)}>7d</button>
+    <TrafficHourPanel rows={[row, previous]} now={Date.parse("2026-11-28T12:12:00Z") / 1000} count={count} node={node} />
+  </Theme>;
+}
 void i18next.use(initReactI18next).init({ lng: "en", resources: { en: { translation: en } } }).then(() => {
-  createRoot(document.getElementById("root")!).render(<Theme><TrafficHourPanel rows={[row]} now={Date.parse("2026-11-28T12:12:00Z") / 1000} count={24} node={node} /></Theme>);
+  createRoot(document.getElementById("root")!).render(<Fixture />);
 });

@@ -39,6 +39,29 @@ export function observedTotals(rows: readonly TrafficEvidenceHour[]) {
   }, { rx: 0n, tx: 0n, total: 0n });
 }
 
+// Group consecutive hourly buckets without extending the selected time window.
+export function trafficChartBuckets(range: ReturnType<typeof hourBuckets>, now: number) {
+  const size = range.length <= 24 ? 1 : 24;
+  const bars = [];
+  for (let index = 0; index < range.length; index += size) {
+    const group = range.slice(index, index + size);
+    const start = group[0].start;
+    const end = group[group.length - 1].start + HOUR;
+    const rows = group.flatMap(({ row }) => row ? [row] : []);
+    const known = rows.map(attributedBytes);
+    const attributed = known.length > 0 && known.every((n) => n !== undefined)
+      ? known.reduce((sum, n) => ({ rx: sum.rx + n.rx, tx: sum.tx + n.tx, total: sum.total + n.total }), { rx: 0n, tx: 0n, total: 0n })
+      : undefined;
+    const through = rows.reduce((last, row) => Math.max(last, Number(row.through?.seconds ?? 0n)), 0);
+    const elapsedEnd = through >= hourStart(now) ? Math.min(now, through) : now;
+    bars.push({ start, end, bytes: observedTotals(rows), attributed, through, hours: rows.length, expectedHours: group.length,
+      interfaceOnly: rows.length > 0 && rows.every((row) => row.coverage?.observationScope === "interface_counters"),
+      covered: rows.length > 0 && rows.every((row) => row.coverage) ? rows.reduce((n, row) => n + (row.coverage?.coveredSeconds ?? 0), 0) : undefined,
+      expectedSeconds: Math.max(0, Math.min(end, elapsedEnd) - start) });
+  }
+  return bars;
+}
+
 export function coverageNeedsAttention(coverage?: TrafficEvidenceCoverage) {
   return !!coverage && (coverage.workloadState === "partial" || coverage.workloadState === "unavailable" ||
     coverage.latestIssues.some((issue) =>

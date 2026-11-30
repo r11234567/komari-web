@@ -177,13 +177,13 @@ function NodeEvidence({ node, selector, onRead }: { node: NodeBasicInfo; selecto
   const [selected, setSelected] = useState<TrafficEvidenceIncident>();
   const language = i18n.resolvedLanguage ?? "en";
   const agentId = node.uuid;
-  const load = useCallback((signal: AbortSignal) => connectUnary({ signal }, (signal, timeoutMs) =>
+  const load = useCallback(async (signal: AbortSignal) => ({ range, result: await connectUnary({ signal }, (signal, timeoutMs) =>
     metrics.listTrafficEvidence({ agentId, hourLimit: Math.max(range, 26) }, { signal, timeoutMs }),
-  ), [agentId, metrics, range]);
+  ) }), [agentId, metrics, range]);
   const state = useEvidencePoll(load);
   const refresh = state.refresh;
   const refreshRead = useCallback(() => { refresh(); onRead(); }, [onRead, refresh]);
-  const data = state.data;
+  const data = state.data?.result;
   const now = Number(data?.serverTime?.seconds ?? Math.floor(Date.now() / 1_000));
   const latest = data?.hours[0];
   const coverage = latest?.coverage;
@@ -255,7 +255,8 @@ function NodeEvidence({ node, selector, onRead }: { node: NodeBasicInfo; selecto
                 onClick={() => setRange(hours)}>{t(hours === 24 ? "trafficEvidence.window24" : hours === 168 ? "trafficEvidence.window7d" : "trafficEvidence.windowRetained", { days: hours / 24 })}</Button>)}
               {data.hourRetentionDays > 0 && <span className="text-sm text-muted-foreground">{t("trafficEvidence.retentionInfo", { days: data.hourRetentionDays, hours: data.incidentRetentionHours })}</span>}
             </div>
-            <TrafficHourPanel rows={data.hours} now={now} count={Math.min(range, maxBuckets)} node={node} />
+            {state.data?.range === range ? <TrafficHourPanel key={range} rows={data.hours} now={now} count={Math.min(range, maxBuckets)} node={node} />
+              : !state.error && <p role="status">{t("trafficEvidence.loading")}</p>}
           </Tabs.Content>
         </Tabs.Root>
       )}
