@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import type { TrafficEvidenceHour, TrafficEvidenceBytes } from "@komari/proto/komari/metrics/v1/metrics_pb";
-import { attributedBytes, billingDayBounds, coverageNeedsAttention, evidenceByteLabel, evidenceFresh, evidenceBytes, hourBuckets, observedBillingDay, observedTotals } from "../src/utils/trafficEvidence.ts";
+import { attributedBytes, billingDayBounds, coverageNeedsAttention, evidenceByteLabel, evidenceFresh, evidenceBytes, hourBuckets, observedBillingDay, observedTotals, trafficChartBuckets } from "../src/utils/trafficEvidence.ts";
 
 const now = Date.parse("2026-11-28T12:12:00Z") / 1_000;
 const octets = (rxBytes = 0n, txBytes = 0n): TrafficEvidenceBytes => ({ $typeName: "komari.metrics.v1.TrafficEvidenceBytes", rxBytes, txBytes });
@@ -64,4 +64,20 @@ test("the daily card uses the ledger's midnight, includes the in-progress hour a
     if (original === undefined) delete process.env.TZ;
     else process.env.TZ = original;
   }
+});
+
+test("a seven-day chart counts the oldest hour exactly once and distinguishes zero from missing", () => {
+  const endHour = Math.floor(now / 3600) * 3600;
+  const shifted = (hoursAgo: number, rx: bigint) => ({
+    ...row, hourUtc: timestampFromDate(new Date((endHour - hoursAgo * 3600) * 1000)), observed: octets(rx),
+  });
+  const input = [shifted(168, 1_000n), shifted(167, 25n), shifted(166, 10n), shifted(80, 0n), shifted(0, 5n)];
+  const week = trafficChartBuckets(hourBuckets(input, now, 168), now);
+  assert.equal(week.length, 7);
+  assert.deepEqual(week.map((bar) => bar.hours), [2, 0, 0, 1, 0, 0, 1]);
+  assert.deepEqual(week.map((bar) => bar.bytes.total), [35n, 0n, 0n, 0n, 0n, 0n, 5n]);
+  assert.equal(week[0].expectedHours, 24);
+  const day = trafficChartBuckets(hourBuckets(input, now, 24), now);
+  assert.equal(day.length, 24);
+  assert.equal(day.reduce((n, bar) => n + bar.bytes.total, 0n), 5n);
 });

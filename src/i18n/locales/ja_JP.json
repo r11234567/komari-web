@@ -1,5 +1,9 @@
 {
   "trafficEvidence": {
+    "rangeChart": "{{range}}の通信量（各棒は24時間）",
+    "workloadHours": "対象 {{total}} 時間中 {{n}} 時間にワークロードの記録あり",
+    "noHourlyWorkloads": "この時間帯のワークロード明細はありません",
+    "hourDiagnostics": "収集の診断",
     "collecting": "収集中",
     "title": "トラフィック監視",
     "toggle": "トラフィック異常検知を有効化",

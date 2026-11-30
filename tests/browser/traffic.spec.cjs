@@ -19,7 +19,7 @@ test('the live bar exposes RX, TX and coverage while socket totals stay separate
   await page.keyboard.press('Tab');
   await expect(bar).toBeFocused();
   await expect(detail).toContainText('151 MB');
-  const workload = page.getByRole('row', { name: /gateway.service/ });
+  const workload = page.getByRole('region', { name: 'Workloads', exact: true }).getByRole('row', { name: /gateway.service/ });
   await expect(workload).toContainText('69 MB');
   await expect(workload).toContainText('76 MB');
 });
@@ -41,4 +41,23 @@ test.describe('touch', () => {
     await bar.tap();
     await expect(detail).toHaveCount(0);
   });
+});
+
+test('switching to seven days includes older services, missing hours and hourly details', async ({ page }) => {
+  await page.goto('/tests/browser/fixtures/traffic.html');
+  const workloads = page.getByRole('region', { name: 'Workloads', exact: true });
+  await expect(workloads).toContainText('1 / 24 hours');
+  await expect(workloads).not.toContainText('older.service');
+  await page.getByRole('button', { name: '7d', exact: true }).click();
+  await expect(workloads).toContainText('2 / 168 hours');
+  await expect(workloads.getByRole('row', { name: /older.service/ })).toContainText('4 MB');
+  const chart = page.getByRole('region', { name: /24 hours per bar/ });
+  await expect(chart.locator('button[aria-describedby],button[aria-label]')).toHaveCount(7);
+  await expect(chart).not.toContainText('Unattributed');
+  const earlier = page.locator('details').filter({ has: page.locator('summary', { hasText: 'older.service' }) });
+  await earlier.locator('summary').click();
+  await expect(earlier).toContainText('↓ 3 MB · ↑ 1 MB');
+  await expect(earlier.locator('xpath=ancestor::tr')).not.toContainText('Workload accounting active');
+  await page.getByRole('button', { name: '24h', exact: true }).click();
+  await expect(workloads).not.toContainText('older.service');
 });

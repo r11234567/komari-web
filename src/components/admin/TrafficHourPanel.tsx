@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { NodeBasicInfo } from "@/contexts/NodeListContext";
 import { formatTrafficGB } from "@/utils/trafficDisplay";
-import { attributedBytes, evidenceByteLabel, evidenceBytes, HOUR, hourBuckets, hourStart, observedBillingDay, observedTotals } from "@/utils/trafficEvidence";
+import { attributedBytes, evidenceByteLabel, evidenceBytes, HOUR, hourBuckets, hourStart, observedBillingDay, observedTotals, trafficChartBuckets } from "@/utils/trafficEvidence";
 
 export function CoverageDetails({ coverage, latest = false }: { coverage: TrafficEvidenceCoverage; latest?: boolean }) {
   const { t, i18n } = useTranslation();
@@ -13,7 +13,7 @@ export function CoverageDetails({ coverage, latest = false }: { coverage: Traffi
   const issues = latest ? coverage.latestIssues : coverage.issues;
   return (
     <details className="whitespace-normal" title={issues.map((issue) => t(`trafficEvidence.issues.${issue}`, { defaultValue: issue })).join(" · ")}>
-      <summary className="cursor-pointer underline decoration-dotted">{t(`trafficEvidence.scope.${coverage.observationScope}`, { defaultValue: coverage.observationScope })}</summary>
+      <summary className="cursor-pointer underline decoration-dotted">{latest ? t(`trafficEvidence.scope.${coverage.observationScope}`, { defaultValue: coverage.observationScope }) : t("trafficEvidence.hourDiagnostics")}</summary>
       <div className="space-y-1">
         {issues.map((issue) => <div key={issue}>{t(`trafficEvidence.issues.${issue}`, { defaultValue: issue })}</div>)}
         {!!coverage.unmatchedIpBytes && <div>{t("trafficEvidence.unmatched", { value: label(coverage.unmatchedIpBytes) })}</div>}
@@ -36,13 +36,16 @@ export function TrafficHourPanel({ rows, now, count, node }: { rows: TrafficEvid
   const label = (n: bigint) => evidenceByteLabel(n, locale);
   const time = (n: number) => new Date(n * 1_000).toLocaleString(locale, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", timeZoneName: "shortOffset" });
   const current = hourStart(now);
-  const chart = hourBuckets(rows, now, 24);
   const range = hourBuckets(rows, now, count);
   const available = range.flatMap(({ row }) => row ? [row] : []);
-  const chartRows = chart.flatMap(({ row }) => row ? [row] : []);
+  const chart = trafficChartBuckets(range, now);
+  const windowLabel = t(count === 24 ? "trafficEvidence.window24" : count === 168 ? "trafficEvidence.window7d" : "trafficEvidence.windowRetained", { days: count / 24 });
+  const chartTitle = count === 24 ? t("trafficEvidence.chart") : t("trafficEvidence.rangeChart", { range: windowLabel });
+  const hasAttributed = chart.some((bar) => bar.attributed);
+  const plainBars = chart.filter((bar) => bar.hours && !bar.attributed);
   const today = observedBillingDay(rows, now);
-  const currentRow = chart[chart.length - 1].row;
-  const maxBytes = chartRows.reduce((max, row) => evidenceBytes(row)[view] > max ? evidenceBytes(row)[view] : max, 1n);
+  const currentRow = range[range.length - 1].row;
+  const maxBytes = chart.reduce((max, bar) => bar.bytes[view] > max ? bar.bytes[view] : max, 1n);
   const activeIndex = chart.findIndex(({ start }) => start === (focused ?? hover ?? pinned));
   const active = chart[activeIndex];
   const chartHeight = (value: bigint) => value === 0n ? 0 : Math.max(2, Number(value) / Number(maxBytes) * 100);
@@ -56,7 +59,7 @@ export function TrafficHourPanel({ rows, now, count, node }: { rows: TrafficEvid
   }
   const workloadRows = [...workloadCounts].sort(([a, x], [b, y]) =>
     x[view] === y[view] ? a.localeCompare(b) : x[view] > y[view] ? -1 : 1);
-  const hasWorkloadScope = available.some((row) => !!row.coverage?.workloadState);
+  const workloadHours = available.filter((row) => Object.keys(row.workloads).length > 0);
   const account = node.trafficAccounting;
   const billing = account?.cycleAvailable && Number.isFinite(account.billable)
     ? node.traffic_limit - account.billable : undefined;
@@ -70,8 +73,8 @@ export function TrafficHourPanel({ rows, now, count, node }: { rows: TrafficEvid
         {today.netdevOnly ? <div>{t("trafficEvidence.dailyCoverage", { covered: today.covered, expected: Math.max(0, today.through - today.start) })}</div>
           : <div>{t("trafficEvidence.filteredDailyCoverage")}</div>}
       </> : t("trafficEvidence.missing") },
-    { title: t("trafficEvidence.window24"), value: chartRows.length ? label(observedTotals(chartRows).total) : "—",
-      note: t("trafficEvidence.recordedBuckets", { n: chartRows.length, total: 24 }) },
+    { title: windowLabel, value: available.length ? label(observedTotals(available).total) : "—",
+      note: t("trafficEvidence.recordedBuckets", { n: available.length, total: count }) },
     { title: t("trafficEvidence.billing"), value: node.traffic_limit <= 0 ? t("trafficEvidence.unlimited")
       : billing == null ? "—" : billing < 0 ? t("trafficEvidence.overQuota", { value: formatTrafficGB(-billing) }) : formatTrafficGB(billing),
       note: t("trafficEvidence.billingNote", { rule: account?.countingType || node.traffic_limit_type || "—" }) },
@@ -85,21 +88,21 @@ export function TrafficHourPanel({ rows, now, count, node }: { rows: TrafficEvid
           <div className="text-xs text-muted-foreground">{card.note}</div>
         </div>)}
       </div>
-      <section className="space-y-2 rounded-lg border p-3" aria-label={t("trafficEvidence.chart")}>
+      <section className="space-y-2 rounded-lg border p-3" aria-label={chartTitle}>
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="font-medium">{t("trafficEvidence.chart")}</h3>
+          <h3 className="font-medium">{chartTitle}</h3>
           <div className="flex gap-1">
             {(["total", "rx", "tx"] as const).map((key) => <Button type="button" key={key} size="1" aria-pressed={view === key}
               variant={view === key ? "solid" : "soft"} onClick={() => setView(key)}>{t(`trafficEvidence.${key}`)}</Button>)}
           </div>
         </div>
         <div className="relative">
-          <div className="grid h-32 grid-cols-[repeat(24,minmax(0,1fr))] gap-1">
-          {chart.map(({ start, row }) => {
-            const value = evidenceBytes(row)[view];
-            const known = row ? attributedBytes(row)?.[view] : undefined;
+          <div className="grid h-32 gap-1" style={{ gridTemplateColumns: "repeat(" + chart.length + ", minmax(0, 1fr))" }}>
+          {chart.map(({ start, end, hours, bytes, attributed }) => {
+            const value = bytes[view];
+            const known = attributed?.[view];
             const fraction = value === 0n ? 0 : Number(known ?? 0n) / Number(value) * 100;
-            const tip = `${time(start)} · ${row ? label(value) : t("trafficEvidence.missing")}${known == null ? "" : ` · ${t("trafficEvidence.attributed")}: ${label(known)}`}`;
+            const tip = `${time(start)} · ${hours ? label(value) : t("trafficEvidence.missing")}${known == null ? "" : ` · ${t("trafficEvidence.attributed")}: ${label(known)}`}`;
             return <button key={start} type="button" aria-label={tip} aria-pressed={pinned === start}
               aria-describedby={active?.start === start ? tooltipId : undefined}
               onPointerEnter={(event) => { if (event.pointerType === "mouse") setHover(start); }}
@@ -108,8 +111,8 @@ export function TrafficHourPanel({ rows, now, count, node }: { rows: TrafficEvid
               onBlur={() => setFocused(undefined)}
               onClick={() => setPinned((old) => old === start ? undefined : start)}
               onKeyDown={(event) => { if (event.key === "Escape") { setHover(undefined); setFocused(undefined); setPinned(undefined); } }}
-              className={`flex flex-col justify-end rounded-sm outline-offset-1 focus-visible:outline ${!row ? "border border-dashed border-[var(--gray-6)]" : ""} ${start === current ? "outline outline-[var(--accent-8)]" : ""}`}>
-              {row && <div className={`w-full overflow-hidden rounded-sm ${known == null ? "bg-[var(--gray-9)]" : "bg-[var(--blue-7)]"}`}
+              className={`flex flex-col justify-end rounded-sm outline-offset-1 focus-visible:outline ${!hours ? "border border-dashed border-[var(--gray-6)]" : ""} ${end > current ? "outline outline-[var(--accent-8)]" : ""}`}>
+              {hours > 0 && <div className={`w-full overflow-hidden rounded-sm ${known == null ? "bg-[var(--gray-9)]" : "bg-[var(--blue-7)]"}`}
                 style={{ height: value === 0n ? "2px" : `${chartHeight(value)}%` }}>
                 <div className="bg-[var(--blue-10)]" style={{ height: `${fraction}%` }} />
               </div>}
@@ -121,29 +124,31 @@ export function TrafficHourPanel({ rows, now, count, node }: { rows: TrafficEvid
             style={{
               width: "min(17rem, 100%)",
               left: `clamp(0px, calc(${(activeIndex + 0.5) / chart.length * 100}% - 8.5rem), max(0px, calc(100% - 17rem)))`,
-              bottom: `calc(${active.row ? chartHeight(evidenceBytes(active.row)[view]) : 50}% + 0.35rem)`,
+              bottom: `calc(${active.hours ? chartHeight(active.bytes[view]) : 50}% + 0.35rem)`,
             }}>
-          <strong>{time(active.start)} – {time(active.start + HOUR)}</strong>
-          {active.row ? <>
-            {(["rx", "tx", "total"] as const).map((key) => <span key={key} title={`${evidenceBytes(active.row)[key].toLocaleString(locale)} B`}>
-              {t(`trafficEvidence.${key}`)}: {label(evidenceBytes(active.row)[key])}
+          <strong>{time(active.start)} – {time(active.end)}</strong>
+          {active.hours ? <>
+            {(["rx", "tx", "total"] as const).map((key) => <span key={key} title={`${active.bytes[key].toLocaleString(locale)} B`}>
+              {t(`trafficEvidence.${key}`)}: {label(active.bytes[key])}
             </span>)}
-            {active.row.through && <span>{t("trafficEvidence.observedUntil", { value: time(Number(active.row.through.seconds)) })}</span>}
-            {active.row.coverage && <span>{t("trafficEvidence.coveredSeconds", { got: active.row.coverage.coveredSeconds,
-              total: active.start === current ? Math.max(0, Number(active.row.through?.seconds ?? BigInt(active.start)) - active.start) : HOUR })}</span>}
+            {active.through > 0 && <span>{t("trafficEvidence.observedUntil", { value: time(active.through) })}</span>}
+            {active.expectedHours > 1 && <span>{t("trafficEvidence.recordedBuckets", { n: active.hours, total: active.expectedHours })}</span>}
+            {active.covered != null && <span>{t("trafficEvidence.coveredSeconds", { got: active.covered,
+              total: active.expectedSeconds })}</span>}
           </> : <span>{t("trafficEvidence.missing")}</span>}
           </div>}
         </div>
         <div className="flex flex-wrap justify-between gap-2 text-xs text-muted-foreground"><span>{time(chart[0].start)}</span><span>{time(current)}</span></div>
         <div className="flex flex-wrap gap-3 text-xs">
-          <span className="text-[var(--blue-11)]">■ {t("trafficEvidence.attributed")}</span>
-          <span className="text-[var(--blue-9)]">■ {t("trafficEvidence.unattributed")}</span>
-          <span className="text-[var(--gray-11)]">■ {t("trafficEvidence.interfaceTotal")}</span>
-          <span>□ {t("trafficEvidence.missing")}</span>
+          {hasAttributed && <><span className="text-[var(--blue-11)]">■ {t("trafficEvidence.attributed")}</span>
+          <span className="text-[var(--blue-9)]">■ {t("trafficEvidence.unattributed")}</span></>}
+          {plainBars.length > 0 && <span className="text-[var(--gray-11)]">■ {t(plainBars.every((bar) => bar.interfaceOnly) ? "trafficEvidence.interfaceTotal" : "trafficEvidence.observedOnly")}</span>}
+          {chart.some((bar) => !bar.hours) && <span>□ {t("trafficEvidence.missing")}</span>}
         </div>
       </section>
-      {hasWorkloadScope && <section className="space-y-2 rounded-lg border p-3" aria-label={t("trafficEvidence.workloads")}>
-        <h3 className="font-medium">{t("trafficEvidence.workloads")}</h3>
+      <section className="space-y-2 rounded-lg border p-3" aria-label={t("trafficEvidence.workloads")}>
+        <h3 className="font-medium">{t("trafficEvidence.workloads")} · {windowLabel}</h3>
+        <p className="text-xs">{time(range[0].start)} – {time(now)} · {t("trafficEvidence.workloadHours", { n: workloadHours.length, total: count })}</p>
         <p className="text-xs text-muted-foreground">{t("trafficEvidence.workloadNote")}</p>
         {workloadRows.length === 0 ? <p className="text-sm">{t("trafficEvidence.noWorkloads")}</p> :
           <Table><TableHeader><TableRow><TableHead>{t("trafficEvidence.workloads")}</TableHead>
@@ -154,7 +159,7 @@ export function TrafficHourPanel({ rows, now, count, node }: { rows: TrafficEvid
               {(["rx", "tx", "total"] as const).map((key) => <TableCell key={key} title={`${counts[key].toLocaleString(locale)} B`}>{label(counts[key])}</TableCell>)}
             </TableRow>)}
           </TableBody></Table>}
-      </section>}
+      </section>
       {!available.length ? <p className="rounded-lg border p-4 text-sm">{t("trafficEvidence.noHours")}</p> : <Table>
         <TableHeader><TableRow>{["period", "coverage", "service", "rx", "tx", "total"].map((name) =>
           <TableHead key={name}>{t(`trafficEvidence.${name}`)}</TableHead>)}</TableRow></TableHeader>
@@ -167,19 +172,27 @@ export function TrafficHourPanel({ rows, now, count, node }: { rows: TrafficEvid
             const elapsed = start === current ? Math.max(0, Math.min(HOUR, Number(row.through?.seconds ?? 0n) - start)) : HOUR;
             const gap = coverage ? Math.max(0, elapsed - coverage.coveredSeconds) : undefined;
             const sources = Object.entries(row.attributedServices);
+            const services = Object.entries(row.workloads).sort(([, a], [, b]) => {
+              const x = a.rxBytes + a.txBytes, y = b.rxBytes + b.txBytes;
+              return x === y ? 0 : x > y ? -1 : 1;
+            });
             const percent = (value: bigint) => observed.total > 0n ? Number(value * 1_000n / observed.total) / 10 : 0;
             const format = (n: bigint) => <span title={`${n.toLocaleString(locale)} B`}>{label(n)}</span>;
             return <TableRow key={start}>
               <TableCell>{time(start)} – {time(start + HOUR)} {start === current && <Badge color="blue">{t("trafficEvidence.collecting")}</Badge>}</TableCell>
               <TableCell>{coverage ? <div>
                 <Badge color={gap || row.partial ? "amber" : "green"}>{t("trafficEvidence.coveredSeconds", { got: coverage.coveredSeconds, total: elapsed })}</Badge>
-                <CoverageDetails coverage={coverage} />
+                {(coverage.issues.length > 0 || coverage.unmatchedIpBytes > 0n || coverage.invalidIpBytes > 0n) && <CoverageDetails coverage={coverage} />}
               </div> : <Badge color={row.partial ? "amber" : "gray"}>{t(row.partial ? "trafficEvidence.legacyPartial" : "trafficEvidence.legacy")}</Badge>}</TableCell>
               <TableCell>
-                {assigned ? (!observed.total ? "—" : [
+                {services.length > 0 ? <details><summary className="cursor-pointer">{services[0][0]} · {label(services[0][1].rxBytes + services[0][1].txBytes)}{services.length > 1 && " (+" + (services.length - 1) + ")"}</summary>
+                  {services.map(([name, n]) => <div key={name}>{name} · ↓ {format(n.rxBytes)} · ↑ {format(n.txBytes)}</div>)}
+                </details> : assigned ? (!observed.total ? "—" : [
                   ...sources.map(([key, n]) => `${t(`trafficEvidence.groups.${key}`, { defaultValue: key })} ${percent(n.rxBytes + n.txBytes)}%`),
                   `${t("trafficEvidence.unattributed")} ${percent(observed.total - assigned.total)}%`,
-                ].join(" · ")) : row.coverage?.workloadState ? t(`trafficEvidence.workloadState.${row.coverage.workloadState}`, { defaultValue: row.coverage.workloadState }) : t("trafficEvidence.legacy")}
+                ].join(" · ")) : row.coverage?.workloadState ? t(row.coverage.workloadState === "healthy" ? "trafficEvidence.noHourlyWorkloads" : `trafficEvidence.workloadState.${row.coverage.workloadState}`) : t("trafficEvidence.legacy")}
+                {services.length > 0 && coverage?.workloadState && coverage.workloadState !== "healthy" &&
+                  <div className="text-xs">{t("trafficEvidence.workloadState." + coverage.workloadState)}</div>}
                 {!!Object.keys(row.services).length && <details><summary className="cursor-pointer">{t("trafficEvidence.rawCounters")}</summary>
                   {Object.entries(row.services).map(([key, n]) => <div key={key}>{t(`trafficEvidence.groups.${key}`, { defaultValue: key })} · ↓ {format(n.rxBytes)} · ↑ {format(n.txBytes)}</div>)}
                 </details>}

@@ -28,6 +28,10 @@
     "clean": "未发现归档问题。"
   },
   "trafficEvidence": {
+    "rangeChart": "{{range}}流量（每柱 24 小时）",
+    "workloadHours": "{{n}} / {{total}} 个小时有工作负载明细",
+    "noHourlyWorkloads": "本小时未上报工作负载明细",
+    "hourDiagnostics": "采集诊断",
     "interfaceTotal": "网卡总量",
     "workloads": "工作负载用量",
     "workloadNote": "按 socket 统计，和网卡总量分别计量，覆盖范围可能不同。",
