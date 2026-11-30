@@ -1,5 +1,10 @@
 {
   "trafficEvidence": {
+    "exchanges": "ローカルサービス間の通信",
+    "exchangeNote": "各ホップの書き込み量です。インターフェイス総量からは差し引けません。",
+    "exchangeCoverage": "完全な時間：TCP {{tcp}} / {{n}}、Unix {{unix}} / {{n}}",
+    "noExchanges": "確認できた通信はありません",
+    "otherExchanges": "その他の通信",
     "programCoverage": "ソケット作成元の内訳が完全な時間：{{n}} / {{total}}",
     "otherPrograms": "その他のプログラム（ワークロードに含む）",
     "rangeChart": "{{range}}の通信量（各棒は24時間）",

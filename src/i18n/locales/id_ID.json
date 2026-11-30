@@ -1,5 +1,10 @@
 {
   "trafficEvidence": {
+    "exchanges": "Pertukaran layanan lokal",
+    "exchangeNote": "Byte yang berhasil ditulis per lompatan; jangan dikurangi dari total antarmuka.",
+    "exchangeCoverage": "Jam lengkap: TCP {{tcp}} / {{n}}, Unix {{unix}} / {{n}}",
+    "noExchanges": "Tidak ada pertukaran yang terkonfirmasi",
+    "otherExchanges": "Pertukaran lain",
     "programCoverage": "Jam dengan rincian pembuat soket lengkap: {{n}} / {{total}}",
     "otherPrograms": "Program lain (sudah termasuk dalam beban kerja)",
     "rangeChart": "Trafik · {{range}} (24 jam per batang)",

@@ -28,6 +28,11 @@
     "clean": "No archive issues found."
   },
   "trafficEvidence": {
+    "exchanges": "Local service exchanges",
+    "exchangeNote": "Successful writes per hop. A request can cross multiple hops; these bytes cannot be deducted from interface totals.",
+    "exchangeCoverage": "Hours with full detail: TCP {{tcp}} / {{n}}, Unix {{unix}} / {{n}}",
+    "noExchanges": "No confirmed exchanges observed",
+    "otherExchanges": "Other exchanges",
     "programCoverage": "Hours with complete socket creator detail: {{n}} / {{total}}",
     "otherPrograms": "Other programs (included in workloads)",
     "rangeChart": "Traffic · {{range}} (24 hours per bar)",
