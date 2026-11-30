@@ -795,11 +795,15 @@
         "fetch_failed": "Gagal memuat pengaturan laporan trafik",
         "save_failed": "Gagal menyimpan pengaturan laporan trafik",
         "select_cadence": "Pilih setidaknya satu periode laporan saat mengaktifkan laporan trafik",
+        "select_content": "Pilih setidaknya satu jenis isi saat mengaktifkan laporan trafik",
         "update_failed": "Gagal memperbarui pengaturan laporan trafik"
       },
       "full_title": "Laporan Trafik Terjadwal",
       "monthly": "Bulanan",
-      "report_type": "Tipe Laporan",
+      "include_billing": "Trafik tertagih",
+      "include_traffic": "Trafik masuk dan keluar",
+      "report_content": "Isi laporan",
+      "report_type": "Periode laporan",
       "separator": ", ",
       "title": "Laporan Trafik",
       "weekly": "Mingguan"

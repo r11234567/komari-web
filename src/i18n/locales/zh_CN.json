@@ -1017,11 +1017,15 @@
         "fetch_failed": "获取流量定时报告配置失败",
         "save_failed": "保存流量定时报告配置失败",
         "select_cadence": "启用流量定时报告时，至少选择一种报告周期",
+        "select_content": "启用流量定时报告时，至少选择一种报告内容",
         "update_failed": "更新流量定时报告配置失败"
       },
       "full_title": "流量定时报告设置",
       "monthly": "月报",
-      "report_type": "定时类型",
+      "include_billing": "计费流量",
+      "include_traffic": "收发流量",
+      "report_content": "报告内容",
+      "report_type": "报告周期",
       "separator": "、",
       "title": "流量定时报告",
       "weekly": "周报"

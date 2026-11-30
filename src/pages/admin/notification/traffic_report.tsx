@@ -31,12 +31,26 @@ import {
 import { toast } from "sonner";
 import Loading from "@/components/loading";
 
-const ensureCadenceSelected = (
-  values: { enable: boolean; daily: boolean; weekly: boolean; monthly: boolean },
+type TrafficReportSettings = Omit<TrafficReportNotification, "client">;
+
+const reportSettings = (report?: TrafficReportNotification): TrafficReportSettings => ({
+  enable: report?.enable ?? false,
+  daily: report?.daily ?? false,
+  weekly: report?.weekly ?? false,
+  monthly: report?.monthly ?? false,
+  include_traffic: report?.include_traffic ?? true,
+  include_billing: report?.include_billing ?? false,
+});
+
+const ensureReportSelections = (
+  values: TrafficReportSettings,
   t: (key: string, options?: Record<string, unknown>) => string
 ) => {
   if (values.enable && !values.daily && !values.weekly && !values.monthly) {
     throw new Error(t("notification.traffic_report.errors.select_cadence"));
+  }
+  if (values.enable && !values.include_traffic && !values.include_billing) {
+    throw new Error(t("notification.traffic_report.errors.select_content"));
   }
 };
 
@@ -86,62 +100,53 @@ const TrafficReportEditForm = ({
   loading,
   onCancel,
 }: {
-  initialValues: { enable: boolean; daily: boolean; weekly: boolean; monthly: boolean };
-  onSubmit: (values: { enable: boolean; daily: boolean; weekly: boolean; monthly: boolean }) => void;
+  initialValues: TrafficReportSettings;
+  onSubmit: (values: TrafficReportSettings) => void;
   loading?: boolean;
   onCancel?: () => void;
 }) => {
   const { t } = useTranslation();
-  const [enabled, setEnabled] = React.useState(initialValues.enable);
-  const [daily, setDaily] = React.useState(initialValues.daily);
-  const [weekly, setWeekly] = React.useState(initialValues.weekly);
-  const [monthly, setMonthly] = React.useState(initialValues.monthly);
+  const [values, setValues] = React.useState(initialValues);
+  const statusId = React.useId();
+  const setField = (key: keyof TrafficReportSettings, checked: boolean) =>
+    setValues((previous) => ({ ...previous, [key]: checked }));
 
   return (
     <form
       onSubmit={(e) => {
         e.preventDefault();
-        onSubmit({ enable: enabled, daily, weekly, monthly });
+        onSubmit(values);
       }}
       className="km-notification-traffic-form flex flex-col gap-3"
     >
-      <label htmlFor="status">{t("common.status")}</label>
+      <label htmlFor={statusId}>{t("common.status")}</label>
       <Switch
-        id="status"
-        name="status"
-        checked={enabled}
-        onCheckedChange={setEnabled}
+        id={statusId}
+        checked={values.enable}
+        onCheckedChange={(checked) => setField("enable", checked)}
       />
 
-      <label className="font-medium mt-2">
-        {t("notification.traffic_report.report_type")}
-      </label>
-      <Flex direction="column" gap="2">
-        <label className="flex items-center gap-2 cursor-pointer">
-          <Checkbox
-            id="daily"
-            checked={daily}
-            onCheckedChange={(v) => setDaily(!!v)}
-          />
-          <span>{t("notification.traffic_report.daily")}</span>
-        </label>
-        <label className="flex items-center gap-2 cursor-pointer">
-          <Checkbox
-            id="weekly"
-            checked={weekly}
-            onCheckedChange={(v) => setWeekly(!!v)}
-          />
-          <span>{t("notification.traffic_report.weekly")}</span>
-        </label>
-        <label className="flex items-center gap-2 cursor-pointer">
-          <Checkbox
-            id="monthly"
-            checked={monthly}
-            onCheckedChange={(v) => setMonthly(!!v)}
-          />
-          <span>{t("notification.traffic_report.monthly")}</span>
-        </label>
-      </Flex>
+      {([
+        ["report_type", ["daily", "weekly", "monthly"]],
+        ["report_content", ["include_traffic", "include_billing"]],
+      ] as const).map(([group, options]) => (
+        <fieldset key={group} disabled={loading}>
+          <legend className="mb-2 font-medium">
+            {t(`notification.traffic_report.${group}`)}
+          </legend>
+          <Flex direction="column" gap="2">
+            {options.map((key) => (
+              <label key={key} className="flex items-center gap-2 cursor-pointer">
+                <Checkbox
+                  checked={values[key]}
+                  onCheckedChange={(checked) => setField(key, checked === true)}
+                />
+                <span>{t(`notification.traffic_report.${key}`)}</span>
+              </label>
+            ))}
+          </Flex>
+        </fieldset>
+      ))}
 
       <Flex gap="2" justify="end" className="mt-4">
         {onCancel && (
@@ -187,21 +192,11 @@ const InnerLayout = () => {
   const { t } = useTranslation();
   const [batchLoading, setBatchLoading] = React.useState(false);
   const [batchDialogOpen, setBatchDialogOpen] = React.useState(false);
-  const [batchForm, setBatchForm] = React.useState({
-    enable: true,
-    daily: false,
-    weekly: false,
-    monthly: false,
-  });
+  const [batchForm, setBatchForm] = React.useState(() => reportSettings());
 
-  const handleBatchEdit = (values: {
-    enable: boolean;
-    daily: boolean;
-    weekly: boolean;
-    monthly: boolean;
-  }) => {
+  const handleBatchEdit = (values: TrafficReportSettings) => {
     try {
-      ensureCadenceSelected(values, t);
+      ensureReportSelections(values, t);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : t("common.error"));
       return;
@@ -285,10 +280,8 @@ const InnerLayout = () => {
                   (n) => n.client === selected[0]
                 );
                 setBatchForm({
+                  ...reportSettings(first),
                   enable: first?.enable ?? true,
-                  daily: first?.daily ?? false,
-                  weekly: first?.weekly ?? false,
-                  monthly: first?.monthly ?? false,
                 });
               }}
               disabled={batchLoading || selected.length === 0}
@@ -423,16 +416,11 @@ const ActionButtons = ({
         <Dialog.Content>
           <Dialog.Title>{t("common.edit")}</Dialog.Title>
           <TrafficReportEditForm
-            initialValues={{
-              enable: trafficReport?.enable ?? false,
-              daily: trafficReport?.daily ?? false,
-              weekly: trafficReport?.weekly ?? false,
-              monthly: trafficReport?.monthly ?? false,
-            }}
+            initialValues={reportSettings(trafficReport)}
             loading={editSaving}
             onSubmit={(values) => {
               try {
-                ensureCadenceSelected(values, t);
+                ensureReportSelections(values, t);
               } catch (error) {
                 toast.error(
                   error instanceof Error ? error.message : t("common.error")

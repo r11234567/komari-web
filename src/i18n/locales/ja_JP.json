@@ -795,11 +795,15 @@
         "fetch_failed": "トラフィックレポート設定の取得に失敗しました",
         "save_failed": "トラフィックレポート設定の保存に失敗しました",
         "select_cadence": "トラフィックレポートを有効にする場合は、少なくとも 1 つの周期を選択してください",
+        "select_content": "トラフィックレポートを有効にする場合は、少なくとも 1 つの内容を選択してください",
         "update_failed": "トラフィックレポート設定の更新に失敗しました"
       },
       "full_title": "定期トラフィックレポート設定",
       "monthly": "月次レポート",
-      "report_type": "レポートタイプ",
+      "include_billing": "課金対象トラフィック",
+      "include_traffic": "送受信トラフィック",
+      "report_content": "レポート内容",
+      "report_type": "レポート周期",
       "separator": "、",
       "title": "トラフィックレポート",
       "weekly": "週次レポート"
