@@ -72,6 +72,8 @@
     "noWorkloads": "No workload counts for this range.",
     "triggerWindow": "Trigger window",
     "triggerVolume": "Interface volume at trigger",
+    "combinedLimit": "Combined threshold (RX + TX / 15 min)",
+    "triggerTotal": "Total received + sent",
     "triggerLimit": "Trigger limit (per direction)",
     "snapshotVolume": "Total during snapshot",
     "packetTimes": "First / last retained packet",
@@ -251,6 +253,7 @@
     "close": "Close",
     "reasons": {
       "legacy_rule": "Legacy volume rule",
+      "usage_total_15m": "15-minute total traffic limit exceeded",
       "usage_high": "High traffic usage",
       "ingress_unexplained": "Severe ingress surge · cause unknown",
       "egress_unexplained": "Severe egress surge · cause unknown",

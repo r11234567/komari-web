@@ -84,6 +84,7 @@ function IncidentDetail({ agentId, selected, close, onRead }: { agentId: string;
   }, [agentId, metrics, onRead, selected.id]);
   const language = i18n.resolvedLanguage ?? "en";
   const event = state.row ?? selected;
+  const combined = event.reason === "usage_total_15m";
   const scope = event.peerScope;
   const legacy = scope === TrafficEvidencePeerScope.UNSPECIFIED;
   return (
@@ -102,7 +103,8 @@ function IncidentDetail({ agentId, selected, close, onRead }: { agentId: string;
             <dl className="mb-4 grid grid-cols-2 gap-3 rounded-md border p-3 text-sm">
               <div><dt>{t("trafficEvidence.triggerWindow")}</dt><dd>{localTime(event.triggerStart, language)} – {localTime(event.triggeredAt, language)}</dd></div>
               <div><dt>{t(legacy ? "trafficEvidence.unexplained" : "trafficEvidence.triggerVolume")}</dt><dd>↓ {bytes((event.triggerObserved ?? event.triggerUnexplained)?.rxBytes, language)} · ↑ {bytes((event.triggerObserved ?? event.triggerUnexplained)?.txBytes, language)}</dd></div>
-              {!legacy && <div><dt>{t("trafficEvidence.triggerLimit")}</dt><dd>{bytes(event.triggerLimitBytes, language)}</dd></div>}
+              {combined && <div><dt>{t("trafficEvidence.triggerTotal")}</dt><dd>{bytes((event.triggerObserved?.rxBytes ?? 0n) + (event.triggerObserved?.txBytes ?? 0n), language)}</dd></div>}
+              {!legacy && <div><dt>{t(combined ? "trafficEvidence.combinedLimit" : "trafficEvidence.triggerLimit")}</dt><dd>{bytes(event.triggerLimitBytes, language)}</dd></div>}
               <div><dt>{t("trafficEvidence.snapshotVolume")}</dt><dd>↓ {bytes(event.observed?.rxBytes, language)} · ↑ {bytes(event.observed?.txBytes, language)}</dd></div>
               <div><dt>{t("trafficEvidence.packetTimes")}</dt><dd>{localTime(event.firstPacketAt, language)} – {localTime(event.lastPacketAt, language)}</dd></div>
               <div><dt>{t("trafficEvidence.status")}</dt><dd>{t(!event.complete ? "trafficEvidence.collecting" : event.partial ? "trafficEvidence.partial" : "trafficEvidence.complete")}{event.flowsSpanSlices && ` · ${t("trafficEvidence.spansSlices")}`}</dd></div>

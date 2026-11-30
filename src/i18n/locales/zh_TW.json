@@ -72,6 +72,8 @@
     "noWorkloads": "這段時間沒有工作負載計數。",
     "triggerWindow": "觸發時段",
     "triggerVolume": "觸發時的網路流量",
+    "combinedLimit": "合計門檻（收發 / 15 分鐘）",
+    "triggerTotal": "收發合計",
     "triggerLimit": "觸發門檻（單方向）",
     "snapshotVolume": "快照期間的總流量",
     "packetTimes": "留證的首封包／末封包時間",
@@ -133,6 +135,7 @@
     "close": "關閉",
     "reasons": {
       "legacy_rule": "舊規則 · 用量超過門檻",
+      "usage_total_15m": "15 分鐘收發合計超限",
       "usage_high": "流量用量升高",
       "ingress_unexplained": "嚴重入站突增 · 原因待查",
       "egress_unexplained": "嚴重出站突增 · 原因待查",
