@@ -1,7 +1,7 @@
 import type { TrafficEvidenceHour } from "@komari/proto/komari/metrics/v1/metrics_pb";
 import { useTranslation } from "react-i18next";
 
-export function TrafficContainerPaths({ hours, label }: { hours: TrafficEvidenceHour[]; label: (bytes: bigint) => string }) {
+export function TrafficContainerPaths({ count, hours, label }: { count:number; hours: TrafficEvidenceHour[]; label: (bytes: bigint) => string }) {
   const { t } = useTranslation();
   if (!hours.some(h => h.containerPathState)) return null;
   const counts = new Map<string, { id: string; name: string; path: string; peer: string; rx: bigint; tx: bigint }>();
@@ -28,7 +28,7 @@ export function TrafficContainerPaths({ hours, label }: { hours: TrafficEvidence
   const rows=[...counts.entries()].sort(([,a],[,b])=>a.rx+a.tx===b.rx+b.tx?0:a.rx+a.tx>b.rx+b.tx?-1:1);
   return <section className="space-y-2 rounded-lg border p-3">
     <h3 className="font-medium">{t("trafficEvidence.containerTitle")}</h3>
-    <p className="text-xs">{t("trafficEvidence.containerCoverage",{n:healthy,total:hours.length})}</p>
+    <p className="text-xs">{t("trafficEvidence.containerCoverage",{n:healthy,total:count})} · {t("trafficEvidence.recordedBuckets",{n:hours.length,total:count})}</p>
     {runtime.size>0 && <div><p className="text-xs">{t("trafficEvidence.runtimeNote")}</p>
       {[...runtime].map(([name,v])=><div key={name}>{name} · ↓ {label(v.rx)} · ↑ {label(v.tx)}</div>)}</div>}
     {rows.length ? <ul>{rows.map(([key,r])=><li key={key}><span title={r.id}>{short(r.id)}</span> · {t("trafficEvidence.paths."+r.path)}

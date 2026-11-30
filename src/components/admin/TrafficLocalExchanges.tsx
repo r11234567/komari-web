@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next";
 import type { TrafficEvidenceHour } from "@komari/proto/komari/metrics/v1/metrics_pb";
 
-export function TrafficLocalExchanges({hours,label}:{hours:TrafficEvidenceHour[];label:(bytes:bigint)=>string}) {
+export function TrafficLocalExchanges({count,hours,label}:{count:number;hours:TrafficEvidenceHour[];label:(bytes:bigint)=>string}) {
   const {t}=useTranslation();
   const sums=new Map<string,{from:string;to:string;via:string;bytes:bigint}>();
   let other=0n,tcp=0,unix=0;
@@ -20,7 +20,7 @@ export function TrafficLocalExchanges({hours,label}:{hours:TrafficEvidenceHour[]
   return <section className="space-y-2 rounded-lg border p-3">
     <h3 className="font-medium">{t("trafficEvidence.exchanges")}</h3>
     <p className="text-xs text-muted-foreground">{t("trafficEvidence.exchangeNote")}</p>
-    <p className="text-xs">{t("trafficEvidence.exchangeCoverage",{tcp,unix,n:hours.length})}</p>
+    <p className="text-xs">{t("trafficEvidence.exchangeCoverage",{tcp,unix,n:count})} · {t("trafficEvidence.recordedBuckets",{n:hours.length,total:count})}</p>
     {rows.length ? <ul>{rows.map(r=><li key={JSON.stringify([r.from,r.to,r.via])}>{r.from} → {r.to} · {r.via.toUpperCase()} · {label(r.bytes)}</li>)}</ul> : <p>{t("trafficEvidence.noExchanges")}</p>}
     {other>0n && <p>{t("trafficEvidence.otherExchanges")} · {label(other)}</p>}
   </section>;

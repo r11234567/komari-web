@@ -50,6 +50,9 @@ test('switching to seven days includes older services, missing hours and hourly 
   await expect(workloads).not.toContainText('older.service');
   await page.getByRole('button', { name: '7d', exact: true }).click();
   await expect(workloads).toContainText('2 / 168 hours');
+  await expect(workloads).toContainText('complete socket creator detail: 1 / 168');
+  await expect(page.getByText(/Hours with full detail: TCP/)).toContainText('TCP 1 / 168, Unix 0 / 168');
+  await expect(page.getByText(/Hours with confirmed paths:/)).toContainText('2 of 168 hourly buckets recorded');
   await expect(workloads.getByRole('row', { name: /older.service/ })).toContainText('4 MB');
   const session = workloads.getByText('session-1.scope', {exact:true});
   await session.click();

@@ -43,6 +43,7 @@
     "clean": "No archive issues found."
   },
   "trafficEvidence": {
+    "programDetails": "Socket programs",
     "containerTitle": "Container network usage",
     "containerCoverage": "Hours with confirmed paths: {{n}} / {{total}}. Each endpoint is counted separately from interface totals.",
     "runtimeNote": "Host runtime traffic includes image pulls; individual images cannot be identified.",
