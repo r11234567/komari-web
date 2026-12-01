@@ -2,9 +2,9 @@ import { quotePowerShellArg, quoteShellArg } from "./shellQuote.ts";
 
 export type InstallPlatform = "linux" | "macos" | "windows";
 
-const installerRevision = "84604a6271d2f35620ebf542b5fa59ce9c1600b5";
-const unixInstallerSHA256 = "4378e1221200eddd6722775957e71a7eb4c34be9eaca8155f9802eb868d7e2a0";
-const windowsInstallerSHA256 = "e4e6426209d264929c36723adc12aeb5cfb57592e2392047ade1f93dcb5ec808";
+const installerRevision = "f355da00e39552a9d24bd6125753ef4c0d68b861";
+const unixInstallerSHA256 = "add86b1237546c1bafc9a6bb9655938f13f4269f7866f67948be34b20dee65d1";
+const windowsInstallerSHA256 = "b158cee2521eccc2f878619028cc22aff219d572ae6167e5e055a7af5c7d5815";
 
 export function agentInstallEndpoint(configured: string, currentOrigin: string): string | null {
   const value = configured.trim() || currentOrigin;
@@ -21,9 +21,7 @@ export function agentInstallEndpoint(configured: string, currentOrigin: string):
 
 export function agentInstallCommand(platform: InstallPlatform, endpoint: string, prepareQga = false): string {
   const qga = platform === "linux" && prepareQga;
-  const revision = qga ? "c446a401a0ff0d12a0a599c72d500b5f0c317b5d" : installerRevision;
-  const unixChecksum = qga ? "add86b1237546c1bafc9a6bb9655938f13f4269f7866f67948be34b20dee65d1" : unixInstallerSHA256;
-  const base = `https://raw.githubusercontent.com/r11234567/komari-agent/${revision}`;
+  const base = `https://raw.githubusercontent.com/r11234567/komari-agent/${installerRevision}`;
   if (platform === "windows") {
     const install = [
       `Invoke-WebRequest -UseBasicParsing -ErrorAction Stop -Uri '${base}/install.ps1' -OutFile $installer.FullName`,
@@ -36,7 +34,7 @@ export function agentInstallCommand(platform: InstallPlatform, endpoint: string,
   return [
     "( installer=$(mktemp) && trap 'rm -f -- \"$installer\"' EXIT",
     `curl -fsSL '${base}/install.sh' -o "$installer"`,
-    `printf '%s  %s\\n' '${unixChecksum}' "$installer" | ${checksumCommand} -c -`,
+    `printf '%s  %s\\n' '${unixInstallerSHA256}' "$installer" | ${checksumCommand} -c -`,
     `sudo bash "$installer" -e ${quoteShellArg(endpoint)}${qga ? " --install-qga-audit" : ""} )`,
   ].join(" && ");
 }

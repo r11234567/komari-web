@@ -47,6 +47,23 @@
     "clean": "No archive issues found."
   },
   "trafficEvidence": {
+    "detailCoverage": "Detail coverage",
+    "detailState": {
+      "healthy": "Available",
+      "partial": "Limited",
+      "unavailable": "Unavailable",
+      "unknown": "Not reported"
+    },
+    "unknownWorkload": "Unknown workload",
+    "exchangeMeasured": "Reported total",
+    "exchangeSubtotal": "Observed subtotal",
+    "systemInternal": "System to system",
+    "otherExchangeNote": "Measured exchange bytes outside the detail list. These are local socket writes.",
+    "programIdentified": "Identified program",
+    "programUnidentified": "No program identity",
+    "programLost": "{{n}} packets could not be recorded in the program map",
+    "containerPairOnce": "Matching endpoint views shown once",
+    "containerEndpointView": "From {{name}}’s socket",
     "noLiveState": "Waiting for monitoring status from the Agent",
     "noManagedCapability": "Managed monitoring capability not reported (also applies to manual capture).",
     "exchangeScope": "Local socket writes only; these bytes are not added to interface usage. Arrows follow the service names; a dash means no observation. Expand a pair for hourly bytes.",

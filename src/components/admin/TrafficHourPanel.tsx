@@ -163,6 +163,12 @@ export function TrafficHourPanel({ rows, now, count, node }: { rows: TrafficEvid
         <p className="text-xs">{time(range[0].start)} – {time(now)} · {t("trafficEvidence.workloadHours", { n: workloadHours.length, total: count })}</p>
         <p className="text-xs text-muted-foreground">{t("trafficEvidence.workloadNote")}</p>
         <p className="text-xs">{t("trafficEvidence.programCoverage",{n:programs.healthy,total:count})} · {t("trafficEvidence.recordedBuckets",{n:available.length,total:count})}</p>
+        {programs.measured > 0 && <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs tabular-nums text-muted-foreground">
+          <span>{t("trafficEvidence.programIdentified")} · ↓ {label(programs.knownRX)} · ↑ {label(programs.knownTX)}</span>
+          <span>{t("trafficEvidence.programUnidentified")} · ↓ {label(programs.unknownRX)} · ↑ {label(programs.unknownTX)}</span>
+          {programs.lost > 0n && <span>{t("trafficEvidence.programLost", { n: programs.lost.toLocaleString(locale) })}</span>}
+          <span>{t("trafficEvidence.recordedBuckets", { n: programs.measured, total: count })}</span>
+        </div>}
         {(programs.otherRX > 0n || programs.otherTX > 0n) && <p className="text-xs">{t("trafficEvidence.otherPrograms")} · ↓ {label(programs.otherRX)} · ↑ {label(programs.otherTX)}</p>}
         {workloadRows.length === 0 ? <p className="text-sm">{t("trafficEvidence.noWorkloads")}</p> :
           <Table><TableHeader><TableRow><TableHead>{t("trafficEvidence.workloads")}</TableHead>

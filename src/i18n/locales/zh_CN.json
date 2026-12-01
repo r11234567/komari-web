@@ -47,6 +47,23 @@
     "clean": "未发现归档问题。"
   },
   "trafficEvidence": {
+    "detailCoverage": "明细采集状态",
+    "detailState": {
+      "healthy": "可用",
+      "partial": "受限",
+      "unavailable": "不可用",
+      "unknown": "未上报"
+    },
+    "unknownWorkload": "未知工作负载",
+    "exchangeMeasured": "采集总量",
+    "exchangeSubtotal": "已观测小计",
+    "systemInternal": "系统内部",
+    "otherExchangeNote": "已计量但未列入明细榜的本机交换字节。",
+    "programIdentified": "已识别程序",
+    "programUnidentified": "未识别程序",
+    "programLost": "程序统计表未能写入 {{n}} 个包",
+    "containerPairOnce": "两端计数吻合，合并展示",
+    "containerEndpointView": "以 {{name}} 的 socket 为准",
     "noLiveState": "等待 Agent 上报监测状态",
     "noManagedCapability": "尚未收到托管监测能力，手动采集模式也不提供此开关。",
     "exchangeScope": "仅计本机 socket 写入，不计入网卡用量。箭头按左右两端表示方向，— 表示未观测到。展开可查看每小时字节数。",

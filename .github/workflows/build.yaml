@@ -1,4 +1,4 @@
-name: Release / Build and Release Assets
+name: Release / Public theme
 
 on:
   release:
@@ -44,10 +44,10 @@ jobs:
         
       - name: Archive build artifacts
         run: |
+          test -f dist/index.html
+          cp komari-theme.json dist/komari-theme.json
           cd dist
-          zip -r ../dist-release.zip .
-          cd ..
-        # 将 dist 文件夹压缩为 dist-release.zip
+          zip -qr ../default-theme.zip .
 
       - name: Upload Release Asset
         uses: actions/upload-release-asset@v1
@@ -55,6 +55,6 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           upload_url: ${{ github.event.release.upload_url }} # 获取上传到 Release 的 URL
-          asset_path: ./dist-release.zip # 要上传的文件的路径
-          asset_name: dist-release.zip # 在 Release 中显示的文件名
+          asset_path: ./default-theme.zip
+          asset_name: default-theme.zip
           asset_content_type: application/zip # 文件类型

@@ -1,15 +1,16 @@
 import { useTranslation } from "react-i18next";
 import type { TrafficEvidenceHour } from "@komari/proto/komari/metrics/v1/metrics_pb";
+import { isSystemWorkload, systemExchangeTotals } from "@/utils/localExchanges";
 
 type Directions = [bigint | undefined, bigint | undefined];
 type Pair = { left: string; right: string; via: string; totals: Directions; hourly: Map<number, Directions> };
-const infrastructure = new Set(["init.scope", "systemd-journald.service", "dbus.service", "dbus-broker.service", "systemd-logind.service"]);
 const sum = ([a, b]: Directions) => (a ?? 0n) + (b ?? 0n);
 
 export function TrafficLocalExchanges({count,hours,label}:{count:number;hours:TrafficEvidenceHour[];label:(bytes:bigint)=>string}) {
   const {t, i18n} = useTranslation();
   const pairs = new Map<string, Pair>();
   let other = 0n, tcp = 0, unix = 0, withRows = 0;
+  const systemTotals = systemExchangeTotals(hours);
   for (const h of hours) {
     if (h.localTcpState === "healthy") tcp++;
     if (h.localUnixState === "healthy") unix++;
@@ -32,12 +33,19 @@ export function TrafficLocalExchanges({count,hours,label}:{count:number;hours:Tr
   }
   if (!withRows && !hours.some(h => h.localTcpState || h.localUnixState)) return null;
   const sorted = [...pairs.values()].sort((a,b) => sum(a.totals) === sum(b.totals) ? a.left.localeCompare(b.left) : sum(a.totals) > sum(b.totals) ? -1 : 1);
-  const system = (r: Pair) => infrastructure.has(r.left) || infrastructure.has(r.right);
+  const system = (r: Pair) => isSystemWorkload(r.left) || isSystemWorkload(r.right);
   const systemRows = sorted.filter(system);
   const format = (n: bigint | undefined) => n === undefined ? "—" : label(n);
+  const name = (value: string) => /^cgroup-\d+$/.test(value) ? t("trafficEvidence.unknownWorkload") : value.replace(/^cgroup-\d+:/, "");
+  const full = systemTotals.complete && systemTotals.measured === count;
   const time = new Intl.DateTimeFormat(i18n.resolvedLanguage, { month:"short", day:"numeric", hour:"2-digit", minute:"2-digit", timeZoneName:"short" });
   const row = (r: Pair) => <details key={JSON.stringify([r.left,r.right,r.via])} className="border-t py-1 text-sm">
-    <summary className="cursor-pointer break-words">{r.left} ↔ {r.right} · {r.via.toUpperCase()} · → {format(r.totals[0])} · ← {format(r.totals[1])}</summary>
+    <summary className="cursor-pointer break-words">
+      <span className="font-medium" title={`${r.left} ↔ ${r.right}`}>{name(r.left)} ↔ {name(r.right)}</span>
+      <span className="ml-2 rounded bg-muted px-1.5 py-0.5 text-xs">{r.via === "unix" ? "Unix" : "TCP"}</span>
+      <span className="ml-2 whitespace-nowrap text-xs tabular-nums">→ {format(r.totals[0])} · ← {format(r.totals[1])}</span>
+    </summary>
+    {(name(r.left) !== r.left || name(r.right) !== r.right) && <p className="pl-4 text-xs text-muted-foreground">{r.left} ↔ {r.right}</p>}
     <ul className="pl-4 text-xs">{[...r.hourly].sort(([a],[b]) => b-a).map(([stamp, values]) =>
       <li key={stamp}><time dateTime={new Date(stamp * 1000).toISOString()}>{time.format(stamp * 1000)}</time> · → {format(values[0])} · ← {format(values[1])}
         <small className="ml-2 text-muted-foreground">(→ {values[0]?.toString() ?? "—"} / ← {values[1]?.toString() ?? "—"} B)</small></li>)}</ul>
@@ -47,8 +55,22 @@ export function TrafficLocalExchanges({count,hours,label}:{count:number;hours:Tr
     <p className="text-xs text-muted-foreground">{t("trafficEvidence.exchangeScope")}</p>
     <p className="text-xs">{t("trafficEvidence.exchangeRecorded", {rows:withRows, total:count})} · {t("trafficEvidence.exchangeCoverage",{tcp,unix,n:count})}</p>
     {sorted.filter(r => !system(r)).map(row)}
-    {systemRows.length > 0 && <details><summary className="cursor-pointer text-sm">{t("trafficEvidence.systemPairs")} ({systemRows.length})</summary>{systemRows.map(row)}</details>}
-    {!sorted.length && <p>{t("trafficEvidence.noExchanges")}</p>}
-    {other>0n && <p>{t("trafficEvidence.otherExchanges")} · {label(other)}</p>}
+    {systemTotals.seen && <details className="rounded-md bg-muted/50 px-2 py-1.5">
+      <summary className="cursor-pointer text-sm">
+        <span className="font-medium">{t("trafficEvidence.systemPairs")}</span>
+        <span className="ml-2 text-xs text-muted-foreground">{t(full ? "trafficEvidence.exchangeMeasured" : "trafficEvidence.exchangeSubtotal")}</span>
+        <span className="ml-2 inline-flex flex-wrap gap-x-3 text-xs tabular-nums">
+          <span>{t("trafficEvidence.tx")} {label(systemTotals.tx)}</span>
+          <span>{t("trafficEvidence.rx")} {label(systemTotals.rx)}</span>
+          <span>{t("trafficEvidence.systemInternal")} {label(systemTotals.internal)}</span>
+        </span>
+      </summary>
+      {systemRows.map(row)}
+    </details>}
+    {!sorted.length && other === 0n && <p className="text-sm">{t("trafficEvidence.noExchanges")}</p>}
+    {other > 0n && <p className="border-t pt-2 text-xs text-muted-foreground">
+      {t("trafficEvidence.otherExchanges")} · <strong className="tabular-nums text-foreground">{label(other)}</strong><br />
+      {t("trafficEvidence.otherExchangeNote")}
+    </p>}
   </section>;
 }

@@ -75,6 +75,17 @@ export function evidenceFresh(through: number, received: number, now: number) {
     now - through <= FRESH_SECONDS && now - received <= FRESH_SECONDS;
 }
 
+export function trafficHealth({online, monitoring, iface, reason, coverage, through, received, now}: {
+  online: boolean; monitoring: boolean; iface?: string; reason?: string;
+  coverage?: TrafficEvidenceCoverage; through: number; received: number; now: number;
+}) {
+  if (!online) return "offline";
+  if (reason || !monitoring) return "degraded";
+  if (!coverage) return "qualityUnknown";
+  if (!evidenceFresh(through, received, now)) return "stale";
+  return (iface && iface !== coverage.interfaceName) || coverageNeedsAttention(coverage) ? "degraded" : "fresh";
+}
+
 export function evidenceByteLabel(count: bigint | number, locale: string) {
   if (typeof count === "number" && (!Number.isFinite(count) || count < 0)) return "—";
   const tiers = [
