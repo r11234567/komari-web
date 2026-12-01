@@ -1,12 +1,16 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { create } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
-import type { TrafficEvidenceHour, TrafficEvidenceBytes } from "@komari/proto/komari/metrics/v1/metrics_pb";
-import { attributedBytes, billingDayBounds, coverageNeedsAttention, evidenceByteLabel, evidenceFresh, evidenceBytes, hourBuckets, observedBillingDay, observedTotals, trafficChartBuckets } from "../src/utils/trafficEvidence.ts";
+import { TrafficEvidenceHourSchema, type TrafficEvidenceBytes } from "@komari/proto/komari/metrics/v1/metrics_pb";
+import { TrafficMonitoringState } from "@komari/proto/komari/report/v1/report_pb";
+import { attributedBytes, billingDayBounds, coverageNeedsAttention, evidenceByteLabel, evidenceFresh, evidenceBytes, hourBuckets, observedBillingDay, observedTotals, trafficChartBuckets, trafficHealth } from "../src/utils/trafficEvidence.ts";
+import { systemExchangeTotals } from "../src/utils/localExchanges.ts";
+import { containerPathRows } from "../src/utils/containerPaths.ts";
 
 const now = Date.parse("2026-11-28T12:12:00Z") / 1_000;
 const octets = (rxBytes = 0n, txBytes = 0n): TrafficEvidenceBytes => ({ $typeName: "komari.metrics.v1.TrafficEvidenceBytes", rxBytes, txBytes });
-const row: TrafficEvidenceHour = {
+const row = create(TrafficEvidenceHourSchema, {
   $typeName: "komari.metrics.v1.TrafficEvidenceHour",
   hourUtc: timestampFromDate(new Date("2026-11-28T12:00:00Z")),
   observed: octets(71_172_788n, 80_590_468n),
@@ -19,7 +23,44 @@ const row: TrafficEvidenceHour = {
   segmentId: "",
   workloads: {},
   partial: true,
-};
+});
+
+test("optional detail limits do not change fresh interface monitoring status", () => {
+  const optional = create(TrafficEvidenceHourSchema, { ...row, socketProgramState: "partial", localUnixState: "unavailable" });
+  const status = { online: true, state: TrafficMonitoringState.RUNNING, iface: "eth0", coverage: optional.coverage,
+    through: now - 35, received: now - 10, now };
+  assert.equal(trafficHealth(status), "fresh");
+  assert.equal(trafficHealth({ ...status, iface: "eth1" }), "degraded");
+  assert.equal(trafficHealth({ ...status, through: now - 151 }), "stale");
+});
+
+test("system exchange totals preserve directions and do not double-count listed edges", () => {
+  const h = (summary: boolean) => create(TrafficEvidenceHourSchema, {
+    systemExchangeTotals: summary ? { external: octets(21n, 30n), internalBytes: 99n } : undefined,
+    localExchanges: [
+      { sourceWorkload: "init.scope", targetWorkload: "app.service", transport: "unix", bytes: 3n },
+      { sourceWorkload: "app.service", targetWorkload: "init.scope", transport: "unix", bytes: 5n },
+      { sourceWorkload: "dbus.service", targetWorkload: "init.scope", transport: "unix", bytes: 7n },
+    ],
+  });
+  assert.deepEqual(systemExchangeTotals([h(true), h(false)]),
+    { rx: 26n, tx: 33n, internal: 106n, measured: 1, seen: true, complete: false });
+  assert.equal(systemExchangeTotals([h(true)]).complete, true);
+});
+
+test("matching container endpoint views appear once and uneven observations remain separate", () => {
+  const h = (ar: bigint, br: bigint) => create(TrafficEvidenceHourSchema, { containerPathState: "healthy", containerPaths: [
+    { containerId: "a", displayName: "web", path: "container_peer", peerWorkload: "b", bytes: octets(ar, 5n) },
+    { containerId: "b", displayName: "db", path: "container_peer", peerWorkload: "a", bytes: octets(5n, br) },
+  ] });
+  const matched = containerPathRows([h(7n, 7n)]).rows;
+  assert.equal(matched.length, 1);
+  assert.equal(matched[0][1].mirrored, true);
+  assert.deepEqual(matched[0][1].forward, { rx: 7n, tx: 5n });
+  const uneven = containerPathRows([h(6n, 5n), h(6n, 7n)]).rows;
+  assert.equal(uneven[0][1].mirrored, false);
+  assert.deepEqual(uneven[0][1].reverse, { rx: 10n, tx: 12n });
+});
 
 test("the current bucket renders new evidence and missing hours stay absent", () => {
   const buckets = hourBuckets([row], now, 24);

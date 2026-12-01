@@ -70,6 +70,24 @@ jobs:
           echo "exists=$release_exists" >> "$GITHUB_OUTPUT"
           echo "force=${FORCE_RELEASE}" >> "$GITHUB_OUTPUT"
 
+      - name: Checkout the Web commit embedded in the Komari release
+        if: steps.release.outputs.exists != 'true' || steps.release.outputs.force == 'true'
+        env:
+          RELEASE_TAG: ${{ steps.release.outputs.tag }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          git check-ref-format "refs/tags/$RELEASE_TAG"
+          panel="$(mktemp -d "$RUNNER_TEMP/komari-release.XXXXXX")"
+          git -C "$panel" init --bare
+          git -C "$panel" fetch --depth=1 https://github.com/r11234567/komari.git "refs/tags/$RELEASE_TAG"
+          web_commit="$(git -C "$panel" ls-tree FETCH_HEAD -- third_party/komari-web | awk '$1 == "160000" && $2 == "commit" {print $3}')"
+          [[ $web_commit =~ ^[0-9a-f]{40}$ ]]
+          git fetch --no-tags origin "$web_commit"
+          git checkout --detach "$web_commit"
+          git submodule update --init --recursive
+          echo "WEB_RELEASE_SHA=$web_commit" >> "$GITHUB_ENV"
+
       - name: Stop if web release already exists
         if: steps.release.outputs.exists == 'true' && steps.release.outputs.force != 'true'
         shell: bash
@@ -95,22 +113,15 @@ jobs:
 
       - name: Build web package
         if: steps.release.outputs.exists != 'true' || steps.release.outputs.force == 'true'
-        env:
-          VITE_SYSTEM_UI_BUILD: "1"
-          VITE_BASE_URL: /system-assets/
-        run: npm run build
+        run: npm run build:system
 
       - name: Package release asset
         if: steps.release.outputs.exists != 'true' || steps.release.outputs.force == 'true'
         shell: bash
         run: |
           set -euo pipefail
-          rm -f dist-release.zip
-          rm -rf release-package
-          mkdir -p release-package
-          cp -r dist release-package/
-          cd release-package
-          zip -qr ../dist-release.zip .
+          test -f dist/index.html
+          zip -qr dist-release.zip dist
 
       - name: Generate release notes
         if: steps.release.outputs.exists != 'true' || steps.release.outputs.force == 'true'
@@ -150,7 +161,7 @@ jobs:
                 const response = await github.rest.repos.compareCommitsWithBasehead({
                   owner,
                   repo,
-                  basehead: `${previousTag}...${process.env.GITHUB_SHA}`,
+                  basehead: `${previousTag}...${process.env.WEB_RELEASE_SHA}`,
                   per_page: 100,
                   page,
                 });
@@ -193,7 +204,7 @@ jobs:
               owner,
               repo,
               tag_name: tag,
-              target_commitish: process.env.GITHUB_SHA,
+              target_commitish: process.env.WEB_RELEASE_SHA,
             };
 
             if (previousTag) {
@@ -237,7 +248,7 @@ jobs:
           else
             gh release create "$tag" dist-release.zip \
               --repo "$GITHUB_REPOSITORY" \
-              --target "$GITHUB_SHA" \
+              --target "$WEB_RELEASE_SHA" \
               --title "$tag" \
               --notes-file release-notes.md \
               --latest

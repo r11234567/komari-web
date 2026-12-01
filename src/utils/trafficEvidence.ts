@@ -1,4 +1,5 @@
 import type { TrafficEvidenceCoverage, TrafficEvidenceHour } from "@komari/proto/komari/metrics/v1/metrics_pb";
+import { TrafficMonitoringState } from "@komari/proto/komari/report/v1/report_pb";
 
 export const HOUR = 3_600;
 export const FRESH_SECONDS = 150;
@@ -73,6 +74,17 @@ export function coverageNeedsAttention(coverage?: TrafficEvidenceCoverage) {
 export function evidenceFresh(through: number, received: number, now: number) {
   return through > 0 && received > 0 && through <= now + 60 && received <= now + 5 &&
     now - through <= FRESH_SECONDS && now - received <= FRESH_SECONDS;
+}
+
+export function trafficHealth({online, state, iface, reason, coverage, through, received, now}: {
+  online: boolean; state?: TrafficMonitoringState; iface?: string; reason?: string;
+  coverage?: TrafficEvidenceCoverage; through: number; received: number; now: number;
+}) {
+  if (!online) return "offline";
+  if (reason || (state !== TrafficMonitoringState.RUNNING && state !== TrafficMonitoringState.MANUAL)) return "degraded";
+  if (!coverage) return "qualityUnknown";
+  if (!evidenceFresh(through, received, now)) return "stale";
+  return (iface && iface !== coverage.interfaceName) || coverageNeedsAttention(coverage) ? "degraded" : "fresh";
 }
 
 export function evidenceByteLabel(count: bigint | number, locale: string) {

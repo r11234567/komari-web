@@ -1,38 +1,51 @@
 import type { TrafficEvidenceHour } from "@komari/proto/komari/metrics/v1/metrics_pb";
 import { useTranslation } from "react-i18next";
+import { containerPathRows, type PathBytes } from "@/utils/containerPaths";
 
-export function TrafficContainerPaths({ count, hours, label }: { count:number; hours: TrafficEvidenceHour[]; label: (bytes: bigint) => string }) {
+export function TrafficContainerPaths({ count, hours, label }: { count: number; hours: TrafficEvidenceHour[]; label: (bytes: bigint) => string }) {
   const { t } = useTranslation();
   if (!hours.some(h => h.containerPathState)) return null;
-  const counts = new Map<string, { id: string; name: string; path: string; peer: string; rx: bigint; tx: bigint }>();
-  const names = new Map<string, string>();
-  let otherRX = 0n, otherTX = 0n, healthy = 0;
-  const runtime = new Map<string,{rx: bigint;tx: bigint}>();
-  for (const h of hours) {
-    if (h.containerPathState === "healthy") healthy++;
-    otherRX += h.otherContainerPaths?.rxBytes ?? 0n;
-    otherTX += h.otherContainerPaths?.txBytes ?? 0n;
-    for (const name of ["docker.service","containerd.service"]) {
-      const bytes=h.workloads[name]; if(!bytes)continue;
-      const old=runtime.get(name);runtime.set(name,{rx:bytes.rxBytes+(old?.rx??0n),tx:bytes.txBytes+(old?.tx??0n)});
-    }
-    for (const r of h.containerPaths ?? []) {
-      const key = JSON.stringify([r.containerId,r.path,r.peerWorkload]);
-      if(r.displayName)names.set(r.containerId,r.displayName);
-      const old=counts.get(key);
-      counts.set(key,{id:r.containerId,name:r.displayName,path:r.path,peer:r.peerWorkload,
-        rx:(r.bytes?.rxBytes??0n)+(old?.rx??0n),tx:(r.bytes?.txBytes??0n)+(old?.tx??0n)});
-    }
-  }
-  const short=(v:string)=>names.get(v)??(/^[0-9a-f]{64}$/.test(v)?v.slice(0,12):v);
-  const rows=[...counts.entries()].sort(([,a],[,b])=>a.rx+a.tx===b.rx+b.tx?0:a.rx+a.tx>b.rx+b.tx?-1:1);
+  const { rows, names, runtime, other, healthy } = containerPathRows(hours);
+  const short = (id: string) => names.get(id) ?? (/^[0-9a-f]{64}$/.test(id) ? id.slice(0, 12) : id);
+  const endpoint = (id: string) => <span className="break-all font-medium" title={id}>{short(id)}</span>;
+  const amounts = (bytes: PathBytes) => <>
+    <td className="whitespace-nowrap px-2 py-1.5 text-right tabular-nums">{label(bytes.rx)}</td>
+    <td className="whitespace-nowrap py-1.5 pl-2 text-right tabular-nums">{label(bytes.tx)}</td>
+  </>;
   return <section className="space-y-2 rounded-lg border p-3">
     <h3 className="font-medium">{t("trafficEvidence.containerTitle")}</h3>
-    <p className="text-xs">{t("trafficEvidence.containerCoverage",{n:healthy,total:count})} · {t("trafficEvidence.recordedBuckets",{n:hours.length,total:count})}</p>
-    {runtime.size>0 && <div><p className="text-xs">{t("trafficEvidence.runtimeNote")}</p>
-      {[...runtime].map(([name,v])=><div key={name}>{name} · ↓ {label(v.rx)} · ↑ {label(v.tx)}</div>)}</div>}
-    {rows.length ? <ul>{rows.map(([key,r])=><li key={key}><span title={r.id}>{short(r.id)}</span> · {t("trafficEvidence.paths."+r.path)}
-      {r.peer && <> · {short(r.peer)}</>} · ↓ {label(r.rx)} · ↑ {label(r.tx)}</li>)}</ul> : <p>{t("trafficEvidence.noContainerRows")}</p>}
-    {(otherRX>0n||otherTX>0n)&&<p>{t("trafficEvidence.otherPaths")} · ↓ {label(otherRX)} · ↑ {label(otherTX)}</p>}
+    <p className="text-xs text-muted-foreground">{t("trafficEvidence.containerCoverage", { n: healthy, total: count })}</p>
+    {!!runtime.size && <p className="text-xs text-muted-foreground">{t("trafficEvidence.runtimeNote")}</p>}
+    {rows.length || runtime.size || other.rx || other.tx ? <div className="overflow-x-auto">
+      <table className="w-full text-left text-sm">
+        <thead className="text-xs text-muted-foreground"><tr>
+          <th scope="col" className="py-1.5">{t("trafficEvidence.containerTitle")}</th>
+          <th scope="col" className="px-2 text-right">{t("trafficEvidence.rx")}</th>
+          <th scope="col" className="pl-2 text-right">{t("trafficEvidence.tx")}</th>
+        </tr></thead>
+        <tbody>
+          {[...runtime].map(([name, bytes]) => <tr key={name} className="border-t"><td>{endpoint(name)}</td>{amounts(bytes)}</tr>)}
+          {rows.flatMap(([key, row]) => {
+            const view = (id: string, peer: string, side: string, bytes: PathBytes, single: boolean) =>
+              <tr key={key + side} className="border-t">
+                <td className="py-1.5">
+                  {endpoint(id)}{peer && <> ↔ {endpoint(peer)}</>}
+                  <div className="text-xs text-muted-foreground">{t("trafficEvidence.paths." + row.path)}
+                    {row.path === "container_peer" && <> · {t(single ? "trafficEvidence.containerPairOnce" : "trafficEvidence.containerEndpointView", { name: short(id) })}</>}
+                  </div>
+                </td>
+                {amounts(bytes)}
+              </tr>;
+            return [
+              row.forward && view(row.id, row.peer, "a", row.forward, row.mirrored),
+              row.reverse && !row.mirrored && view(row.peer, row.id, "b", row.reverse, false),
+            ];
+          })}
+          {(other.rx > 0n || other.tx > 0n) && <tr className="border-t text-muted-foreground">
+            <td className="py-1.5 text-xs">{t("trafficEvidence.otherPaths")}</td>{amounts(other)}
+          </tr>}
+        </tbody>
+      </table>
+    </div> : <p className="text-sm">{t("trafficEvidence.noContainerRows")}</p>}
   </section>;
 }

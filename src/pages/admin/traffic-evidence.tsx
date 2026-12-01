@@ -19,7 +19,7 @@ import { useConnect } from "@/contexts/ConnectContext";
 import { useNodeList, type NodeBasicInfo } from "@/contexts/NodeListContext";
 import { CoverageDetails, TrafficHourPanel } from "@/components/admin/TrafficHourPanel";
 import { useEvidencePoll } from "@/hooks/useEvidencePoll";
-import { coverageNeedsAttention, evidenceByteLabel, evidenceFresh, observedBillingDay } from "@/utils/trafficEvidence";
+import { evidenceByteLabel, observedBillingDay, trafficHealth } from "@/utils/trafficEvidence";
 
 function localTime(value: Timestamp | undefined, language: string) {
   return value ? timestampDate(value).toLocaleString(language) : "—";
@@ -190,11 +190,13 @@ function NodeEvidence({ node, selector, onRead }: { node: NodeBasicInfo; selecto
   const latest = data?.hours[0];
   const coverage = latest?.coverage;
   const maxBuckets = data?.hourRetentionDays ? data.hourRetentionDays * 24 : 168;
-  const fresh = !state.error && evidenceFresh(Number(latest?.through?.seconds ?? 0n), Number(data?.lastReportedAt?.seconds ?? 0n), now);
   const monitorState = data?.monitoring?.state ?? TrafficMonitoringState.UNSPECIFIED;
   const status = !data?.agentOnline ? "offline"
     : data.monitoringEnabled && monitorState === TrafficMonitoringState.DISABLED ? "starting"
       : monitorStates[monitorState];
+  const health = state.error ? "stale" : trafficHealth({online: !!data?.agentOnline, state: monitorState,
+    iface: data?.monitoring?.interfaceName, reason: data?.monitoring?.reasonCode, coverage,
+    through: Number(latest?.through?.seconds ?? 0n), received: Number(data?.lastReportedAt?.seconds ?? 0n), now});
 
   return (
     <>
@@ -208,8 +210,8 @@ function NodeEvidence({ node, selector, onRead }: { node: NodeBasicInfo; selecto
         </Badge>
         <span className="font-mono">{data.monitoring?.sampler || coverage?.sampler} {data.monitoring?.interfaceName || coverage?.interfaceName}</span>
         {data.monitoring?.reasonCode && <Badge color="amber">{t(`trafficEvidence.issues.${data.monitoring.reasonCode}`, { defaultValue: data.monitoring.reasonCode })}</Badge>}
-        <Badge color={fresh && coverage && !coverageNeedsAttention(coverage) && !data.monitoring?.reasonCode ? "green" : "amber"}>
-          {t(!coverage ? "trafficEvidence.qualityUnknown" : !fresh ? "trafficEvidence.stale" : coverageNeedsAttention(coverage) || data.monitoring?.reasonCode ? "trafficEvidence.degraded" : "trafficEvidence.fresh")}
+        <Badge color={health === "fresh" ? "green" : "amber"}>
+          {t(health === "offline" ? "trafficEvidence.monitor.offline" : `trafficEvidence.${health}`)}
         </Badge>
         <span>{t("trafficEvidence.observedUntil", { value: localTime(latest?.through, language) })}</span>
         <span>{t("trafficEvidence.receivedAt", { value: localTime(data.lastReportedAt, language) })}</span>
@@ -283,11 +285,9 @@ export default function TrafficEvidencePage() {
   const byId = new Map(nodes.map((row) => [row.agentId, row]));
   const enabled = (row: TrafficEvidenceNode) => row.monitoringEnabled || row.monitoring?.state === TrafficMonitoringState.MANUAL ||
     row.monitoring?.state === TrafficMonitoringState.RUNNING;
-  const health = (row: TrafficEvidenceNode) => row.agentOnline && !!row.coverage && !row.monitoring?.reasonCode &&
-    (row.monitoring?.state === TrafficMonitoringState.RUNNING || row.monitoring?.state === TrafficMonitoringState.MANUAL) &&
-    (!row.monitoring?.interfaceName || row.monitoring.interfaceName === row.coverage.interfaceName) &&
-    evidenceFresh(Number(row.dataThrough?.seconds ?? 0n), Number(row.lastReportedAt?.seconds ?? 0n), now) &&
-    !coverageNeedsAttention(row.coverage) && ![row.socketProgramState,row.localTcpState,row.localUnixState,row.containerPathState].some(state => state === "partial" || state === "unavailable");
+  const health = (row: TrafficEvidenceNode) => trafficHealth({online: row.agentOnline, state: row.monitoring?.state,
+    iface: row.monitoring?.interfaceName, reason: row.monitoring?.reasonCode, coverage: row.coverage,
+    through: Number(row.dataThrough?.seconds ?? 0n), received: Number(row.lastReportedAt?.seconds ?? 0n), now}) === "fresh";
   const alerts = nodeList?.filter((item) => (byId.get(item.uuid)?.unreadIncidentsIn72Hours ?? 0) > 0) ?? [];
   function nextAlert() {
     if (!alerts.length) return;
@@ -325,11 +325,13 @@ export default function TrafficEvidencePage() {
               </Select.Item>;
             })}</Select.Content>
           </Select.Root>
-          {byId.get(node.uuid) && <div className="text-xs text-muted-foreground">{([
+          {byId.get(node.uuid) && <div className="flex flex-wrap gap-1.5" aria-label={t("trafficEvidence.detailCoverage")}>{([
               [t("trafficEvidence.programDetails"), byId.get(node.uuid)?.socketProgramState],
               ["TCP",byId.get(node.uuid)?.localTcpState],["Unix",byId.get(node.uuid)?.localUnixState],
               [t("trafficEvidence.containerTitle"),byId.get(node.uuid)?.containerPathState],
-            ]).map(([name,state])=><span className="mr-2" key={name}>{name}: {state?t("trafficEvidence.workloadState."+state,{defaultValue:state}):"—"}</span>)}</div>}
+            ]).map(([name,state])=><Badge key={name} variant="soft" color={state === "partial" || state === "unavailable" ? "amber" : "gray"}>
+              {name}: {t(`trafficEvidence.detailState.${state || "unknown"}`)}
+            </Badge>)}</div>}
           {!!alerts.length && <Button type="button" variant="soft" size="1" onClick={nextAlert}>{t("trafficEvidence.nextAlert")}</Button>}
         </div>} />
       ) : <p role="status">{t(nodeList === null ? "trafficEvidence.loading" : "trafficEvidence.noNodes")}</p>}
