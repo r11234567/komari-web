@@ -134,6 +134,8 @@ const monitorStates: Partial<Record<TrafficMonitoringState, string>> = {
   [TrafficMonitoringState.CAPTURE_UNAVAILABLE]: "captureUnavailable",
   [TrafficMonitoringState.MANUAL]: "manual",
 };
+const isTrafficMonitoring = (state?: TrafficMonitoringState) =>
+  state === TrafficMonitoringState.RUNNING || state === TrafficMonitoringState.MANUAL;
 
 function DailyAccounting({ agentId, observed }: { agentId: string; observed?: ReturnType<typeof observedBillingDay> }) {
   const { dashboard } = useConnect();
@@ -194,7 +196,7 @@ function NodeEvidence({ node, selector, onRead }: { node: NodeBasicInfo; selecto
   const status = !data?.agentOnline ? "offline"
     : data.monitoringEnabled && monitorState === TrafficMonitoringState.DISABLED ? "starting"
       : monitorStates[monitorState];
-  const health = state.error ? "stale" : trafficHealth({online: !!data?.agentOnline, state: monitorState,
+  const health = state.error ? "stale" : trafficHealth({online: !!data?.agentOnline, monitoring: isTrafficMonitoring(monitorState),
     iface: data?.monitoring?.interfaceName, reason: data?.monitoring?.reasonCode, coverage,
     through: Number(latest?.through?.seconds ?? 0n), received: Number(data?.lastReportedAt?.seconds ?? 0n), now});
 
@@ -285,7 +287,7 @@ export default function TrafficEvidencePage() {
   const byId = new Map(nodes.map((row) => [row.agentId, row]));
   const enabled = (row: TrafficEvidenceNode) => row.monitoringEnabled || row.monitoring?.state === TrafficMonitoringState.MANUAL ||
     row.monitoring?.state === TrafficMonitoringState.RUNNING;
-  const health = (row: TrafficEvidenceNode) => trafficHealth({online: row.agentOnline, state: row.monitoring?.state,
+  const health = (row: TrafficEvidenceNode) => trafficHealth({online: row.agentOnline, monitoring: isTrafficMonitoring(row.monitoring?.state),
     iface: row.monitoring?.interfaceName, reason: row.monitoring?.reasonCode, coverage: row.coverage,
     through: Number(row.dataThrough?.seconds ?? 0n), received: Number(row.lastReportedAt?.seconds ?? 0n), now}) === "fresh";
   const alerts = nodeList?.filter((item) => (byId.get(item.uuid)?.unreadIncidentsIn72Hours ?? 0) > 0) ?? [];
