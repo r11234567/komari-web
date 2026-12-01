@@ -89,7 +89,7 @@
     "eslint-plugin-react-refresh": "^0.4.19",
     "globals": "^16.0.0",
     "jsdom": "26.1.0",
-    "react-router-dom": "^7.18.2",
+    "react-router-dom": "^7.18.7",
     "rollup-plugin-visualizer": "^6.0.3",
     "tw-animate-css": "^1.3.0",
     "typescript": "~5.8.3",
@@ -100,8 +100,9 @@
   "overrides": {
     "source-map-js": "^1.2.2",
     "dompurify": "^3.4.17",
-    "minimatch": "11.0.1",
-    "glob": "14.0.2"
+    "minimatch": "11.0.10",
+    "glob": "14.0.7",
+    "cross-spawn": "7.1.2"
   },
   "workspaces": [
     "vendor/deepmerge"
