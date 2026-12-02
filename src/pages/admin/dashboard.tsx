@@ -63,7 +63,7 @@ import {
   formatBillingMoney,
   getBillingSnapshot,
   readStoredBillingCurrency,
-  requestBillingCached,
+  billingRequest,
   type BillingOverview,
 } from "@/utils/billing";
 import {
@@ -71,6 +71,8 @@ import {
   writeDashboardSession,
   type DashboardViewState,
 } from "@/utils/dashboardSession";
+
+import { startForegroundPolling } from "@/utils/foregroundPolling";
 
 const moduleGridClass: Record<number, string> = {
   1: "md:col-span-1",
@@ -114,9 +116,7 @@ export default function AdminDashboard() {
   const dashboardRootRef = React.useRef<HTMLDivElement>(null);
   const navigationAnchorRef = React.useRef<Omit<DashboardViewState, "scrollTop"> | null>(null);
   const restoredViewKeyRef = React.useRef<string | null>(null);
-  const summaryControllerRef = React.useRef<AbortController | null>(null);
-  const chartsControllerRef = React.useRef<AbortController | null>(null);
-  const trafficTrendControllerRef = React.useRef<AbortController | null>(null);
+  const [refreshRevision, setRefreshRevision] = React.useState(0);
 
   const [data, setData] = React.useState<DashboardData | null>(() => getDashboardSnapshot(summaryKey, accountKey));
   const [charts, setCharts] = React.useState<DashboardChartsData | null>(() => getDashboardChartsSnapshot(chartKey, accountKey));
@@ -128,175 +128,110 @@ export default function AdminDashboard() {
   const [chartsError, setChartsError] = React.useState<string | null>(null);
   const [trafficTrendError, setTrafficTrendError] = React.useState<string | null>(null);
 
-  const loadSummary = React.useCallback(async (silent = false) => {
+  const loadSummary = React.useCallback(async (signal: AbortSignal) => {
     if (summarySections.length === 0) {
       setData(null);
-      if (!silent) setLoading(false);
+      setLoading(false);
       return;
     }
-    summaryControllerRef.current?.abort();
-    const controller = new AbortController();
-    summaryControllerRef.current = controller;
-    if (!silent && !getDashboardSnapshot(summaryKey, accountKey)) setLoading(true);
     try {
-      const next = await requestDashboard(summarySections, settings.ranking_limit, accountKey, controller.signal);
-      if (controller.signal.aborted) return;
+      const next = await requestDashboard(summarySections, settings.ranking_limit, accountKey, signal);
+      if (signal.aborted) return;
       setData(next);
       setError(null);
     } catch (reason) {
-      if (!controller.signal.aborted && !isAbortError(reason)) {
+      if (!signal.aborted && !isAbortError(reason)) {
         setError(reason instanceof Error ? reason.message : String(reason));
       }
     } finally {
-      if (!silent && !controller.signal.aborted) setLoading(false);
+      if (!signal.aborted) setLoading(false);
     }
   }, [accountKey, settings.ranking_limit, summaryKey, summarySections]);
 
-  const loadCharts = React.useCallback(async () => {
+  const loadCharts = React.useCallback(async (signal: AbortSignal) => {
     if (chartSections.length === 0) {
       setCharts(null);
       setChartsError(null);
       return;
     }
-    chartsControllerRef.current?.abort();
-    const controller = new AbortController();
-    chartsControllerRef.current = controller;
     try {
-      const next = await requestDashboardCharts(chartSections, settings.ranking_limit, accountKey, controller.signal);
-      if (controller.signal.aborted) return;
+      const next = await requestDashboardCharts(chartSections, settings.ranking_limit, accountKey, signal);
+      if (signal.aborted) return;
       setCharts(next);
       setChartsError(null);
     } catch (reason) {
-      if (!controller.signal.aborted && !isAbortError(reason)) {
+      if (!signal.aborted && !isAbortError(reason)) {
         setChartsError(reason instanceof Error ? reason.message : String(reason));
       }
     }
   }, [accountKey, chartSections, settings.ranking_limit]);
 
-  const loadTrafficTrend = React.useCallback(async () => {
+  const loadTrafficTrend = React.useCallback(async (signal: AbortSignal) => {
     if (!chartSections.includes("traffic")) {
       setTrafficTrend(null);
       setTrafficTrendStatus(null);
       setTrafficTrendError(null);
       return;
     }
-    trafficTrendControllerRef.current?.abort();
-    const controller = new AbortController();
-    trafficTrendControllerRef.current = controller;
     try {
-      const next = await requestTrafficTrend(controller.signal);
-      if (controller.signal.aborted) return;
+      const next = await requestTrafficTrend(signal);
+      if (signal.aborted) return;
       setTrafficTrend(next.buckets);
       setTrafficTrendStatus(next);
       setTrafficTrendError(null);
     } catch (reason) {
-      if (!controller.signal.aborted && !isAbortError(reason)) {
+      if (!signal.aborted && !isAbortError(reason)) {
         setTrafficTrendError(reason instanceof Error ? reason.message : String(reason));
       }
     }
   }, [chartSections]);
 
-  const loadBilling = React.useCallback(async () => {
+  const loadBilling = React.useCallback(async (signal: AbortSignal) => {
     if (!costCenterVisible) {
       setBilling(null);
       return;
     }
     try {
-      setBilling(await requestBillingCached<BillingOverview>(billingURL));
+      const next = await billingRequest<BillingOverview>(billingURL, { signal });
+      if (!signal.aborted) setBilling(next);
     } catch {
       // The card remains available with placeholders; dashboard errors stay
       // scoped to the metric panels instead of hiding the whole first screen.
     }
   }, [billingURL, costCenterVisible]);
 
-  React.useEffect(() => () => {
-    summaryControllerRef.current?.abort();
-    chartsControllerRef.current?.abort();
-    trafficTrendControllerRef.current?.abort();
-  }, []);
-
-  React.useEffect(() => {
-    const handleVisibilityChange = () => {
-      if (document.visibilityState === "hidden") {
-        summaryControllerRef.current?.abort();
-        chartsControllerRef.current?.abort();
-        trafficTrendControllerRef.current?.abort();
-      } else if (document.visibilityState === "visible") {
-        void loadSummary(true);
-        void loadCharts();
-        void loadTrafficTrend();
-      }
-    };
-    document.addEventListener("visibilitychange", handleVisibilityChange);
-    return () => document.removeEventListener("visibilitychange", handleVisibilityChange);
-  }, [loadCharts, loadSummary, loadTrafficTrend]);
-
-  const refreshAll = React.useCallback(() => {
-    void loadSummary(false);
-    void loadCharts();
-    void loadTrafficTrend();
-    void loadBilling();
-  }, [loadBilling, loadCharts, loadSummary, loadTrafficTrend]);
-
-  React.useEffect(() => {
-    if (settingsLoading || !costCenterVisible) return;
-    const snapshot = getBillingSnapshot<BillingOverview>(billingURL);
-    if (snapshot) setBilling(snapshot);
-    void loadBilling();
-    const interval = window.setInterval(() => {
-      if (document.visibilityState === "visible") void loadBilling();
-    }, settings.refresh_seconds * 1000);
-    return () => window.clearInterval(interval);
-  }, [billingURL, costCenterVisible, loadBilling, settings.refresh_seconds, settingsLoading]);
+  const refreshAll = React.useCallback(() => setRefreshRevision((value) => value + 1), []);
 
   React.useEffect(() => {
     if (accountLoading || settingsLoading) return;
+    const summary = getDashboardSnapshot(summaryKey, accountKey);
+    setData(summary);
+    setCharts(getDashboardChartsSnapshot(chartKey, accountKey));
+    setLoading(!summary);
+  }, [accountKey, accountLoading, chartKey, settingsLoading, summaryKey]);
 
-    const cachedSummary = getDashboardSnapshot(summaryKey, accountKey);
-    const cachedCharts = getDashboardChartsSnapshot(chartKey, accountKey);
-    setData(cachedSummary);
-    setCharts(cachedCharts);
-    setLoading(!cachedSummary);
-    void loadSummary(Boolean(cachedSummary));
-    void loadCharts();
-    void loadTrafficTrend();
+  React.useEffect(() => {
+    if (accountLoading || settingsLoading) return;
+    return startForegroundPolling(loadSummary, settings.refresh_seconds * 1000);
+  }, [accountLoading, loadSummary, refreshRevision, settings.refresh_seconds, settingsLoading]);
 
-    const refreshWhenVisible = (callback: () => void) => {
-      if (document.visibilityState === "visible") callback();
-    };
-    const summaryInterval = summarySections.length > 0
-      ? window.setInterval(
-        () => refreshWhenVisible(() => void loadSummary(true)),
-        settings.refresh_seconds * 1000,
-      )
-      : null;
-    const chartInterval = chartSections.length > 0
-      ? window.setInterval(
-        () => refreshWhenVisible(() => {
-          void loadCharts();
-          void loadTrafficTrend();
-        }),
-        settings.chart_refresh_seconds * 1000,
-      )
-      : null;
-    return () => {
-      if (summaryInterval !== null) window.clearInterval(summaryInterval);
-      if (chartInterval !== null) window.clearInterval(chartInterval);
-    };
-  }, [
-    chartKey,
-    chartSections.length,
-    loadCharts,
-    loadTrafficTrend,
-    loadSummary,
-    settings.chart_refresh_seconds,
-    settings.refresh_seconds,
-    settingsLoading,
-    accountKey,
-    accountLoading,
-    summaryKey,
-    summarySections.length,
-  ]);
+  React.useEffect(() => {
+    if (accountLoading || settingsLoading) return;
+    return startForegroundPolling(async (signal) => {
+      await Promise.all([loadCharts(signal), loadTrafficTrend(signal)]);
+    }, settings.chart_refresh_seconds * 1000);
+  }, [accountLoading, loadCharts, loadTrafficTrend, refreshRevision, settings.chart_refresh_seconds, settingsLoading]);
+
+  React.useEffect(() => {
+    if (accountLoading || settingsLoading || !costCenterVisible) return;
+    const snapshot = getBillingSnapshot<BillingOverview>(billingURL);
+    if (snapshot) setBilling(snapshot);
+  }, [accountLoading, billingURL, costCenterVisible, settingsLoading]);
+
+  React.useEffect(() => {
+    if (accountLoading || settingsLoading || !costCenterVisible) return;
+    return startForegroundPolling(loadBilling, settings.refresh_seconds * 1000);
+  }, [accountLoading, costCenterVisible, loadBilling, refreshRevision, settings.refresh_seconds, settingsLoading]);
 
   const saveDashboardView = React.useCallback((anchor = navigationAnchorRef.current) => {
     const root = dashboardRootRef.current;

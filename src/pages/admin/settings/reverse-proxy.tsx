@@ -1,3 +1,4 @@
+import { startForegroundPolling } from "@/utils/foregroundPolling";
 import SettingsPageSkeleton from "@/components/admin/SettingsPageSkeleton";
 import SensitiveActionDialog, { type SensitiveAction } from "@/components/SensitiveActionDialog";
 import { restCredentialResource } from "@/utils/credentialAction";
@@ -225,9 +226,12 @@ function HTTPSPanel() {
   }, [t]);
 
   React.useEffect(() => {
-    void refresh(false, true);
-    const timer = window.setInterval(() => void refresh(true), 5000);
-    return () => window.clearInterval(timer);
+    let initial = true;
+    return startForegroundPolling(() => {
+      const first = initial;
+      initial = false;
+      return first ? refresh(false, true) : refresh(true);
+    }, 5000);
   }, [refresh]);
 
   const save = () => {
@@ -618,13 +622,12 @@ function CloudflareTunnelPanel() {
   }, []);
 
   React.useEffect(() => {
-    void refreshStatus();
-    const timer = window.setInterval(() => {
-      void refreshStatus(true);
+    let initial = true;
+    return startForegroundPolling(async () => {
+      const first = initial;
+      initial = false;
+      await refreshStatus(!first);
     }, 5000);
-    return () => {
-      window.clearInterval(timer);
-    };
   }, [refreshStatus]);
 
   const withSubmit = async (

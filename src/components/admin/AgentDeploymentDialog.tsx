@@ -1,3 +1,4 @@
+import { startForegroundPolling } from "@/utils/foregroundPolling";
 import * as React from "react";
 import { durationFromMs, timestampDate, type Timestamp } from "@bufbuild/protobuf/wkt";
 import {
@@ -130,23 +131,19 @@ export function AgentDeploymentDialog({
 
   React.useEffect(() => {
     if (!open) return;
-    const controller = new AbortController();
-    let pending = false;
-    const timer = window.setInterval(() => {
-      if (pending) return;
-      pending = true;
-      void connectUnary({ signal: controller.signal }, (signal, timeoutMs) =>
-        deployment.getDeployment({ agentId }, { signal, timeoutMs })).then((response) => {
-        if (controller.signal.aborted) return;
+    return startForegroundPolling(async (signal) => {
+      try {
+        const response = await connectUnary({ signal }, (requestSignal, timeoutMs) =>
+          deployment.getDeployment({ agentId }, { signal: requestSignal, timeoutMs }));
+        if (signal.aborted) return;
         // Refresh observations/status without replacing unsaved runtime edits.
         setInstallation(response.installation); setReceivedAt(response.installationReceivedAt);
         if (response.installation?.operatingSystem) setReportedOS(response.installation.operatingSystem);
         setDelivery((current) => acceptDelivery(current, response.delivery) ? response.delivery : current); setRefreshError("");
-      }).catch((error: unknown) => {
-        if (!controller.signal.aborted) setRefreshError(error instanceof Error ? error.message : "状态刷新失败");
-      }).finally(() => { pending = false; });
-    }, 5_000);
-    return () => { controller.abort(); window.clearInterval(timer); };
+      } catch (error) {
+        if (!signal.aborted) setRefreshError(error instanceof Error ? error.message : "状态刷新失败");
+      }
+    }, 5_000, { delayFirst: true });
   }, [open, agentId, deployment]);
 
   const updateRuntime = (changes: Partial<NonNullable<DeploymentProfile["runtime"]>>) => {

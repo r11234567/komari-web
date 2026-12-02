@@ -1,3 +1,4 @@
+import { startForegroundPolling } from "@/utils/foregroundPolling";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import AdminPageTitle from "@/components/admin/AdminPageTitle";
 import AdminActiveFilter from "@/components/admin/AdminActiveFilter";
@@ -873,15 +874,12 @@ function ReturnRouteContent() {
     if (activeTab === "rules") loadRules();
   }, [activeTab, loadRules]);
 
-  useEffect(() => {
-    const timer = window.setInterval(() => {
-      loadSummary(true);
-      if (activeTab === "tasks") loadTasks(true);
-      else if (activeTab === "records") loadRecords(true);
-      else loadRules(true);
-    }, 10000);
-    return () => window.clearInterval(timer);
-  }, [activeTab, loadRecords, loadRules, loadSummary, loadTasks]);
+  useEffect(() => startForegroundPolling(async () => {
+    await Promise.all([
+      loadSummary(true),
+      activeTab === "tasks" ? loadTasks(true) : activeTab === "records" ? loadRecords(true) : loadRules(true),
+    ]);
+  }, 10_000, { delayFirst: true }), [activeTab, loadRecords, loadRules, loadSummary, loadTasks]);
 
   const statuses = useMemo(() => new Map(taskData.statuses.map((item) => [item.task_id, item])), [taskData.statuses]);
   const selectedTasks = useMemo(

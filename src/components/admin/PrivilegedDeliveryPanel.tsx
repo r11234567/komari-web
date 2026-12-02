@@ -1,3 +1,4 @@
+import { startForegroundPolling } from "@/utils/foregroundPolling";
 import * as React from "react";
 import { create } from "@bufbuild/protobuf";
 import { timestampDate } from "@bufbuild/protobuf/wkt";
@@ -98,12 +99,10 @@ export function PrivilegedDeliveryPanel({ agentId, history = false, operatingSys
     }
   }, [agentId, history, read]);
   React.useEffect(() => {
-    const controller = new AbortController();
     setState(undefined); setEditing(false); setCredentialAction(null); setRevisions([]); setError("");
-    void load(controller.signal);
-    const poll = window.setInterval(() => void load(controller.signal), 5_000);
-    const timer = window.setInterval(() => setNow(Date.now()), 1_000);
-    return () => { controller.abort(); window.clearInterval(poll); window.clearInterval(timer); };
+    const stopPoll = startForegroundPolling(load, 5_000);
+    const stopClock = startForegroundPolling(() => setNow(Date.now()), 1_000);
+    return () => { stopPoll(); stopClock(); };
   }, [load]);
   const desired = state?.desired;
   const applied = state && appliedSnapshot(state);

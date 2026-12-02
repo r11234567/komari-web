@@ -111,7 +111,9 @@ export class MetricReadQueue {
         const header = failure.metadata.get("Retry-After");
         const seconds = header ? Number(header) : NaN;
         const indicated = Number.isFinite(seconds) ? seconds * 1000 : header ? Date.parse(header) - Date.now() : 0;
-        const delay = Math.max(2000, Number.isFinite(indicated) ? indicated : 0);
+        const minimumDelay = Math.max(2000, Number.isFinite(indicated) ? indicated : 0);
+        // Retry-After is a floor. Add independent jitter across browser tabs.
+        const delay = minimumDelay + Math.floor(Math.random() * 500);
         this.cooldownUntil = Math.max(this.cooldownUntil, Date.now() + delay);
         retry = job.attempts < 2;
       }
