@@ -22,20 +22,20 @@
       "icon": "CircleDollarSign"
     },
     {
-      "labelKey": "trafficEvidence.title",
-      "path": "/admin/traffic-evidence",
-      "icon": "Activity"
-    },
-    {
-      "labelKey": "forensicArchives.title",
-      "path": "/admin/forensic-archives",
-      "icon": "FileText"
-    },
-    {
       "labelKey": "adminNavigation.operations",
       "path": "/admin/ping",
       "icon": "Bolt",
       "children": [
+        {
+          "labelKey": "trafficEvidence.title",
+          "path": "/admin/traffic-evidence",
+          "icon": "Activity"
+        },
+        {
+          "labelKey": "forensicArchives.title",
+          "path": "/admin/forensic-archives",
+          "icon": "FileText"
+        },
         {
           "labelKey": "ping.title",
           "path": "/admin/ping",

@@ -169,6 +169,8 @@ export function TrafficHourPanel({ rows, now, count, node }: { rows: TrafficEvid
           {programs.lost > 0n && <span>{t("trafficEvidence.programLost", { n: programs.lost.toLocaleString(locale) })}</span>}
           <span>{t("trafficEvidence.recordedBuckets", { n: programs.measured, total: count })}</span>
         </div>}
+        {(programs.unknownRX > 0n || programs.unknownTX > 0n) &&
+          <p className="text-xs text-muted-foreground">{t("trafficEvidence.programUnidentifiedNote")}</p>}
         {(programs.otherRX > 0n || programs.otherTX > 0n) && <p className="text-xs">{t("trafficEvidence.otherPrograms")} · ↓ {label(programs.otherRX)} · ↑ {label(programs.otherTX)}</p>}
         {workloadRows.length === 0 ? <p className="text-sm">{t("trafficEvidence.noWorkloads")}</p> :
           <Table><TableHeader><TableRow><TableHead>{t("trafficEvidence.workloads")}</TableHead>
