@@ -1,3 +1,4 @@
+import { startForegroundPolling } from "@/utils/foregroundPolling";
 import { createStreamOutputDecoder } from "@/utils/streamOutput";
 import * as React from "react";
 import { create } from "@bufbuild/protobuf";
@@ -172,14 +173,9 @@ export function RescueConsole({ agentId }: { agentId?: string }) {
   const activeGrantId = activeWindow?.grantId;
   React.useEffect(() => {
     if (!activeGrantId) return;
-    const controller = new AbortController();
-    const timer = window.setInterval(() => {
-      if (!document.hidden) void loadStatus(controller.signal).catch(() => undefined);
-    }, 20_000);
-    return () => {
-      controller.abort();
-      window.clearInterval(timer);
-    };
+    return startForegroundPolling(async (signal) => {
+      await loadStatus(signal).catch(() => undefined);
+    }, 20_000, { delayFirst: true });
   }, [activeGrantId, loadStatus]);
 
   const watch = async (sessionId: string) => {
