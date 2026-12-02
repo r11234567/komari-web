@@ -392,7 +392,7 @@ export default function PluginMarketPage() {
       <Flex align="center" justify="between">
         <Flex align="center" gap="2">
           <Blocks size={20} />
-          <Heading size="4">{t("plugin.market", "Plugin Market")}</Heading>
+          <Heading size="4">{t("plugin.market", "Plugin Market")} · {t("plugin.experimental", "Experimental")}</Heading>
         </Flex>
         <Flex gap="2">
           <PluginPackageManager compact refreshKey={installing === null ? 0 : 1} onChanged={async () => { refreshNavigation(); await loadCatalog(); }} />

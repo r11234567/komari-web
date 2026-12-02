@@ -77,7 +77,8 @@ export default function ForensicArchives() {
 
   return (
     <main className="space-y-4">
-      <AdminPageTitle description={t("forensicArchives.description")}>{t("forensicArchives.title")}</AdminPageTitle>
+      <AdminPageTitle description={t("forensicArchives.description")}>{t("forensicArchives.title")} · Dev</AdminPageTitle>
+      <Callout.Root color="amber"><Callout.Text>{t("forensicArchives.devNotice")}</Callout.Text></Callout.Root>
       <Button variant="soft" onClick={() => { setStatus({}); setRevision((value) => value + 1); }}>{t("forensicArchives.refresh")}</Button>
       {status.error && <Callout.Root color="red" role="alert"><Callout.Text>{t("forensicArchives.loadError")}</Callout.Text></Callout.Root>}
       {!status.rows && !status.error && <p role="status">{t("forensicArchives.loading")}</p>}

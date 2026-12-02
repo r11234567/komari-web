@@ -49,7 +49,7 @@ function Snapshot({ revision }: { revision: PrivilegedRevision }) {
   if (!settings) return null;
   return <Flex direction="column" gap="1">
     {settingLabels.map(([key, label]) => <Text size="2" key={key}>{label}：{settings[key] ? "开启" : "关闭"}</Text>)}
-    <Text size="2">{t("forensicArchives.audit")} · {t(settings.qgaAuditEnabled ? "trafficEvidence.monitor.enabled" : "trafficEvidence.monitor.disabled")}</Text>
+    <Text size="2">{t("forensicArchives.audit")} · Dev · {t(settings.qgaAuditEnabled ? "trafficEvidence.monitor.enabled" : "trafficEvidence.monitor.disabled")}</Text>
     <Text size="2">{t("trafficEvidence.toggle")} · {t(settings.trafficMonitoringEnabled ? "trafficEvidence.monitor.enabled" : "trafficEvidence.monitor.disabled")}</Text>
     <Text size="2">Agent 目标身份：{modeLabels[settings.requiredPrivilegeMode]}</Text>
   </Flex>;
@@ -242,7 +242,7 @@ export function PrivilegedDeliveryPanel({ agentId, history = false, operatingSys
         </Flex>)}
         <Flex direction="column" gap="1">
           <Flex gap="2">
-            <Checkbox aria-label={t("forensicArchives.audit")} disabled={!draft.qgaAuditEnabled && ((!state.qgaAuditAuthorized && !qgaInstallSupported) || draft.requiredPrivilegeMode !== PrivilegeMode.LINUX_ROOT)} checked={draft.qgaAuditEnabled ?? false} onCheckedChange={(v) => setDraft((s) => ({...s,qgaAuditEnabled:v === true}))}/><Text>{t("forensicArchives.audit")} · {t(draft.requiredPrivilegeMode !== PrivilegeMode.LINUX_ROOT ? "trafficEvidence.monitor.requiresRoot" : state.qgaAuditAuthorized ? "forensicArchives.authorized" : qgaInstallSupported ? "forensicArchives.installOnEnable" : "forensicArchives.setupHint")}</Text>
+            <Checkbox aria-label={t("forensicArchives.audit")} disabled={!draft.qgaAuditEnabled && ((!state.qgaAuditAuthorized && !qgaInstallSupported) || draft.requiredPrivilegeMode !== PrivilegeMode.LINUX_ROOT)} checked={draft.qgaAuditEnabled ?? false} onCheckedChange={(v) => setDraft((s) => ({...s,qgaAuditEnabled:v === true}))}/><Text>{t("forensicArchives.audit")} · Dev · {t(draft.requiredPrivilegeMode !== PrivilegeMode.LINUX_ROOT ? "trafficEvidence.monitor.requiresRoot" : state.qgaAuditAuthorized ? "forensicArchives.authorized" : qgaInstallSupported ? "forensicArchives.installOnEnable" : "forensicArchives.setupHint")}</Text>
           </Flex><Flex gap="2">
             <Checkbox aria-label={t("trafficEvidence.toggle")}
               disabled={!draft.trafficMonitoringEnabled && (!state.trafficMonitoringSupported || draft.requiredPrivilegeMode !== PrivilegeMode.LINUX_ROOT)}

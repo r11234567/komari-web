@@ -6,7 +6,8 @@
     "authorized": "Helper authorized on this node",
     "audit": "QGA operation audit",
     "consent": "Requires a separately authorized local helper.",
-    "title": "Forensic archives",
+    "title": "Forensic archives · Dev",
+    "devNotice": "Dev feature. The archive remains empty until an administrator configures it and imports evidence from an authorized node; this page does not indicate active collection.",
     "description": "Encrypted evidence bundles with signed receipts.",
     "refresh": "Refresh",
     "loading": "Loading archives…",
@@ -1093,6 +1094,7 @@
     "title": "Latency"
   },
   "plugin": {
+    "experimental": "Experimental",
     "config": "Configuration",
     "config_no_configurable_plugins": "No plugins with configuration items",
     "config_no_items": "This plugin has no configuration items",

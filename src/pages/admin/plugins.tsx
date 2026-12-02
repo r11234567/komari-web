@@ -222,7 +222,7 @@ export default function PluginsPage() {
       <Flex align="center" justify="between" className="km-plugins-toolbar">
         <Flex align="center" gap="2">
           <Blocks size={20} />
-          <Heading size="4">{t("plugin.title", "Plugins")}</Heading>
+          <Heading size="4">{t("plugin.title", "Plugins")} · {t("plugin.experimental", "Experimental")}</Heading>
         </Flex>
         <Flex gap="2">
           <PluginPackageManager compact refreshKey={packageRevision} onChanged={async () => { refreshNavigation(); await loadList(); }} />

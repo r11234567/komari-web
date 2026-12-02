@@ -113,9 +113,9 @@ function IncidentDetail({ agentId, selected, close, onRead }: { agentId: string;
             <p className="mb-4 text-sm text-muted-foreground">{t(scope === TrafficEvidencePeerScope.NONE ? "trafficEvidence.noPeerRetention" : "trafficEvidence.observation")}</p>
             <div className="grid gap-6 md:grid-cols-2">
               {(legacy || scope === TrafficEvidencePeerScope.BOTH || scope === TrafficEvidencePeerScope.INGRESS) &&
-                <PeerTable label={t("trafficEvidence.ingressSources")} peers={event.ingressSources} other={event.other?.rxBytes ?? 0n} />}
+                <PeerTable label={`${t("trafficEvidence.ingressSources")} · Dev`} peers={event.ingressSources} other={event.other?.rxBytes ?? 0n} />}
               {(legacy || scope === TrafficEvidencePeerScope.BOTH || scope === TrafficEvidencePeerScope.EGRESS) &&
-                <PeerTable label={t("trafficEvidence.egressDestinations")} peers={event.egressDestinations} other={event.other?.txBytes ?? 0n} />}
+                <PeerTable label={`${t("trafficEvidence.egressDestinations")} · Dev`} peers={event.egressDestinations} other={event.other?.txBytes ?? 0n} />}
             </div>
           </>
         )}
