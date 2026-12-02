@@ -38,6 +38,7 @@ jobs:
           set -euo pipefail
           [[ "$GITHUB_REF" == refs/heads/main ]] || { echo 'Dispatch stable releases from main.' >&2; exit 1; }
           [[ "$TAG" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && "$(git rev-parse HEAD)" == "$SOURCE_SHA" ]]
+          bash scripts/ci/read-changelog.sh "$TAG" > notes.md
           gate=third_party/komari-proto/scripts/ci/stable-release.cjs
           [[ -f "$gate" ]] || { echo 'Pin the published stable Proto gitlink before releasing Web.' >&2; exit 1; }
           node "$gate" main komari-web "$SOURCE_SHA" ci.yml codeql.yml
@@ -93,7 +94,7 @@ jobs:
           test "$(node "$gate" latest komari-proto "$(jq -er .dependencies.proto.sha release-pins.json)" contracts.tar.gz SHA256SUMS)" = "$(jq -er .dependencies.proto.tag release-pins.json)"
           test "$(node "$gate" latest komari-agent "$(jq -er .dependencies.agent.sha release-pins.json)" release-pins.json)" = "$(jq -er .dependencies.agent.tag release-pins.json)"
           gh release create "$TAG" default-theme.zip dist-release.zip release-pins.json SHA256SUMS \
-            --draft --target "$SOURCE_SHA" --title "$TAG" --generate-notes
+            --draft --target "$SOURCE_SHA" --title "$TAG" --notes-file notes.md
           node "$gate" draft komari-web "$SOURCE_SHA" "$TAG" default-theme.zip dist-release.zip release-pins.json SHA256SUMS
           gh release edit "$TAG" --draft=false --latest
           test "$(node "$gate" latest komari-web "$SOURCE_SHA" default-theme.zip dist-release.zip release-pins.json SHA256SUMS)" = "$TAG"
