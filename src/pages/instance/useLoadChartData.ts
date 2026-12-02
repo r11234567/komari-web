@@ -1,3 +1,4 @@
+import { Code, ConnectError } from "@connectrpc/connect";
 import { useEffect, useMemo, useState } from "react";
 import { CHART_TARGET_POINTS } from "@/utils/chartWindows";
 import {
@@ -66,12 +67,11 @@ export function useLoadChartData({
       return;
     }
 
+    if (!pageVisible || !definitionsLoaded) return;
     let active = true;
     const controller = new AbortController();
     setLoading(true);
     setError(null);
-
-    if (!pageVisible || !definitionsLoaded) return;
 
     queryPublicMetrics({
         metrics: metricKeys,
@@ -130,8 +130,9 @@ export function useLoadChartData({
         if (!active) return;
         setPingStats(result);
       })
-      .catch(() => {
-        if (active) setPingStats([]);
+      .catch((error: unknown) => {
+        if (active && ConnectError.from(error).code !== Code.ResourceExhausted &&
+            ConnectError.from(error).code !== Code.Unavailable) setPingStats([]);
       });
 
     return () => {

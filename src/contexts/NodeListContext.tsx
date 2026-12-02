@@ -2,6 +2,7 @@ import React from "react";
 import { timestampDate } from "@bufbuild/protobuf/wkt";
 import type { AgentSummary } from "@komari/proto/komari/browser/v1/browser_pb";
 import { connectUnary } from "../api/connect/client";
+import { startForegroundPolling } from "@/utils/foregroundPolling";
 import { useConnect } from "./ConnectContext";
 import { TRAFFIC_ACCOUNTING_CHANGED, trafficAccountingView, type TrafficAccountingView } from "@/utils/trafficDisplay";
 
@@ -107,7 +108,7 @@ export const NodeListProvider: React.FC<{ children: React.ReactNode }> = ({
     };
   }, []);
 
-  const refresh = React.useCallback(() => {
+  const load = React.useCallback((pollSignal?: AbortSignal) => {
     // Login does not render node data. A private site's guest must not poll
     // protected node reads and surface repeated 401 notices while entering OTP.
     const path = window.location.pathname.replace(/\/$/, "");
@@ -118,25 +119,26 @@ export const NodeListProvider: React.FC<{ children: React.ReactNode }> = ({
     if (typeof document !== "undefined" && document.visibilityState === "hidden") {
       return;
     }
+    if (pollSignal?.aborted) return;
     const refreshSeq = ++refreshSeqRef.current;
     activeRequest.current?.abort(
       new DOMException("Superseded", "AbortError"),
     );
     const controller = new AbortController();
     activeRequest.current = controller;
-    // setIsLoading(true);
+    const signal = pollSignal ? AbortSignal.any([controller.signal, pollSignal]) : controller.signal;
     setError(null);
     const request = async () => {
       const response = await connectUnary(
-        { signal: controller.signal },
+        { signal },
         (signal, timeoutMs) => browser.listAgents({}, { signal, timeoutMs }),
       );
       return response.agents.map(agentSummaryToNode);
     };
 
-    void request()
+    return request()
       .then((list) => {
-        if (!mountedRef.current || refreshSeq !== refreshSeqRef.current) return;
+        if (signal.aborted || !mountedRef.current || refreshSeq !== refreshSeqRef.current) return;
         setNodeList((previous) => {
           if (!previous) return list;
           const previousByUuid = new Map(
@@ -156,7 +158,7 @@ export const NodeListProvider: React.FC<{ children: React.ReactNode }> = ({
         });
       })
       .catch((err: any) => {
-        if (!mountedRef.current || refreshSeq !== refreshSeqRef.current) return;
+        if (signal.aborted || !mountedRef.current || refreshSeq !== refreshSeqRef.current) return;
         if (err?.name === "AbortError") return;
         setError(err?.message || "An error occurred while fetching data");
         // Keep previous list on error so the page doesn't blank out
@@ -168,17 +170,16 @@ export const NodeListProvider: React.FC<{ children: React.ReactNode }> = ({
       });
   }, [browser]);
 
+  const refresh = React.useCallback(() => { void load(); }, [load]);
+
   React.useEffect(() => {
-    refresh();
-    const timer = window.setInterval(refresh, 15_000);
+    const stop = startForegroundPolling(load, 15_000);
     window.addEventListener(TRAFFIC_ACCOUNTING_CHANGED, refresh);
-    document.addEventListener("visibilitychange", refresh);
     return () => {
-      window.clearInterval(timer);
+      stop();
       window.removeEventListener(TRAFFIC_ACCOUNTING_CHANGED, refresh);
-      document.removeEventListener("visibilitychange", refresh);
     };
-  }, [refresh]);
+  }, [load, refresh]);
 
   const contextValue = React.useMemo(
     () => ({ nodeList, isLoading, error, refresh }),

@@ -277,6 +277,7 @@ export const LiveDataProvider: React.FC<{ children: React.ReactNode }> = ({
 
     // Leader election via Web Locks API (or direct streaming fallback)
     let isElectionActive = false;
+    let resumeAfterElection = false;
     const startLeaderElection = async () => {
       if (rootSignal.aborted || isElectionActive) return;
       if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
@@ -298,12 +299,17 @@ export const LiveDataProvider: React.FC<{ children: React.ReactNode }> = ({
         await runStreamLoop(rootSignal);
       } finally {
         isElectionActive = false;
+        if (resumeAfterElection) {
+          resumeAfterElection = false;
+          void startLeaderElection();
+        }
       }
     };
 
     const handleGlobalVisibility = () => {
       if (document.visibilityState === "visible") {
-        void startLeaderElection();
+        if (isElectionActive) resumeAfterElection = true;
+        else void startLeaderElection();
       }
     };
     if (typeof document !== "undefined") {

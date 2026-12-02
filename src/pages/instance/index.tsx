@@ -21,7 +21,8 @@ export default function InstancePage() {
   const navigate = useNavigate();
   const { onRefresh, live_data } = useLiveData();
   const { uuid } = useParams<{ uuid: string }>();
-  const [recent, setRecent] = useState<Record[]>([]);
+  const [history, setHistory] = useState<{ uuid: string; records: Record[] }>();
+  const recent = history?.uuid === uuid ? history?.records : undefined;
   const [chartRealtimeActive, setChartRealtimeActive] = useState(true);
   const { nodeList } = useNodeList();
   const length = 300;
@@ -38,7 +39,7 @@ export default function InstancePage() {
     [live_data?.data?.online],
   );
   const chartRecords = useMemo(
-    () => liveDataToRecords(uuid ?? "", recent),
+    () => liveDataToRecords(uuid ?? "", recent ?? []),
     [uuid, recent],
   );
   const handleChartRealtimeChange = useCallback((active: boolean) => {
@@ -104,14 +105,8 @@ export default function InstancePage() {
   }, [nodeList, onlineSet, offlineServerPosition]);
 
   useEffect(() => {
-    if (!uuid) {
-      setRecent([]);
-      return;
-    }
-
+    if (!uuid || !pageVisible) return;
     const controller = new AbortController();
-    if (!pageVisible) return;
-    setRecent([]);
 
     queryRecentLiveRecords({
       agentId: uuid,
@@ -120,7 +115,7 @@ export default function InstancePage() {
     })
       .then((data) => {
         if (!controller.signal.aborted) {
-          setRecent(data.slice(-length));
+          setHistory({ uuid, records: data.slice(-length) });
         }
       })
       .catch((err) => {
@@ -134,11 +129,12 @@ export default function InstancePage() {
   // 动态追加数据
   useEffect(() => {
     const unsubscribe = onRefresh((resp) => {
-      if (!uuid || !chartRealtimeActive) return;
+      if (!uuid || !chartRealtimeActive || document.hidden) return;
       const data = resp.data.data[uuid];
       if (!data) return;
 
-      setRecent((prev) => {
+      setHistory((previous) => {
+        const prev = previous?.uuid === uuid ? previous.records : [];
         const newRecord: Record = data;
         // 追加新数据，限制总长度为length（FIFO）
         // 检查是否已存在相同时间戳的记录
@@ -146,12 +142,12 @@ export default function InstancePage() {
           (item) => item.updated_at === newRecord.updated_at,
         );
         if (exists) {
-          return prev; // 如果已存在，不添加新记录
+          return previous; // 如果已存在，不添加新记录
         }
 
         // 否则，追加新记录
         const updated = [...prev, newRecord].slice(-length);
-        return updated;
+        return { uuid, records: updated };
       });
     });
 

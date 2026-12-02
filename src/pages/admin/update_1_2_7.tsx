@@ -1,3 +1,4 @@
+import { startForegroundPolling } from "@/utils/foregroundPolling";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Button,
@@ -175,17 +176,11 @@ const Upgrade127 = () => {
     });
   }, [refreshAuth, refreshStatus]);
 
+  const updating = status?.state === "migrating" || status?.state === "cleaning";
   useEffect(() => {
-    if (
-      !auth?.logged_in ||
-      !status ||
-      (status.state !== "migrating" && status.state !== "cleaning")
-    ) {
-      return;
-    }
-    const timer = window.setInterval(() => void refreshStatus(), 700);
-    return () => window.clearInterval(timer);
-  }, [auth?.logged_in, refreshStatus, status]);
+    if (!auth?.logged_in || !updating) return;
+    return startForegroundPolling(async () => { await refreshStatus(); }, 700, { delayFirst: true });
+  }, [auth?.logged_in, refreshStatus, updating]);
 
   const summary = status?.summary;
   const sqliteRisk =

@@ -9,13 +9,14 @@ import {
   Switch,
 } from "@radix-ui/themes";
 import { useTranslation } from "react-i18next";
-import React, { useCallback, useEffect, useMemo, Suspense } from "react";
+import React, { useCallback, useMemo, Suspense } from "react";
 const NodeDisplay = React.lazy(() => import("../components/NodeDisplay"));
 import { formatTrafficGB } from "@/utils/trafficDisplay";
 import { useLiveData } from "../contexts/LiveDataContext";
 import { useNodeList } from "@/contexts/NodeListContext";
 import Loading from "@/components/loading";
 import { AlertCircle, RefreshCw, Settings } from "lucide-react";
+import { startForegroundPolling } from "@/utils/foregroundPolling";
 import { useLocalStorage } from "@/hooks/useLocalStorage";
 import type { LiveData } from "@/types/LiveData";
 
@@ -137,35 +138,6 @@ const Index = () => {
     },
     [setStatusCardsVisibility],
   );
-
-  useEffect(() => {
-    let interval: number | undefined;
-    const stopPolling = () => {
-      if (interval !== undefined) {
-        window.clearInterval(interval);
-        interval = undefined;
-      }
-    };
-    const startPolling = () => {
-      if (interval === undefined && !document.hidden) {
-        interval = window.setInterval(refresh, 30_000);
-      }
-    };
-    const handleVisibilityChange = () => {
-      stopPolling();
-      if (!document.hidden) {
-        refresh();
-        startPolling();
-      }
-    };
-
-    document.addEventListener("visibilitychange", handleVisibilityChange);
-    startPolling();
-    return () => {
-      stopPolling();
-      document.removeEventListener("visibilitychange", handleVisibilityChange);
-    };
-  }, [refresh]);
 
   if (isLoading) {
     return <Loading />;
@@ -338,12 +310,9 @@ const CurrentTimeValue = React.memo(() => {
     new Date().toLocaleTimeString(),
   );
 
-  React.useEffect(() => {
-    const timer = window.setInterval(() => {
-      setCurrentTime(new Date().toLocaleTimeString());
-    }, 1000);
-    return () => window.clearInterval(timer);
-  }, []);
+  React.useEffect(() => startForegroundPolling(() => {
+    setCurrentTime(new Date().toLocaleTimeString());
+  }, 1000), []);
 
   return <>{currentTime}</>;
 });

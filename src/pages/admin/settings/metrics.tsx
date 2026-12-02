@@ -1,3 +1,4 @@
+import { startForegroundPolling } from "@/utils/foregroundPolling";
 import Loading from "@/components/loading";
 import { Selector } from "@/components/Selector";
 import {
@@ -728,10 +729,7 @@ function MigrationCard() {
     const shouldPoll =
       statusData?.status === "running" || statusData?.is_running;
     if (!shouldPoll) return;
-    const timer = window.setInterval(() => {
-      void fetchStatus(true);
-    }, 2000);
-    return () => window.clearInterval(timer);
+    return startForegroundPolling(async () => { await fetchStatus(true); }, 2000, { delayFirst: true });
   }, [statusData?.status, statusData?.is_running, fetchStatus]);
 
   const status: MigrationStatus = statusData?.status ?? "idle";
