@@ -6,7 +6,8 @@
     "authorized": "节点已授权 helper",
     "audit": "QGA 操作审计",
     "consent": "需先在节点 SSH 授权独立 helper。",
-    "title": "取证归档",
+    "title": "取证归档 · Dev",
+    "devNotice": "开发功能。管理员配置归档并从已授权节点主动导入后才会显示证据；此页面不表示节点正在采集。",
     "description": "已加密的证据包，附签名回执。",
     "refresh": "刷新",
     "loading": "正在加载归档…",
@@ -1093,6 +1094,7 @@
     "title": "延迟监测"
   },
   "plugin": {
+    "experimental": "实验性",
     "config": "配置",
     "config_no_configurable_plugins": "没有带配置项的插件",
     "config_no_items": "该插件没有配置项",

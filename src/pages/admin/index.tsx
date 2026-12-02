@@ -1,6 +1,6 @@
 import { NodeTable } from "./NodeTable";
 import { useState } from "react";
-import { agentInstallCommand, agentInstallEndpoint, type InstallPlatform } from "@/utils/agentInstallCommand";
+import { agentInstallCommand, agentInstallEndpoint, pinnedAgentQgaAvailable, type InstallPlatform } from "@/utils/agentInstallCommand";
 import {
     NodeDetailsProvider,
     useNodeDetails
@@ -137,9 +137,9 @@ const AgentInstallScripts = ({ settings }: { settings: any }) => {
         <SegmentedControl.Item value="macos">macOS</SegmentedControl.Item>
         <SegmentedControl.Item value="windows">Windows</SegmentedControl.Item>
       </SegmentedControl.Root>
-      {platform === "linux" && <label className="flex items-center gap-2 text-sm">
+      {platform === "linux" && pinnedAgentQgaAvailable && <label className="flex items-center gap-2 text-sm">
         <input type="checkbox" checked={prepareQga} onChange={e => setPrepareQga(e.target.checked)} />
-        {t("forensicArchives.installOption")}
+        {t("forensicArchives.installOption")} · Dev
       </label>}
 
       <Flex direction="column" gap="1">

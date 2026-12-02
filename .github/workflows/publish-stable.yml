@@ -1,0 +1,99 @@
+name: Release / Publish stable Web
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: New stable tag (MAJOR.MINOR.PATCH)
+        required: true
+        type: string
+      source_sha:
+        description: Reviewed main commit (full SHA)
+        required: true
+        type: string
+permissions:
+  actions: read
+  contents: write
+concurrency:
+  group: stable-release
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - name: Resolve exact stable dependencies
+        id: dependencies
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+          SOURCE_SHA: ${{ inputs.source_sha }}
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REF" == refs/heads/main ]] || { echo 'Dispatch stable releases from main.' >&2; exit 1; }
+          [[ "$TAG" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && "$(git rev-parse HEAD)" == "$SOURCE_SHA" ]]
+          gate=third_party/komari-proto/scripts/ci/stable-release.cjs
+          [[ -f "$gate" ]] || { echo 'Pin the published stable Proto gitlink before releasing Web.' >&2; exit 1; }
+          node "$gate" main komari-web "$SOURCE_SHA" ci.yml codeql.yml
+          node "$gate" new-version komari-web "$TAG"
+          node scripts/ci/check-protocol.cjs
+          proto=$(git rev-parse HEAD:third_party/komari-proto)
+          proto_tag=$(node "$gate" latest komari-proto "$proto" contracts.tar.gz SHA256SUMS)
+          config=src/config/agent-release.json
+          agent=$(jq -er .sha "$config")
+          agent_tag=$(node "$gate" latest komari-agent "$agent" komari-agent-linux-amd64.release.json komari-agent-darwin-arm64.release.json komari-agent-windows-amd64.exe.release.json release-pins.json)
+          [[ "$agent_tag" == "$(jq -er .tag "$config")" ]]
+          gh release download "$agent_tag" -R r11234567/komari-agent -p release-pins.json -O "$RUNNER_TEMP/agent-pins.json"
+          jq -e --arg proto "$proto" --arg pt "$proto_tag" --arg sha "$agent" --arg tag "$agent_tag" --slurpfile config "$config" '
+            .source_sha == $sha and .tag == $tag and .dependencies.proto.sha == $proto and .dependencies.proto.tag == $pt and .features.qga == $config[0].qgaAvailable' "$RUNNER_TEMP/agent-pins.json"
+          for pair in install.sh:unixInstallerSHA256 install.ps1:windowsInstallerSHA256; do
+            IFS=: read -r name field <<< "$pair"
+            gh api -H 'Accept: application/vnd.github.raw+json' "repos/r11234567/komari-agent/contents/$name?ref=$agent" > "$RUNNER_TEMP/$name"
+            sha=$(jq -er --arg field "$field" '.[$field] | select(test("^[a-f0-9]{64}$"))' "$config")
+            printf '%s  %s\n' "$sha" "$RUNNER_TEMP/$name" | sha256sum --check
+          done
+          jq -n --arg src "$SOURCE_SHA" --arg tag "$TAG" --arg p "$proto" --arg pt "$proto_tag" --arg a "$agent" --arg at "$agent_tag" \
+            --slurpfile config "$config" \
+            '{source_sha:$src,tag:$tag,dependencies:{proto:{sha:$p,tag:$pt},agent:{sha:$a,tag:$at,installer_sha256:{unix:$config[0].unixInstallerSHA256,windows:$config[0].windowsInstallerSHA256}}}}' > release-pins.json
+      - name: Build and verify both Web packages
+        run: |
+          set -euo pipefail
+          npm install --global "npm@$(cat .npm-version)"
+          npm ci --no-audit
+          npm run audit:security
+          npm run build
+          test -f dist/index.html
+          if grep -rIlE --include='*.html' --include='*.js' --include='*.css' --exclude=bundle-analysis.html \
+              'rpc2|jsonrpc|/api/rpc|new WebSocket' dist; then
+            echo 'Public theme includes obsolete transport code.' >&2
+            exit 1
+          fi
+          cp komari-theme.json dist/komari-theme.json
+          (cd dist && zip -qr ../default-theme.zip .)
+          npm run build:system
+          test -f dist/index.html
+          zip -qr dist-release.zip dist
+          sha256sum default-theme.zip dist-release.zip release-pins.json > SHA256SUMS
+      - name: Promote only the complete stable Web release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+          SOURCE_SHA: ${{ inputs.source_sha }}
+        run: |
+          set -euo pipefail
+          gate=third_party/komari-proto/scripts/ci/stable-release.cjs
+          node "$gate" main komari-web "$SOURCE_SHA" ci.yml codeql.yml
+          node "$gate" new-version komari-web "$TAG"
+          test "$(node "$gate" latest komari-proto "$(jq -er .dependencies.proto.sha release-pins.json)" contracts.tar.gz SHA256SUMS)" = "$(jq -er .dependencies.proto.tag release-pins.json)"
+          test "$(node "$gate" latest komari-agent "$(jq -er .dependencies.agent.sha release-pins.json)" release-pins.json)" = "$(jq -er .dependencies.agent.tag release-pins.json)"
+          gh release create "$TAG" default-theme.zip dist-release.zip release-pins.json SHA256SUMS \
+            --draft --target "$SOURCE_SHA" --title "$TAG" --generate-notes
+          node "$gate" draft komari-web "$SOURCE_SHA" "$TAG" default-theme.zip dist-release.zip release-pins.json SHA256SUMS
+          gh release edit "$TAG" --draft=false --latest
+          test "$(node "$gate" latest komari-web "$SOURCE_SHA" default-theme.zip dist-release.zip release-pins.json SHA256SUMS)" = "$TAG"

@@ -160,7 +160,7 @@ export default function PluginConfigPage() {
             <Flex justify="between" align="center" wrap="wrap" gap="3">
               <Flex align="center" gap="2">
                 <Blocks size={20} />
-                <Heading size="4">{t("plugin.config", "Configuration")}</Heading>
+                <Heading size="4">{t("plugin.config", "Configuration")} · {t("plugin.experimental", "Experimental")}</Heading>
               </Flex>
               {selected && !error && hasItems && (
                 <Button onClick={saveAll} disabled={saving}>
