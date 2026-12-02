@@ -329,10 +329,11 @@ export default function TrafficEvidencePage() {
           </Select.Root>
           {byId.get(node.uuid) && <div className="flex flex-wrap gap-1.5" aria-label={t("trafficEvidence.detailCoverage")}>{([
               [t("trafficEvidence.programDetails"), byId.get(node.uuid)?.socketProgramState],
-              ["TCP",byId.get(node.uuid)?.localTcpState],["Unix",byId.get(node.uuid)?.localUnixState],
+              ["TCP",byId.get(node.uuid)?.localTcpState,"trafficEvidence.exchangePartial"],
+              ["Unix",byId.get(node.uuid)?.localUnixState,"trafficEvidence.exchangePartial"],
               [t("trafficEvidence.containerTitle"),byId.get(node.uuid)?.containerPathState],
-            ]).map(([name,state])=><Badge key={name} variant="soft" color={state === "partial" || state === "unavailable" ? "amber" : "gray"}>
-              {name}: {t(`trafficEvidence.detailState.${state || "unknown"}`)}
+            ]).map(([name,state,partialLabel])=><Badge key={name} variant="soft" color={state === "unavailable" ? "amber" : "gray"}>
+              {name}: {t(state === "partial" && partialLabel ? partialLabel : `trafficEvidence.detailState.${state || "unknown"}`)}
             </Badge>)}</div>}
           {!!alerts.length && <Button type="button" variant="soft" size="1" onClick={nextAlert}>{t("trafficEvidence.nextAlert")}</Button>}
         </div>} />

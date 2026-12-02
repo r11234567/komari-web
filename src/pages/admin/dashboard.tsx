@@ -421,7 +421,8 @@ export default function AdminDashboard() {
             value={charts && !charts.traffic.error && !charts.traffic.today_error ? evidenceByteLabel(charts.traffic.today_billable, locale) : "-"}
           >
             {charts && !charts.traffic.error && !charts.traffic.today_error ? (
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-2 gap-x-3 gap-y-1">
+                <span className="col-span-2">{t("admin_dashboard.traffic_billing_scope")}</span>
                 <span className="flex min-w-0 items-center gap-1.5">
                   <ArrowUpFromLine size={14} className="shrink-0 text-[var(--accent-11)]" />
                   <span className="truncate">{t("admin_dashboard.upload")} {evidenceByteLabel(charts.traffic.today_up, locale)}</span>
@@ -431,7 +432,8 @@ export default function AdminDashboard() {
                   <span className="truncate">{t("admin_dashboard.download")} {evidenceByteLabel(charts.traffic.today_down, locale)}</span>
                 </span>
               </div>
-            ) : <span>{chartsError ? t("admin_dashboard.data_unavailable") : t("admin_dashboard.chart_loading")}</span>}
+            ) : <span>{charts?.traffic.today_error ? t("admin_dashboard.traffic_today_unavailable")
+              : chartsError || charts?.traffic.error ? t("admin_dashboard.data_unavailable") : t("admin_dashboard.chart_loading")}</span>}
           </SummaryPanel>
         );
       case "storage_summary":

@@ -72,7 +72,9 @@ export function TrafficTrendPanel({
         <p role="status" data-testid="traffic-coverage" className="mb-2 text-xs text-muted-foreground">
           {status.intervalSeconds !== status.requestedIntervalSeconds
             ? t("admin_dashboard.traffic_coarse", { minutes: status.intervalSeconds / 60 })
-            : t(status.warning === "minute_history_unavailable" ? "admin_dashboard.traffic_minute_gap" : "admin_dashboard.traffic_partial")}
+            : t(status.warning === "minute_history_unavailable" ? "admin_dashboard.traffic_minute_gap"
+              : status.warning === "traffic_unplaced_after_gap" ? "admin_dashboard.traffic_unplaced_after_gap"
+              : "admin_dashboard.traffic_partial")}
           {status.dataEnd ? ` · ${t("admin_dashboard.traffic_data_end", { time: new Date(status.dataEnd).toLocaleString() })}` : ""}
         </p>
       ) : null}
