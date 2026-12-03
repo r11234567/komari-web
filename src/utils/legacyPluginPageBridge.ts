@@ -30,22 +30,39 @@ export function useLegacyPluginPageBridge(short: string | null, file: string | n
       port = channel.port1;
       port.onmessage = async ({ data }) => {
         const id = data?.id;
-        if (!Number.isSafeInteger(id) || typeof data.body !== "string" || data.body.length > 120_000 || inFlight >= 8) return;
+        if (!Number.isSafeInteger(id) || inFlight >= 8) return;
+        const http = data.http;
+        if (http) {
+          if (typeof http.method !== "string" || http.method.length > 8 ||
+              typeof http.target !== "string" || http.target.length > 8192 ||
+              typeof http.body !== "string" || http.body.length > 120_000) return;
+        } else if (typeof data.body !== "string" || data.body.length > 120_000) return;
         inFlight += 1;
         let response: unknown;
         try {
-          const request: unknown = JSON.parse(data.body);
+          const operation = http
+            ? { http: { method: http.method, target: http.target, body: http.body } }
+            : { request: JSON.parse(data.body) as unknown };
           const result = await fetch("/api/admin/plugin-page/bridge", {
             method: "POST",
             credentials: "same-origin",
+            redirect: "error",
             signal: controller.signal,
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ short, file, generation: message.generation, token: message.token, request }),
+            body: JSON.stringify({ short, file, generation: message.generation, token: message.token, ...operation }),
           });
-          if (!result.ok) throw new Error("Plugin page bridge unavailable");
-          response = await result.json();
+          if (http) {
+            const body = result.headers.get("Content-Type")?.startsWith("application/json") ? await result.text() : "{}";
+            response = { status: result.status, body };
+          } else {
+            if (!result.ok) throw new Error("Plugin page bridge unavailable");
+            response = await result.json();
+          }
         } catch {
-          response = { jsonrpc: "2.0", id, error: { code: -32000, message: "Plugin page bridge unavailable" } };
+          const message = "Plugin page bridge unavailable";
+          response = http
+            ? { status: 502, body: JSON.stringify({ error: message }) }
+            : { jsonrpc: "2.0", id, error: { code: -32000, message } };
         } finally {
           inFlight -= 1;
         }
