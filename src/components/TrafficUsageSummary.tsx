@@ -3,12 +3,15 @@ import { formatTrafficGB, trafficResetDescription, trafficResetInstant, trafficR
 
 export default function TrafficUsageSummary({ uuid }: { uuid: string }) {
   const context = useNodeList(false);
-  const value = context?.nodeList?.find((node) => node.uuid === uuid)?.trafficAccounting;
+  const node = context?.nodeList?.find((node) => node.uuid === uuid);
+  const value = node?.trafficAccounting;
   if (!value) return null;
   const unavailable = !value.cycleAvailable && (value.resetDay ?? 0) > 0;
   const remaining = value.nextReset ? trafficResetRemaining(value.nextReset) : "";
   return <div className="km-traffic-accounting text-xs text-[var(--gray-11)] space-y-1" aria-label="流量计费周期">
-    <div>{value.cycleAvailable ? "本期计费" : "Agent 累计"}：{formatTrafficGB(value.billable)}（{value.countingType}） · ↑ {formatTrafficGB(value.up)} / ↓ {formatTrafficGB(value.down)}</div>
+    <div>{value.cycleAvailable && node.traffic_limit > 0 && node.traffic_limit_type && value.countingType
+      ? `本期计费：${formatTrafficGB(value.billable)}（${value.countingType}） · `
+      : value.cycleAvailable ? "本期流量：" : "Agent 累计："}↑ {formatTrafficGB(value.up)} / ↓ {formatTrafficGB(value.down)}</div>
     <div>{trafficResetDescription(value)}</div>
     {value.nextReset && (
       <div>下次重置：{trafficResetInstant(value.nextReset, value.resetTimezone)}{remaining ? `（还有 ${remaining}）` : ""}</div>

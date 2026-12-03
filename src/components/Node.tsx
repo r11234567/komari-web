@@ -194,7 +194,7 @@ const Node = React.memo(
               {formatBytes(basic.disk_total)})
             </Text>
           </Flex>
-          {basic.traffic_limit > 0 ? (
+          {basic.traffic_limit > 0 && basic.traffic_limit_type ? (
             <Flex justify="between" hidden={isMobile} direction="column">
               <UsageBar
                 label={t("nodeCard.totalTraffic")}
@@ -202,7 +202,7 @@ const Node = React.memo(
                   liveData.network.totalUp,
                   liveData.network.totalDown,
                   basic.traffic_limit,
-                  basic.traffic_limit_type ?? "sum",
+                  basic.traffic_limit_type,
                 )}
                 max={Infinity}
               />
@@ -257,7 +257,7 @@ const Node = React.memo(
               </Text>
             </Flex>
           </Flex>
-          {basic.traffic_limit > 0 && isMobile && (
+          {basic.traffic_limit > 0 && basic.traffic_limit_type && isMobile && (
             <UsageBar
               label={`${basic.traffic_limit_type && basic.traffic_limit_type.charAt(0).toUpperCase() + basic.traffic_limit_type.slice(1)}(${formatTrafficGB(basic.traffic_limit)})${basic.trafficAccounting?.nextReset ? ` · 还有 ${trafficResetRemaining(basic.trafficAccounting.nextReset)}` : ""}`}
               max={Infinity}
@@ -265,7 +265,7 @@ const Node = React.memo(
                 liveData.network.totalUp,
                 liveData.network.totalDown,
                 basic.traffic_limit,
-                basic.traffic_limit_type ?? "sum",
+                basic.traffic_limit_type,
               )}
             />
           )}
