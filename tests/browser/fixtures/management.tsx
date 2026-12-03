@@ -17,6 +17,7 @@ import PluginPackageManager from "../../../src/components/admin/PluginPackageMan
 import ApiTokenManager from "../../../src/components/admin/ApiTokenManager";
 import { HistoryExportCard } from "../../../src/components/admin/HistoryExportCard";
 import AboutPage from "../../../src/pages/admin/about";
+import ForensicArchives from "../../../src/pages/admin/forensic-archives";
 import { AccountProvider } from "../../../src/contexts/AccountContext";
 import { ConnectProvider } from "../../../src/contexts/ConnectContext";
 import { NodeListProvider } from "../../../src/contexts/NodeListContext";
@@ -62,9 +63,9 @@ if (screen === "qga") {
     desired: {revision: 1n, privileged: {requiredPrivilegeMode: 1}}, appliedRevision: 1n,
   });
 }
-if (screen === "exports") await import("../../../src/global.css");
+if (screen === "exports" || screen === "qga-history") await import("../../../src/global.css");
 createRoot(document.getElementById("root")!).render(<Theme><div style={{ maxWidth: 1000, margin: "32px auto" }}>
-  {screen === "qga" ? <PrivilegedDeliveryPanel agentId="fixture" operatingSystem="linux" /> : screen === "exports" ? (
+  {screen === "qga" ? <PrivilegedDeliveryPanel agentId="fixture" operatingSystem="linux" /> : screen === "qga-history" ? <ForensicArchives /> : screen === "exports" ? (
     <ConnectProvider><AccountProvider><NodeListProvider><HistoryExportCard /></NodeListProvider></AccountProvider></ConnectProvider>
   ) : screen === "tokens" ? <ApiTokenManager /> : screen === "about" ? <AboutPage /> : <PluginPackageManager compact onChanged={() => {}} />}
 </div></Theme>);

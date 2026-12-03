@@ -1,14 +1,9 @@
 {
   "forensicArchives": {
-    "installOnEnable": "首次启用：面板确认后，在节点执行页面给出的授权命令。Host 会自动安装并启用 QGA 审计组件。",
-    "installOption": "安装时一并准备 QGA 审计（Linux systemd，在本次 SSH 中确认）",
-    "setupHint": "尚未收到本机许可。安装时可勾选 QGA 审计，已有节点也可单独授权。",
-    "authorized": "节点已授权 helper",
+    "installOnEnable": "首次启用时，先在面板确认，再通过直连 SSH 执行页面给出的命令并完成本机认证。Host 会自动安装并启用内置的 QGA 审计组件。",
+    "setupHint": "请将 Agent 和 Host 工具更新到支持按需安装 QGA 审计的版本。",
+    "authorized": "节点已报告本机授权。",
     "audit": "QGA 操作审计",
-    "consent": "需先在节点 SSH 授权独立 helper。",
-    "title": "取证归档 · Dev",
-    "devNotice": "开发功能。管理员配置归档并从已授权节点主动导入后才会显示证据；此页面不表示节点正在采集。",
-    "description": "已加密的证据包，附签名回执。",
     "refresh": "刷新",
     "loading": "正在加载归档…",
     "empty": "尚未收到取证归档。",
@@ -17,7 +12,37 @@
     "file": "归档",
     "saved": "存档时间",
     "size": "大小",
-    "download": "下载 .tar.gz"
+    "download": "下载 .tar.gz",
+    "monitorTitle": "QGA 监测",
+    "monitorDescription": "查看节点上报的 QEMU Guest Agent 活动，以及从节点导入的取证档案。",
+    "activityTitle": "近期审计事件",
+    "activityDescription": "显示最近 7 天内最多 100 条记录，来源为来宾系统的 QGA 日志及采集器健康报告。",
+    "activityError": "无法加载 QGA 审计事件。",
+    "activityLoading": "正在加载 QGA 审计事件…",
+    "activityEmpty": "尚未收到 QGA 审计事件。",
+    "activitySetup": "可在节点的特权配置中启用 QGA 监测。来宾系统记录到受支持的操作后，事件会显示在这里。",
+    "observed": "观测时间",
+    "operation": "事件类型",
+    "node": "节点",
+    "archiveTitle": "取证归档",
+    "archiveDescription": "管理员可手动导入本机证据文件，包括已保存的堆内存记录。面板保存加密记录和签名回执。",
+    "nodeSummary": "从来宾系统日志上报受支持的 QGA 操作。",
+    "nodeStatus": {
+      "off": "未启用",
+      "pending": "应用中",
+      "panelConfirmation": "待面板确认",
+      "hostConfirmation": "待节点授权",
+      "configured": "配置已应用",
+      "consentMissing": "本机授权未确认",
+      "failed": "安装或应用失败"
+    },
+    "operations": {
+      "exec": "请求执行程序",
+      "execStatus": "查询执行状态",
+      "fileOpen": "请求打开文件",
+      "limited": "日志覆盖受限",
+      "unavailable": "审计组件不可用"
+    }
   },
   "storage_health": {
     "title": "存储自检",

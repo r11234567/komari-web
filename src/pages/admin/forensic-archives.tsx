@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { Button, Callout } from "@radix-ui/themes";
+import { Badge, Button, Callout } from "@radix-ui/themes";
+import { Activity, Archive as ArchiveIcon, Download, RefreshCw, ShieldAlert } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import AdminPageTitle from "@/components/admin/AdminPageTitle";
+import AdminPageTitle, { AdminSectionTitle } from "@/components/admin/AdminPageTitle";
 import SensitiveActionDialog, { type SensitiveAction } from "@/components/SensitiveActionDialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { formatBytes } from "@/utils/unitHelper";
@@ -10,6 +11,29 @@ type Archive = { name: string; size: number; stored_at: string };
 type ArchiveStatus = { rows?: Archive[]; error?: boolean };
 
 const normalName = /^[0-9a-f]{32}-[0-9a-f]{32}-[0-9]{20}\.tar\.gz$/;
+
+const operations = {
+  exec_requested: { label: "exec", color: "amber" },
+  exec_status_requested: { label: "execStatus", color: "blue" },
+  file_open_requested: { label: "fileOpen", color: "amber" },
+  coverage_limited: { label: "limited", color: "gray" },
+  helper_unavailable: { label: "unavailable", color: "red" },
+} as const;
+type Operation = keyof typeof operations;
+type Observation = { id: string; node: string; node_name: string; operation: Operation; observed_at: string };
+type ObservationStatus = { rows?: Observation[]; error?: boolean };
+
+async function loadObservations(signal: AbortSignal): Promise<Observation[]> {
+  const response = await fetch("/api/admin/qga/operations", { credentials: "same-origin", cache: "no-store", signal });
+  if (!response.ok) throw new Error("QGA history request failed");
+  const { data } = await response.json();
+  if (!Array.isArray(data)) throw new Error("invalid QGA history response");
+  return data.filter((row): row is Observation =>
+    row && typeof row.id === "string" && typeof row.node === "string" && typeof row.node_name === "string" &&
+    typeof row.operation === "string" && Object.prototype.hasOwnProperty.call(operations, row.operation) &&
+    typeof row.observed_at === "string" && Number.isFinite(Date.parse(row.observed_at))
+  );
+}
 
 async function archiveRPC(method: "List" | "Download", data: string, signal: AbortSignal, proof?: string) {
   const headers: Record<string, string> = { "Content-Type": "application/json", "Connect-Protocol-Version": "1" };
@@ -28,7 +52,8 @@ function parseArchiveList(bytes: Uint8Array): Archive[] {
   const parsed: unknown = JSON.parse(new TextDecoder().decode(bytes));
   if (!Array.isArray(parsed)) throw new Error("invalid archive list");
   return parsed.filter((value): value is Archive => !!value && typeof value.name === "string" && normalName.test(value.name) &&
-    typeof value.size === "number" && Number.isSafeInteger(value.size) && value.size > 0 && typeof value.stored_at === "string");
+    typeof value.size === "number" && Number.isSafeInteger(value.size) && value.size > 0 &&
+    typeof value.stored_at === "string" && Number.isFinite(Date.parse(value.stored_at)));
 }
 
 export default function ForensicArchives() {
@@ -39,6 +64,7 @@ export default function ForensicArchives() {
     return () => { for (const url of urls) URL.revokeObjectURL(url); urls.clear(); };
   }, []);
   const [status, setStatus] = useState<ArchiveStatus>({});
+  const [activity, setActivity] = useState<ObservationStatus>({});
   const [revision, setRevision] = useState(0);
   const [action, setAction] = useState<SensitiveAction | null>(null);
   useEffect(() => {
@@ -46,6 +72,10 @@ export default function ForensicArchives() {
     void archiveRPC("List", "", abort.signal).then(parseArchiveList).then(
       (rows) => { if (!abort.signal.aborted) setStatus({ rows }); },
       () => { if (!abort.signal.aborted) setStatus({ error: true }); },
+    );
+    void loadObservations(abort.signal).then(
+      (rows) => { if (!abort.signal.aborted) setActivity({ rows }); },
+      () => { if (!abort.signal.aborted) setActivity({ error: true }); },
     );
     return () => abort.abort();
   }, [revision]);
@@ -75,28 +105,70 @@ export default function ForensicArchives() {
     });
   }
 
+  const date = new Intl.DateTimeFormat(i18n.resolvedLanguage, { dateStyle: "medium", timeStyle: "medium" });
+
   return (
-    <main className="space-y-4">
-      <AdminPageTitle description={t("forensicArchives.description")}>{t("forensicArchives.title")} · Dev</AdminPageTitle>
-      <Callout.Root color="amber"><Callout.Text>{t("forensicArchives.devNotice")}</Callout.Text></Callout.Root>
-      <Button variant="soft" onClick={() => { setStatus({}); setRevision((value) => value + 1); }}>{t("forensicArchives.refresh")}</Button>
-      {status.error && <Callout.Root color="red" role="alert"><Callout.Text>{t("forensicArchives.loadError")}</Callout.Text></Callout.Root>}
-      {!status.rows && !status.error && <p role="status">{t("forensicArchives.loading")}</p>}
-      {status.rows?.length === 0 && <p>{t("forensicArchives.empty")}</p>}
-      {!!status.rows?.length && (
-        <Table>
+    <main className="space-y-5">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <AdminPageTitle description={t("forensicArchives.monitorDescription")}>{t("forensicArchives.monitorTitle")}</AdminPageTitle>
+        <Button variant="soft" onClick={() => { setStatus({}); setActivity({}); setRevision((value) => value + 1); }}>
+          <RefreshCw size={16} aria-hidden="true" /> {t("forensicArchives.refresh")}
+        </Button>
+      </div>
+      <section className="overflow-hidden rounded-xl border bg-card">
+        <div className="flex items-start gap-3 border-b p-4 sm:p-5">
+          <Activity size={20} className="mt-0.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+          <div>
+            <AdminSectionTitle>{t("forensicArchives.activityTitle")}</AdminSectionTitle>
+            <p className="text-sm text-muted-foreground">{t("forensicArchives.activityDescription")}</p>
+          </div>
+        </div>
+        {activity.error && <div className="p-4"><Callout.Root color="red" role="alert"><Callout.Text>{t("forensicArchives.activityError")}</Callout.Text></Callout.Root></div>}
+        {!activity.rows && !activity.error && <p className="p-4 text-sm" role="status">{t("forensicArchives.activityLoading")}</p>}
+        {activity.rows?.length === 0 && <div className="flex items-start gap-3 p-5 text-sm">
+          <ShieldAlert size={18} className="shrink-0 text-muted-foreground" aria-hidden="true" />
+          <div><p className="font-medium">{t("forensicArchives.activityEmpty")}</p><p className="mt-1 text-muted-foreground">{t("forensicArchives.activitySetup")}</p></div>
+        </div>}
+        {!!activity.rows?.length && <Table>
           <TableHeader><TableRow>
-            <TableHead>{t("forensicArchives.file")}</TableHead><TableHead>{t("forensicArchives.saved")}</TableHead>
-            <TableHead>{t("forensicArchives.size")}</TableHead><TableHead>{t("forensicArchives.download")}</TableHead>
+            <TableHead>{t("forensicArchives.observed")}</TableHead>
+            <TableHead>{t("forensicArchives.operation")}</TableHead>
+            <TableHead>{t("forensicArchives.node")}</TableHead>
           </TableRow></TableHeader>
-          <TableBody>{status.rows.map((row) => <TableRow key={row.name}>
-            <TableCell className="break-all font-mono">{row.name}</TableCell>
-            <TableCell>{new Date(row.stored_at).toLocaleString(i18n.resolvedLanguage)}</TableCell>
-            <TableCell>{formatBytes(row.size)}</TableCell>
-            <TableCell><Button variant="soft" onClick={() => download(row)}>{t("forensicArchives.download")}</Button></TableCell>
-          </TableRow>)}</TableBody>
-        </Table>
-      )}
+          <TableBody>{activity.rows.map((row) => {
+            const op = operations[row.operation];
+            return <TableRow key={row.node + "/" + row.id}>
+              <TableCell className="whitespace-normal"><time dateTime={row.observed_at}>{date.format(new Date(row.observed_at))}</time></TableCell>
+              <TableCell className="whitespace-normal"><Badge color={op.color} className="whitespace-normal">{t(`forensicArchives.operations.${op.label}`)}</Badge></TableCell>
+              <TableCell className="whitespace-normal break-words"><span title={row.node}>{row.node_name || row.node}</span></TableCell>
+            </TableRow>;
+          })}</TableBody>
+        </Table>}
+      </section>
+      <section className="overflow-hidden rounded-xl border bg-card">
+        <div className="flex items-start gap-3 border-b p-4 sm:p-5">
+          <ArchiveIcon size={20} className="mt-0.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+          <div>
+            <AdminSectionTitle>{t("forensicArchives.archiveTitle")}</AdminSectionTitle>
+            <p className="text-sm text-muted-foreground">{t("forensicArchives.archiveDescription")}</p>
+          </div>
+        </div>
+        {status.error && <div className="p-4"><Callout.Root color="red" role="alert"><Callout.Text>{t("forensicArchives.loadError")}</Callout.Text></Callout.Root></div>}
+        {!status.rows && !status.error && <p className="p-4 text-sm" role="status">{t("forensicArchives.loading")}</p>}
+        {status.rows?.length === 0 && <p className="p-5 text-sm text-muted-foreground">{t("forensicArchives.empty")}</p>}
+        {!!status.rows?.length && <ul className="divide-y">
+          {status.rows.map((row) => <li key={row.name} className="flex flex-wrap items-center gap-x-4 gap-y-3 p-4 sm:flex-nowrap">
+            <div className="min-w-0 flex-1 basis-full sm:basis-auto">
+              <p className="break-all font-mono text-xs font-medium">{row.name}</p>
+              <div className="mt-1 flex flex-wrap items-center gap-x-3 text-xs text-muted-foreground">
+                <time dateTime={row.stored_at}>{date.format(new Date(row.stored_at))}</time>
+                <span>{formatBytes(row.size)}</span>
+              </div>
+            </div>
+            <Button variant="soft" size="1" onClick={() => download(row)}><Download size={14} aria-hidden="true" /> {t("forensicArchives.download")}</Button>
+          </li>)}
+        </ul>}
+      </section>
       <SensitiveActionDialog request={action} onClose={() => setAction(null)} />
     </main>
   );

@@ -146,7 +146,35 @@ test('QGA first-use switch uses the negotiated install action without prior cons
     else {
       await toggle.click();
       await expect(toggle).toBeChecked();
-      await expect(page.getByText(/Host 会自动安装并启用 QGA/)).toBeVisible();
+      await expect(page.getByText(/Host 会自动安装并启用内置的 QGA/)).toBeVisible();
     }
   }
+});
+
+test('QGA history separates journal events from archives and refreshes after an error', async ({ page }, testInfo) => {
+  let available = false;
+  await page.route('**/api/admin/qga/operations', route => available
+    ? route.fulfill({ json: { data: [
+      { id: '1', node: 'node-debian', node_name: 'Debian fixture', operation: 'exec_status_requested', observed_at: '2026-11-26T13:33:24Z' },
+      { id: '2', node: 'node-rocky', node_name: 'Rocky fixture', operation: 'helper_unavailable', observed_at: '2026-11-26T13:33:15Z' },
+    ] } })
+    : route.fulfill({ status: 503 }));
+  await page.route('**/komari.diag.v1.SealedRecordService/List', route => route.fulfill({ json: Buffer.from(JSON.stringify([
+    { name: `${'1'.repeat(32)}-${'2'.repeat(32)}-00000000000000000001.tar.gz`, size: 221184, stored_at: '2026-11-26T14:00:00Z' },
+  ])).toString('base64') }));
+  await page.goto('/tests/browser/fixtures/management.html?screen=qga-history');
+  await expect(page.getByRole('heading', { name: 'QGA 监测' })).toBeVisible();
+  await expect(page.getByRole('alert')).toHaveText('无法加载 QGA 审计事件。');
+  await expect(page.getByRole('button', { name: '下载 .tar.gz' })).toBeVisible();
+  available = true;
+  await page.getByRole('button', { name: '刷新', exact: true }).click();
+  await expect(page.getByRole('row', { name: /查询执行状态.*Debian fixture/ })).toBeVisible();
+  await expect(page.getByRole('row', { name: /审计组件不可用.*Rocky fixture/ })).toBeVisible();
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await page.screenshot({ path: testInfo.outputPath('qga-desktop.png') });
+  await page.setViewportSize({ width: 390, height: 880 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  const download = await page.getByRole('button', { name: '下载 .tar.gz' }).boundingBox();
+  expect(download.x + download.width).toBeLessThanOrEqual(390);
+  await page.screenshot({ path: testInfo.outputPath('qga-mobile.png') });
 });

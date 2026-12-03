@@ -3,8 +3,6 @@ import agentRelease from "../config/agent-release.json" with { type: "json" };
 
 export type InstallPlatform = "linux" | "macos" | "windows";
 
-export const pinnedAgentQgaAvailable = agentRelease.qgaAvailable;
-
 export function agentInstallEndpoint(configured: string, currentOrigin: string): string | null {
   const value = configured.trim() || currentOrigin;
   if (!value || /[\s\\@?#]/u.test(value) || value.includes("\u0000")) return null;
@@ -18,8 +16,7 @@ export function agentInstallEndpoint(configured: string, currentOrigin: string):
   }
 }
 
-export function agentInstallCommand(platform: InstallPlatform, endpoint: string, prepareQga = false): string {
-  const qga = platform === "linux" && prepareQga && pinnedAgentQgaAvailable;
+export function agentInstallCommand(platform: InstallPlatform, endpoint: string): string {
   const base = `https://raw.githubusercontent.com/r11234567/komari-agent/${agentRelease.sha}`;
   if (platform === "windows") {
     const install = [
@@ -34,6 +31,6 @@ export function agentInstallCommand(platform: InstallPlatform, endpoint: string,
     "( installer=$(mktemp) && trap 'rm -f -- \"$installer\"' EXIT",
     `curl -fsSL '${base}/install.sh' -o "$installer"`,
     `printf '%s  %s\\n' '${agentRelease.unixInstallerSHA256}' "$installer" | ${checksumCommand} -c -`,
-    `sudo bash "$installer" -e ${quoteShellArg(endpoint)} --install-version ${quoteShellArg(agentRelease.tag)}${qga ? " --install-qga-audit" : ""} )`,
+    `sudo bash "$installer" -e ${quoteShellArg(endpoint)} --install-version ${quoteShellArg(agentRelease.tag)} )`,
   ].join(" && ");
 }
