@@ -82,6 +82,8 @@ export type BillingServerPage = {
   currency: BillingCurrency;
   items: BillingServer[];
   pagination: BillingPageInfo;
+  regions?: string[];
+  groups?: string[];
 };
 
 export type BillingPeriodPage = {
@@ -165,6 +167,8 @@ export function billingCurrencySymbol(currency: string): string {
 
 const billingSnapshots = new Map<string, unknown>();
 const billingPending = new Map<string, Promise<unknown>>();
+const billingSnapshotLimit = 40;
+let billingCacheGeneration = 0;
 
 export function getBillingSnapshot<T>(url: string): T | null {
   if (!url) return null;
@@ -172,6 +176,7 @@ export function getBillingSnapshot<T>(url: string): T | null {
 }
 
 export function resetBillingCache() {
+  billingCacheGeneration += 1;
   billingSnapshots.clear();
   billingPending.clear();
 }
@@ -192,6 +197,7 @@ export async function billingRequest<T>(
   path: string,
   init?: RequestInit,
 ): Promise<T> {
+  const generation = billingCacheGeneration;
   const response = await fetch(path, { cache: "no-store", ...init });
   let payload: APIEnvelope<T> | undefined;
   try {
@@ -203,7 +209,14 @@ export async function billingRequest<T>(
     throw new Error(payload.message || `HTTP ${response.status}`);
   }
   const method = String(init?.method || "GET").toUpperCase();
-  if (method === "GET") billingSnapshots.set(path, payload.data);
+  if (method === "GET" && generation === billingCacheGeneration) {
+    billingSnapshots.delete(path);
+    billingSnapshots.set(path, payload.data);
+    if (billingSnapshots.size > billingSnapshotLimit) {
+      const oldest = billingSnapshots.keys().next().value;
+      if (oldest !== undefined) billingSnapshots.delete(oldest);
+    }
+  }
   return payload.data;
 }
 
@@ -220,19 +233,9 @@ export async function requestBillingCached<T>(url: string): Promise<T> {
 export async function prefetchBillingCenter(): Promise<void> {
   const currency = readStoredBillingCurrency();
   const overviewURL = billingQuery("/api/admin/billing/overview", { currency });
-  const serversURL = billingQuery("/api/admin/billing/servers", {
-    currency,
-    page: 1,
-    page_size: 100,
-  });
-  const requests: Promise<unknown>[] = [];
   if (!getBillingSnapshot(overviewURL)) {
-    requests.push(requestBillingCached(overviewURL));
+    await requestBillingCached(overviewURL);
   }
-  if (!getBillingSnapshot(serversURL)) {
-    requests.push(requestBillingCached(serversURL));
-  }
-  await Promise.all(requests);
 }
 
 export function billingQuery(
@@ -250,6 +253,29 @@ export function billingQuery(
   });
   const query = params.toString();
   return query ? `${path}?${query}` : path;
+}
+
+export function beijingBillingMonth(date = new Date()): string {
+  return new Intl.DateTimeFormat("sv-SE", {
+    timeZone: "Asia/Shanghai",
+    year: "numeric",
+    month: "2-digit",
+  }).format(date);
+}
+
+export function billingMonthKeys(year: string, month: string): string[] {
+  return month ? [`${year}-${month}`] : Array.from(
+    { length: 12 },
+    (_, index) => `${year}-${String(index + 1).padStart(2, "0")}`,
+  );
+}
+
+export function billingPeriodRange(period: string): { from: string; to: string } {
+  if (period.length === 4) return { from: `${period}-01-01`, to: `${period}-12-31` };
+  const [year, month] = period.split("-").map(Number);
+  const end = new Date(0);
+  end.setUTCFullYear(year, month, 0);
+  return { from: `${period}-01`, to: `${period}-${end.getUTCDate()}` };
 }
 
 export function formatBillingMoney(
