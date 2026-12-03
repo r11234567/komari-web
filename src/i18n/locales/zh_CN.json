@@ -1238,6 +1238,7 @@
       "description": "逐个选择插件可以使用的 Agent。每台 Agent 都需要为当前插件包完成本机授权，并具有可运行的沙箱。",
       "approved": "已本机授权",
       "approval_required": "需要本机授权",
+      "task_unsupported": "此 Agent 不支持该任务",
       "root_required": "需要 Linux root Agent",
       "host_setup_required": "需要完成本机安装配置",
       "sandbox_unavailable": "沙箱不可用",

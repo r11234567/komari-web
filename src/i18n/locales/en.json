@@ -1238,6 +1238,7 @@
       "description": "Select each Agent this plugin may use. Each Agent also requires local approval for this package and an active sandbox.",
       "approved": "Locally approved",
       "approval_required": "Local approval required",
+      "task_unsupported": "Task unsupported by this Agent",
       "root_required": "Linux root required",
       "host_setup_required": "Host setup required",
       "sandbox_unavailable": "Sandbox unavailable",

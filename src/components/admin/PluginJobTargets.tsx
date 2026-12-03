@@ -38,6 +38,25 @@ export function PluginJobTargets({ short }: { short: string }) {
   const previous = snapshot?.targets.filter((target) => target.selected).map((target) => target.agentId) ?? [];
   const changed = selected.length !== previous.length || selected.some((id) => !previous.includes(id));
 
+  const taskStatus = (availability: Availability, approved: boolean) => {
+    switch (availability) {
+      case Availability.READY:
+        return approved
+          ? t("plugin.agent_targets.approved", "Locally approved")
+          : t("plugin.agent_targets.approval_required", "Local approval required");
+      case Availability.ROOT_REQUIRED:
+        return t("plugin.agent_targets.root_required", "Linux root required");
+      case Availability.HOST_SETUP_REQUIRED:
+        return t("plugin.agent_targets.host_setup_required", "Host setup required");
+      case Availability.SANDBOX_UNAVAILABLE:
+        return t("plugin.agent_targets.sandbox_unavailable", "Sandbox unavailable");
+      case Availability.TASK_UNSUPPORTED:
+        return t("plugin.agent_targets.task_unsupported", "Task unsupported by this Agent");
+      default:
+        return t("plugin.agent_targets.offline", "Offline or unsupported");
+    }
+  };
+
   const save = async () => {
     if (!snapshot || !changed) return;
     const agentIds = [...selected].sort();
@@ -102,19 +121,20 @@ export function PluginJobTargets({ short }: { short: string }) {
                           {target.name && <Text size="1" color="gray">{target.agentId}</Text>}
                         </Flex>
                       </Flex>
-                      <Badge variant="soft" color={target.locallyApproved ? "green" : "gray"}>
-                        {target.availability === Availability.READY
-                          ? target.locallyApproved
-                            ? t("plugin.agent_targets.approved", "Locally approved")
-                            : t("plugin.agent_targets.approval_required", "Local approval required")
-                          : target.availability === Availability.ROOT_REQUIRED
-                            ? t("plugin.agent_targets.root_required", "Linux root required")
-                            : target.availability === Availability.HOST_SETUP_REQUIRED
-                              ? t("plugin.agent_targets.host_setup_required", "Host setup required")
-                              : target.availability === Availability.SANDBOX_UNAVAILABLE
-                                ? t("plugin.agent_targets.sandbox_unavailable", "Sandbox unavailable")
-                                : t("plugin.agent_targets.offline", "Offline or unsupported")}
-                      </Badge>
+                      <Flex direction="column" gap="1" align="end">
+                        {target.tasks.length > 0 ? target.tasks.map((task) => (
+                          <Flex key={task.task} align="center" gap="1" wrap="wrap" justify="end">
+                            <Text size="1" color="gray">{task.task} · v{task.version}</Text>
+                            <Badge variant="soft" color={task.locallyApproved ? "green" : "gray"}>
+                              {taskStatus(task.availability, task.locallyApproved)}
+                            </Badge>
+                          </Flex>
+                        )) : (
+                          <Badge variant="soft" color={target.locallyApproved ? "green" : "gray"}>
+                            {taskStatus(target.availability, target.locallyApproved)}
+                          </Badge>
+                        )}
+                      </Flex>
                     </label>
                   </Flex>;
                 })}
