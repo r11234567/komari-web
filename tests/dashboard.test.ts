@@ -173,4 +173,10 @@ test("latency alert links retain a full-width ping task ID", () => {
     }),
     "/admin/notification/ping-loss?node=node-1&task=18446744073709551615",
   );
+  assert.equal(
+    dashboardAlertDetailPath("latency_loss", {
+      title: "ping latency high", node_uuid: "node-1", task_id: "18446744073709551615",
+    }),
+    "/admin/notification/ping-loss?node=node-1&task=18446744073709551615&type=latency",
+  );
 });

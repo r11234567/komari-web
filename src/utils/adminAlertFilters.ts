@@ -28,6 +28,9 @@ export function dashboardAlertDetailPath(
   if (!alert) return dashboardAlertCategoryPath(kind);
   if (kind === "latency_loss" && alert.node_uuid && alert.task_id) {
     const params = new URLSearchParams({ node: alert.node_uuid, task: String(alert.task_id) });
+    if (alert.title === "ping latency high" || alert.title === "ping latency low") {
+      params.set("type", "latency");
+    }
     return `/admin/notification/ping-loss?${params}`;
   }
   if (kind === "return_route" && alert.task_id) {

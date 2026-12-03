@@ -55,12 +55,26 @@ type PingLossNotification = {
   task_id: string;
   enable: boolean;
   window_seconds: number;
-  loss_threshold: number;
+  loss_threshold?: number;
   minimum_samples: number;
   cooldown_seconds: number;
   last_notified?: string | null;
   alert_active?: boolean;
   task?: PingTask;
+  mode?: LatencyForm["mode"];
+  fixed_baseline_ms?: number;
+  lower_ms?: number;
+  upper_ms?: number;
+  lower_deviation_percent?: number;
+  upper_deviation_percent?: number;
+  baseline_window_seconds?: number;
+  baseline_minimum_samples?: number;
+  baseline_ms?: number | null;
+  baseline_status?: "warming" | "ready" | "frozen" | "recovery_hold";
+  baseline_samples?: number;
+  alert_state?: "normal" | "high" | "low";
+  average_ms?: number;
+  last_evaluated?: string | null;
 };
 
 type AlertTarget = {
@@ -79,9 +93,22 @@ type FormState = {
   lossThreshold: number;
   minimumSamples: number;
   cooldownMinutes: number;
+  latency: LatencyForm;
 };
 
 type ViewMode = "task" | "server";
+type AlertType = "loss" | "latency";
+
+type LatencyForm = {
+  mode: "fixed" | "adaptive";
+  fixedBaseline: number;
+  lowerMS: number;
+  upperMS: number;
+  lowerDeviation: number;
+  upperDeviation: number;
+  learningHours: number;
+  learningSamples: number;
+};
 
 const defaultForm: FormState = {
   enable: true,
@@ -89,8 +116,27 @@ const defaultForm: FormState = {
   lossThreshold: 5,
   minimumSamples: 1,
   cooldownMinutes: 5,
+  latency: {
+    mode: "adaptive",
+    fixedBaseline: 50,
+    lowerMS: 40,
+    upperMS: 60,
+    lowerDeviation: 20,
+    upperDeviation: 20,
+    learningHours: 24,
+    learningSamples: 30,
+  },
 };
 
+const defaultLatencyForm: FormState = {
+  ...defaultForm,
+  windowMinutes: 5,
+  minimumSamples: 3,
+  cooldownMinutes: 30,
+};
+
+const alertAPI = (type: AlertType) => `/api/admin/notification/ping-${type}`;
+const latencyText = "notification.ping_latency";
 const targetKey = (client: string, taskId: string) => `${client}:${taskId}`;
 
 const notificationTaskID = (id: string) => {
@@ -195,15 +241,38 @@ const sortTargets = (targets: AlertTarget[], view: ViewMode) => {
   });
 };
 
-const PingLossPage = () => (
-  <PingTaskProvider>
-    <NodeDetailsProvider>
-      <PingLossContent />
-    </NodeDetailsProvider>
-  </PingTaskProvider>
-);
+const PingLossPage = () => {
+  const { t } = useTranslation();
+  const [search, setSearch] = useSearchParams();
+  const type: AlertType = search.get("type") === "latency" ? "latency" : "loss";
+  return (
+    <PingTaskProvider>
+      <NodeDetailsProvider>
+        <div className="flex min-w-0 flex-col gap-4 p-0 md:p-4">
+          <AdminPageTitle description={t(`${latencyText}.description`)}>
+            {t("notification.ping_loss.full_title")}
+          </AdminPageTitle>
+          <Tabs.Root value={type} onValueChange={(value) => {
+            const next = new URLSearchParams(search);
+            if (value === "latency") next.set("type", "latency");
+            else next.delete("type");
+            setSearch(next);
+          }}>
+            <Tabs.List>
+              <Tabs.Trigger value="loss">{t(`${latencyText}.packet_loss`)}</Tabs.Trigger>
+              <Tabs.Trigger value="latency">{t(`${latencyText}.title`)}</Tabs.Trigger>
+            </Tabs.List>
+            <Tabs.Content value={type} className="pt-4">
+              <PingLossContent key={type} type={type} />
+            </Tabs.Content>
+          </Tabs.Root>
+        </div>
+      </NodeDetailsProvider>
+    </PingTaskProvider>
+  );
+};
 
-const PingLossContent = () => {
+const PingLossContent = ({ type }: { type: AlertType }) => {
   const { t } = useTranslation();
   const [searchParams] = useSearchParams();
   const { nodeDetail, isLoading: nodesLoading, error: nodesError } =
@@ -224,7 +293,7 @@ const PingLossContent = () => {
     setLoading(true);
     setError(null);
     try {
-      const response = await fetch("/api/admin/notification/ping-loss/");
+      const response = await fetch(`${alertAPI(type)}/`);
       const data = await parseResponse(response);
       const entries = data?.data as (Omit<PingLossNotification, "task_id"> & {
         task_id: number; task_id_decimal?: string;
@@ -239,7 +308,7 @@ const PingLossContent = () => {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [type]);
 
   React.useEffect(() => {
     void refresh();
@@ -251,11 +320,13 @@ const PingLossContent = () => {
   );
   const routeFilteredTargets = React.useMemo(
     () => targets.filter((target) => (
-      (!routeState || routeState !== "active" || target.rule?.alert_active === true)
+      (routeState !== "active" || (type === "latency"
+        ? target.rule?.enable && (target.rule.alert_state === "high" || target.rule.alert_state === "low")
+        : target.rule?.alert_active === true))
       && (!routeNode || target.client === routeNode)
       && (!routeTask || target.taskId === routeTask)
     )),
-    [routeNode, routeState, routeTask, targets],
+    [routeNode, routeState, routeTask, targets, type],
   );
 
   React.useEffect(() => {
@@ -289,10 +360,10 @@ const PingLossContent = () => {
         .join(" · ");
     }
     if (routeState === "active") {
-      return t("admin_dashboard.alert_latency_loss");
+      return t(`${latencyText}.${type === "latency" ? "title" : "packet_loss"}`);
     }
     return "";
-  }, [routeNode, routeState, routeTask, t, targets]);
+  }, [routeNode, routeState, routeTask, t, targets, type]);
 
   const selectedTargets = React.useMemo(() => {
     const selectedSet = new Set(selected);
@@ -335,20 +406,9 @@ const PingLossContent = () => {
   };
 
   return (
-    <div className="flex w-full min-w-0 max-w-full flex-col gap-4 p-0 md:p-4">
-      <Flex className="w-full" justify="between" align="center" gap="3" wrap="wrap">
-        <AdminPageTitle
-          description={t(
-            "notification.ping_loss.description",
-            "根据延迟监测结果设置丢包阈值、统计窗口和冷却时间。",
-          )}
-        >
-          {t("notification.ping_loss.full_title")}
-        </AdminPageTitle>
-      </Flex>
-
+    <div className="flex w-full min-w-0 max-w-full flex-col gap-4">
       {activeFilterLabel ? (
-        <AdminActiveFilter label={activeFilterLabel} clearTo="/admin/notification/ping-loss" />
+        <AdminActiveFilter label={activeFilterLabel} clearTo={`/admin/notification/ping-loss${type === "latency" ? "?type=latency" : ""}`} />
       ) : null}
 
       <Tabs.Root value={view} onValueChange={(value) => setView(value as ViewMode)}>
@@ -366,6 +426,7 @@ const PingLossContent = () => {
           <Box>
             <Tabs.Content value="task">
               <AlertTable
+                type={type}
                 view="task"
                 targets={filteredTargets}
                 selected={selected}
@@ -382,6 +443,7 @@ const PingLossContent = () => {
             </Tabs.Content>
             <Tabs.Content value="server">
               <AlertTable
+                type={type}
                 view="server"
                 targets={filteredTargets}
                 selected={selected}
@@ -413,6 +475,7 @@ const PingLossContent = () => {
                 {t(allFilteredSelected ? "common.deselect_all" : "common.select_all")}
               </Button>
               <ConfigurationDialog
+                type={type}
                 targets={selectedTargets}
                 onSaved={handleBatchSaved}
                 batch
@@ -433,6 +496,7 @@ const PingLossContent = () => {
                 </TextField.Slot>
               </TextField.Root>
               <ConfigurationDialog
+                type={type}
                 targets={[]}
                 availableTargets={availableTargets}
                 onSaved={refresh}
@@ -451,6 +515,7 @@ const PingLossContent = () => {
 };
 
 const AlertTable = ({
+  type,
   view,
   targets,
   selected,
@@ -458,6 +523,7 @@ const AlertTable = ({
   onSaved,
   paginationSummary,
 }: {
+  type: AlertType;
   view: ViewMode;
   targets: AlertTarget[];
   selected: string[];
@@ -487,7 +553,7 @@ const AlertTable = ({
             <TableHead>{t("ping.target")}</TableHead>
             <TableHead>{t("common.status")}</TableHead>
             <TableHead>{t("notification.ping_loss.window")}</TableHead>
-            <TableHead>{t("notification.ping_loss.threshold")}</TableHead>
+            <TableHead>{t(type === "latency" ? `${latencyText}.baseline` : "notification.ping_loss.threshold")}</TableHead>
             <TableHead>{t("notification.ping_loss.minimum_samples")}</TableHead>
             <TableHead>{t("notification.ping_loss.cooldown")}</TableHead>
             <TableHead>{t("notification.ping_loss.last_notified")}</TableHead>
@@ -504,6 +570,7 @@ const AlertTable = ({
           ) : (
             pageItems.map((target) => (
               <AlertRow
+                type={type}
                 key={target.key}
                 view={view}
                 target={target}
@@ -535,12 +602,14 @@ const AlertTable = ({
 };
 
 const AlertRow = ({
+  type,
   view,
   target,
   selected,
   onSelectedChange,
   onSaved,
 }: {
+  type: AlertType;
   view: ViewMode;
   target: AlertTarget;
   selected: boolean;
@@ -552,6 +621,9 @@ const AlertRow = ({
   const taskName = target.task.name || `#${target.taskId}`;
   const primary = view === "task" ? taskName : target.clientName;
   const secondary = view === "task" ? target.clientName : taskName;
+  const activeLatency = type === "latency" && rule?.enable &&
+    (rule.alert_state === "high" || rule.alert_state === "low");
+  const thresholdLabel = t(type === "latency" ? `${latencyText}.baseline` : "notification.ping_loss.threshold");
 
   return (
     <TableRow data-state={selected ? "selected" : undefined}>
@@ -569,8 +641,9 @@ const AlertRow = ({
       <TableCell data-label={t("ping.target")}>{target.task.target || "-"}</TableCell>
       <TableCell data-label={t("common.status")}>
         {rule ? (
-          <Badge color={rule.enable ? "green" : "gray"}>
-            {rule.enable ? t("common.enabled") : t("common.disabled")}
+          <Badge color={activeLatency ? "red" : rule.enable ? "green" : "gray"}>
+            {activeLatency ? t(`${latencyText}.state_${rule.alert_state}`)
+              : rule.enable ? t("common.enabled") : t("common.disabled")}
           </Badge>
         ) : (
           <Badge color="orange">{t("notification.ping_loss.not_configured")}</Badge>
@@ -583,7 +656,23 @@ const AlertRow = ({
             })
           : "-"}
       </TableCell>
-      <TableCell data-label={t("notification.ping_loss.threshold")}>{rule ? `${rule.loss_threshold.toFixed(1)}%` : "-"}</TableCell>
+      <TableCell data-label={thresholdLabel}>
+        {type === "latency" && rule ? (
+          <div className="flex flex-col gap-1">
+            {rule.mode === "adaptive" ? (
+              <span>
+                {rule.baseline_ms == null ? t(`${latencyText}.warming_samples`, { count: rule.baseline_samples ?? 0, minimum: rule.baseline_minimum_samples })
+                  : `${rule.baseline_ms.toFixed(2)} ms · ${t(`${latencyText}.baseline_${rule.baseline_status ?? "ready"}`)}`}
+              </span>
+            ) : <span>{rule.lower_ms?.toFixed(2)}–{rule.upper_ms?.toFixed(2)} ms</span>}
+            {rule.last_evaluated && rule.average_ms !== undefined ? (
+              <span className="text-xs text-muted-foreground" title={new Date(rule.last_evaluated).toLocaleString()}>
+                {t(`${latencyText}.average`, { value: rule.average_ms.toFixed(2) })}
+              </span>
+            ) : null}
+          </div>
+        ) : rule?.loss_threshold !== undefined ? `${rule.loss_threshold.toFixed(1)}%` : "-"}
+      </TableCell>
       <TableCell data-label={t("notification.ping_loss.minimum_samples")}>{rule?.minimum_samples ?? "-"}</TableCell>
       <TableCell data-label={t("notification.ping_loss.cooldown")}>
         {rule
@@ -599,7 +688,7 @@ const AlertRow = ({
       </TableCell>
       <TableCell className="text-center" data-label={t("common.action")}>
         <Flex gap="3" align="center" className="admin-card-actions admin-ping-loss-actions w-full">
-          <ConfigurationDialog targets={[target]} onSaved={onSaved}>
+          <ConfigurationDialog type={type} targets={[target]} onSaved={onSaved}>
             <IconButton
               variant="ghost"
               title={rule ? t("common.edit") : t("notification.ping_loss.add")}
@@ -608,7 +697,7 @@ const AlertRow = ({
               <Pencil size={16} />
             </IconButton>
           </ConfigurationDialog>
-          {rule ? <DeleteRuleButton rule={rule} onDeleted={onSaved} /> : null}
+          {rule ? <DeleteRuleButton type={type} rule={rule} onDeleted={onSaved} /> : null}
         </Flex>
       </TableCell>
     </TableRow>
@@ -616,12 +705,14 @@ const AlertRow = ({
 };
 
 const ConfigurationDialog = ({
+  type,
   children,
   targets,
   availableTargets,
   onSaved,
   batch = false,
 }: {
+  type: AlertType;
   children: React.ReactNode;
   targets: AlertTarget[];
   availableTargets?: AlertTarget[];
@@ -631,19 +722,17 @@ const ConfigurationDialog = ({
   const { t } = useTranslation();
   const [open, setOpen] = React.useState(false);
   const [saving, setSaving] = React.useState(false);
-  const [form, setForm] = React.useState<FormState>(defaultForm);
+  const defaults = type === "latency" ? defaultLatencyForm : defaultForm;
+  const [form, setForm] = React.useState<FormState>(defaults);
   const [createTargetKey, setCreateTargetKey] = React.useState("");
   const enableId = React.useId();
   const createMode = availableTargets !== undefined;
-  const availableTargetSignature = (availableTargets || [])
-    .map((target) => target.key)
-    .join("|");
   const activeTargets = createMode
     ? (availableTargets || []).filter(
         (target) => target.key === createTargetKey,
       )
     : targets;
-  const targetSignature = activeTargets.map((target) => target.key).join("|");
+  const firstRule = activeTargets.find((target) => target.rule)?.rule;
 
   React.useEffect(() => {
     if (!open || !createMode) return;
@@ -652,23 +741,33 @@ const ConfigurationDialog = ({
         ? current
         : availableTargets?.[0]?.key || "",
     );
-  }, [open, createMode, availableTargetSignature]);
+  }, [open, createMode, availableTargets]);
 
   React.useEffect(() => {
     if (!open) return;
-    const rule = activeTargets.find((target) => target.rule)?.rule;
+    const rule = firstRule;
     setForm(
       rule
         ? {
             enable: rule.enable,
             windowMinutes: rule.window_seconds / 60,
-            lossThreshold: rule.loss_threshold,
+            lossThreshold: rule.loss_threshold ?? defaults.lossThreshold,
             minimumSamples: rule.minimum_samples,
             cooldownMinutes: rule.cooldown_seconds / 60,
+            latency: {
+              mode: rule.mode ?? defaults.latency.mode,
+              fixedBaseline: rule.fixed_baseline_ms ?? defaults.latency.fixedBaseline,
+              lowerMS: rule.lower_ms ?? defaults.latency.lowerMS,
+              upperMS: rule.upper_ms ?? defaults.latency.upperMS,
+              lowerDeviation: rule.lower_deviation_percent ?? defaults.latency.lowerDeviation,
+              upperDeviation: rule.upper_deviation_percent ?? defaults.latency.upperDeviation,
+              learningHours: (rule.baseline_window_seconds ?? defaults.latency.learningHours * 3600) / 3600,
+              learningSamples: rule.baseline_minimum_samples ?? defaults.latency.learningSamples,
+            },
           }
-        : defaultForm,
+        : defaults,
     );
-  }, [open, targetSignature]);
+  }, [open, firstRule, defaults]);
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -679,8 +778,7 @@ const ConfigurationDialog = ({
     if (
       form.windowMinutes < 1 ||
       form.windowMinutes > 1440 ||
-      form.lossThreshold <= 0 ||
-      form.lossThreshold > 100 ||
+      (type === "loss" && (form.lossThreshold <= 0 || form.lossThreshold > 100)) ||
       form.minimumSamples < 1 ||
       form.minimumSamples > 100000 ||
       form.cooldownMinutes < 1 ||
@@ -689,21 +787,37 @@ const ConfigurationDialog = ({
       toast.error(t("notification.ping_loss.invalid_form"));
       return;
     }
+    const latency = form.latency;
+    if (type === "latency" && (latency.mode === "fixed"
+      ? !(latency.lowerMS < latency.fixedBaseline && latency.fixedBaseline < latency.upperMS)
+      : latency.learningHours * 60 < form.windowMinutes)) {
+      toast.error(t(`${latencyText}.${latency.mode === "fixed" ? "invalid_band" : "invalid_learning_window"}`));
+      return;
+    }
 
     const notifications = activeTargets.map((target) => ({
-      ...(target.rule ? { id: target.rule.id } : {}),
+      ...(type === "loss" && target.rule ? { id: target.rule.id } : {}),
       client: target.client,
       ...notificationTaskID(target.taskId),
       enable: form.enable,
       window_seconds: Math.round(form.windowMinutes * 60),
-      loss_threshold: form.lossThreshold,
       minimum_samples: Math.round(form.minimumSamples),
       cooldown_seconds: Math.round(form.cooldownMinutes * 60),
+      ...(type === "latency" ? {
+        mode: latency.mode,
+        fixed_baseline_ms: latency.fixedBaseline,
+        lower_ms: latency.lowerMS,
+        upper_ms: latency.upperMS,
+        lower_deviation_percent: latency.lowerDeviation,
+        upper_deviation_percent: latency.upperDeviation,
+        baseline_window_seconds: Math.round(latency.learningHours * 3600),
+        baseline_minimum_samples: latency.learningSamples,
+      } : { loss_threshold: form.lossThreshold }),
     }));
 
     setSaving(true);
     try {
-      const response = await fetch("/api/admin/notification/ping-loss/batch", {
+      const response = await fetch(`${alertAPI(type)}/batch`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ notifications }),
@@ -719,7 +833,6 @@ const ConfigurationDialog = ({
     }
   };
 
-  const firstRule = activeTargets.find((target) => target.rule)?.rule;
   const title = batch
     ? t("notification.ping_loss.batch_edit")
     : firstRule
@@ -777,16 +890,18 @@ const ConfigurationDialog = ({
                 setForm((current) => ({ ...current, windowMinutes }))
               }
             />
-            <NumberField
-              label={`${t("notification.ping_loss.threshold")} (%)`}
-              value={form.lossThreshold}
-              min={0.1}
-              max={100}
-              step={0.1}
-              onChange={(lossThreshold) =>
-                setForm((current) => ({ ...current, lossThreshold }))
-              }
-            />
+            {type === "loss" ? (
+              <NumberField
+                label={`${t("notification.ping_loss.threshold")} (%)`}
+                value={form.lossThreshold}
+                min={0.1}
+                max={100}
+                step={0.1}
+                onChange={(lossThreshold) =>
+                  setForm((current) => ({ ...current, lossThreshold }))
+                }
+              />
+            ) : null}
             <NumberField
               label={t("notification.ping_loss.minimum_samples")}
               value={form.minimumSamples}
@@ -807,6 +922,10 @@ const ConfigurationDialog = ({
             />
           </div>
 
+          {type === "latency" ? (
+            <LatencySettings value={form.latency} onChange={(latency) => setForm((current) => ({ ...current, latency }))} />
+          ) : null}
+
           <Flex gap="2" justify="end" className="mt-2">
             <Dialog.Close>
               <Button type="button" variant="soft" color="gray">
@@ -820,6 +939,46 @@ const ConfigurationDialog = ({
         </form>
       </Dialog.Content>
     </Dialog.Root>
+  );
+};
+
+const LatencySettings = ({ value, onChange }: {
+  value: LatencyForm;
+  onChange: (value: LatencyForm) => void;
+}) => {
+  const { t } = useTranslation();
+  const id = React.useId();
+  const numberField = (key: Exclude<keyof LatencyForm, "mode">, label: string, min: number, max: number, step = 1) => (
+    <NumberField label={t(`${latencyText}.${label}`)} value={value[key]}
+      min={min} max={max} step={step} onChange={(number) => onChange({ ...value, [key]: number })} />
+  );
+  return (
+    <div className="flex flex-col gap-3">
+      <label htmlFor={id} className="text-sm font-medium">{t(`${latencyText}.mode`)}</label>
+      <Select.Root value={value.mode} onValueChange={(mode) => onChange({ ...value, mode: mode as LatencyForm["mode"] })}>
+        <Select.Trigger id={id} />
+        <Select.Content>
+          <Select.Item value="adaptive">{t(`${latencyText}.adaptive`)}</Select.Item>
+          <Select.Item value="fixed">{t(`${latencyText}.fixed`)}</Select.Item>
+        </Select.Content>
+      </Select.Root>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        {value.mode === "adaptive" ? (
+          <>
+            {numberField("lowerDeviation", "lower_deviation", 0.01, 99.99, 0.01)}
+            {numberField("upperDeviation", "upper_deviation", 0.01, 1000, 0.01)}
+            {numberField("learningHours", "learning_hours", 1, 720, 0.1)}
+            {numberField("learningSamples", "learning_samples", 1, 1000000)}
+          </>
+        ) : (
+          <>
+            {numberField("fixedBaseline", "fixed_baseline_ms", 0.01, 10000000, 0.01)}
+            {numberField("lowerMS", "lower_ms", 0, 10000000, 0.01)}
+            {numberField("upperMS", "upper_ms", 0.01, 10000000, 0.01)}
+          </>
+        )}
+      </div>
+    </div>
   );
 };
 
@@ -864,9 +1023,11 @@ const NumberField = ({
 );
 
 const DeleteRuleButton = ({
+  type,
   rule,
   onDeleted,
 }: {
+  type: AlertType;
   rule: PingLossNotification;
   onDeleted: () => Promise<void>;
 }) => {
@@ -877,7 +1038,7 @@ const DeleteRuleButton = ({
   const remove = async () => {
     setDeleting(true);
     try {
-      const response = await fetch("/api/admin/notification/ping-loss/delete", {
+      const response = await fetch(`${alertAPI(type)}/delete`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id: [rule.id] }),
