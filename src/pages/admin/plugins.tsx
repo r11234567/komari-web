@@ -28,6 +28,7 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import Loading from "@/components/loading";
 import PluginConfigDialog from "@/components/admin/PluginConfigDialog";
 import PluginPackageManager, { PluginPackageApprovalDialog } from "@/components/admin/PluginPackageManager";
+import { PluginJobTargets } from "@/components/admin/PluginJobTargets";
 import PluginIcon from "@/components/admin/PluginIcon";
 import UploadDialog from "@/components/UploadDialog";
 import { createChunkUploadTask, type ChunkUploadTask } from "@/lib/chunkUpload";
@@ -314,6 +315,9 @@ export default function PluginsPage() {
                               <Settings2 size={14} />
                               {t("plugin.config", "Configuration")}
                             </Button>
+                          )}
+                          {plugin.supports_agent_jobs && (
+                            <PluginJobTargets short={plugin.short} />
                           )}
                           <Button
                             size="1"

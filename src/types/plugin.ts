@@ -44,6 +44,7 @@ export interface PluginPage {
 }
 
 export interface PluginInfo {
+  supports_agent_jobs?: boolean;
   short: string;
   name: I18nText;
   description?: I18nText;

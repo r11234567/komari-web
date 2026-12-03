@@ -1230,6 +1230,20 @@
     "market_unavailable": "Unavailable",
     "market_incompatible": "Incompatible with this Komari version",
     "market_retired": "Plugin retired",
+    "market_blocked": "Blocked",
+    "market_not_applicable": "Not applicable",
+    "agent_targets": {
+      "button": "Agent targets",
+      "title": "Plugin Agent targets",
+      "description": "Select each Agent this plugin may use. Each Agent also requires local approval for this package and an active sandbox.",
+      "approved": "Locally approved",
+      "approval_required": "Local approval required",
+      "root_required": "Linux root required",
+      "host_setup_required": "Host setup required",
+      "sandbox_unavailable": "Sandbox unavailable",
+      "offline": "Offline or unsupported",
+      "empty": "No Agents are registered."
+    },
     "saving_and_reloading": "Saving and reloading...",
     "save_and_reload": "Save and reload",
     "package_review": {

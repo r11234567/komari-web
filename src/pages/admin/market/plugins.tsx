@@ -70,6 +70,7 @@ interface MarketPlugin {
   komari?: string;
   compatible?: boolean;
   retired?: boolean;
+  restriction?: "blocked" | "not_applicable";
   installable: boolean;
   source_id: string;
   source_name: string;
@@ -524,7 +525,9 @@ export default function PluginMarketPage() {
                             )}
                             {(!isInstalled || hasUpdate) && !plugin.installable && (
                               <Badge color="gray" variant="soft">
-                                {plugin.retired ? t("plugin.market_retired")
+                                {plugin.restriction === "blocked" ? t("plugin.market_blocked", "Blocked")
+                                  : plugin.restriction === "not_applicable" ? t("plugin.market_not_applicable", "Not applicable")
+                                  : plugin.retired ? t("plugin.market_retired")
                                   : plugin.compatible === false ? t("plugin.market_incompatible")
                                   : t("market.install_unavailable", "Package unavailable")}
                               </Badge>

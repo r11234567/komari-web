@@ -1230,6 +1230,20 @@
     "market_unavailable": "不可安装",
     "market_incompatible": "与当前 Komari 版本不兼容",
     "market_retired": "插件已退役",
+    "market_blocked": "已拦截",
+    "market_not_applicable": "不适用",
+    "agent_targets": {
+      "button": "Agent 目标",
+      "title": "插件 Agent 目标",
+      "description": "逐个选择插件可以使用的 Agent。每台 Agent 都需要为当前插件包完成本机授权，并具有可运行的沙箱。",
+      "approved": "已本机授权",
+      "approval_required": "需要本机授权",
+      "root_required": "需要 Linux root Agent",
+      "host_setup_required": "需要完成本机安装配置",
+      "sandbox_unavailable": "沙箱不可用",
+      "offline": "离线或版本不支持",
+      "empty": "暂无已注册的 Agent。"
+    },
     "save_and_reload": "保存并重载",
     "saving_and_reloading": "保存并重载中...",
     "package_review": {

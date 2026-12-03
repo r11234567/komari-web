@@ -46,6 +46,7 @@ const configurationValue = (
 
 const pluginValue = (plugin: ProtoPlugin): PluginInfo => ({
   short: plugin.shortName,
+  supports_agent_jobs: plugin.supportsAgentJobs,
   name: textValue(plugin.name) ?? plugin.shortName,
   description: textValue(plugin.description),
   author: textValue(plugin.author),

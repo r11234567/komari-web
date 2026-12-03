@@ -1,0 +1,137 @@
+import { useEffect, useState } from "react";
+import { Badge, Button, Checkbox, Dialog, Flex, ScrollArea, Text } from "@radix-ui/themes";
+import { Availability, type GetPluginJobTargetsResponse } from "@komari/proto/komari/pluginjob/v1/pluginjob_pb";
+import { useTranslation } from "react-i18next";
+import { connectClients } from "@/api/connect/client";
+import SensitiveActionDialog, { type SensitiveAction } from "@/components/SensitiveActionDialog";
+
+export function PluginJobTargets({ short }: { short: string }) {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+  const [snapshot, setSnapshot] = useState<GetPluginJobTargetsResponse | null>(null);
+  const [selected, setSelected] = useState<string[]>([]);
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [refresh, setRefresh] = useState(0);
+  const [approval, setApproval] = useState<SensitiveAction | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const controller = new AbortController();
+    setLoading(true);
+    setError("");
+    void connectClients.pluginJob.getPluginJobTargets({ pluginId: short }, { signal: controller.signal })
+      .then((response) => {
+        if (controller.signal.aborted) return;
+        setSnapshot(response);
+        setSelected(response.targets.filter((target) => target.selected).map((target) => target.agentId));
+      })
+      .catch((cause: unknown) => {
+        if (controller.signal.aborted) return;
+        setSnapshot(null);
+        setError(cause instanceof Error ? cause.message : String(cause));
+      })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    return () => controller.abort();
+  }, [open, short, refresh]);
+
+  const previous = snapshot?.targets.filter((target) => target.selected).map((target) => target.agentId) ?? [];
+  const changed = selected.length !== previous.length || selected.some((id) => !previous.includes(id));
+
+  const save = async () => {
+    if (!snapshot || !changed) return;
+    const agentIds = [...selected].sort();
+    const execute = async (signal: AbortSignal, authorizationToken?: string) => {
+      await connectClients.pluginJob.setPluginJobTargets({
+        pluginId: short,
+        packageSha256: snapshot.packageSha256,
+        agentIds,
+        expectedRevision: snapshot.revision,
+        twoFactor: authorizationToken ? { authorizationToken } : undefined,
+      }, { signal });
+      setRefresh((current) => current + 1);
+    };
+    if (agentIds.some((id) => !previous.includes(id))) {
+      setApproval({
+        action: "plugin-job:set-targets",
+        targets: [short, snapshot.packageSha256, String(snapshot.revision), ...agentIds],
+        title: t("plugin.agent_targets.title", "Plugin Agent targets"),
+        execute: (token, signal) => execute(signal, token),
+      });
+      return;
+    }
+    setLoading(true);
+    setError("");
+    try {
+      await execute(AbortSignal.timeout(15000));
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause));
+      setLoading(false);
+    }
+  };
+
+  return <>
+    <Dialog.Root open={open} onOpenChange={setOpen}>
+      <Dialog.Trigger>
+        <Button variant="soft">{t("plugin.agent_targets.button", "Agent targets")}</Button>
+      </Dialog.Trigger>
+      <Dialog.Content maxWidth="600px">
+        <Dialog.Title>{t("plugin.agent_targets.title", "Plugin Agent targets")}</Dialog.Title>
+        <Dialog.Description size="2">
+          {t("plugin.agent_targets.description", "Select each Agent this plugin may use. Each Agent also requires local approval for this package and an active sandbox.")}
+        </Dialog.Description>
+        <Flex direction="column" gap="3" mt="4">
+          {error && <Text color="red" size="2" role="alert">{error}</Text>}
+          {snapshot && <>
+            <Text size="1" color="gray" style={{ overflowWrap: "anywhere" }}>
+              SHA-256 {snapshot.packageSha256}
+            </Text>
+            <ScrollArea type="auto" style={{ maxHeight: "min(48vh, 380px)" }}>
+              <Flex direction="column" gap="2" py="1" pr="3">
+                {snapshot.targets.map((target) => {
+                  const checked = selected.includes(target.agentId);
+                  return <Flex asChild key={target.agentId} justify="between" align="start" gap="2">
+                    <label>
+                      <Flex gap="2" align="start">
+                        <Checkbox checked={checked} disabled={loading || !!approval || (!checked && selected.length >= 128)}
+                          onCheckedChange={(value) => setSelected((current) => value === true
+                            ? [...current, target.agentId]
+                            : current.filter((id) => id !== target.agentId))} />
+                        <Flex direction="column" gap="1">
+                          <Text size="2" weight="medium">{target.name || target.agentId}</Text>
+                          {target.name && <Text size="1" color="gray">{target.agentId}</Text>}
+                        </Flex>
+                      </Flex>
+                      <Badge variant="soft" color={target.locallyApproved ? "green" : "gray"}>
+                        {target.availability === Availability.READY
+                          ? target.locallyApproved
+                            ? t("plugin.agent_targets.approved", "Locally approved")
+                            : t("plugin.agent_targets.approval_required", "Local approval required")
+                          : target.availability === Availability.ROOT_REQUIRED
+                            ? t("plugin.agent_targets.root_required", "Linux root required")
+                            : target.availability === Availability.HOST_SETUP_REQUIRED
+                              ? t("plugin.agent_targets.host_setup_required", "Host setup required")
+                              : target.availability === Availability.SANDBOX_UNAVAILABLE
+                                ? t("plugin.agent_targets.sandbox_unavailable", "Sandbox unavailable")
+                                : t("plugin.agent_targets.offline", "Offline or unsupported")}
+                      </Badge>
+                    </label>
+                  </Flex>;
+                })}
+                {snapshot.targets.length === 0 && <Text size="2" color="gray">{t("plugin.agent_targets.empty", "No Agents are registered.")}</Text>}
+              </Flex>
+            </ScrollArea>
+          </>}
+          <Flex justify="between" gap="2" wrap="wrap">
+            <Button variant="ghost" disabled={loading || !!approval} onClick={() => setRefresh((current) => current + 1)}>{t("common.refresh")}</Button>
+            <Flex gap="2">
+              <Dialog.Close><Button variant="soft" color="gray">{t("common.cancel")}</Button></Dialog.Close>
+              <Button loading={loading} disabled={!snapshot || !changed || !!approval} onClick={() => void save()}>{t("common.save")}</Button>
+            </Flex>
+          </Flex>
+        </Flex>
+      </Dialog.Content>
+    </Dialog.Root>
+    <SensitiveActionDialog request={approval} onClose={() => setApproval(null)} />
+  </>;
+}
