@@ -5,6 +5,7 @@ import { timestampDate } from "@bufbuild/protobuf/wkt";
 import { Badge, Button, Callout, Checkbox, Flex, Select, Text, TextField } from "@radix-ui/themes";
 import { toast } from "sonner";
 import { useTranslation } from "react-i18next";
+import { ShieldCheck } from "lucide-react";
 import SensitiveActionDialog, { type SensitiveAction } from "@/components/SensitiveActionDialog";
 import {
   PrivilegedConfigSchema, PrivilegedDeliveryState as State,
@@ -50,7 +51,7 @@ function Snapshot({ revision }: { revision: PrivilegedRevision }) {
   if (!settings) return null;
   return <Flex direction="column" gap="1">
     {settingLabels.map(([key, label]) => <Text size="2" key={key}>{label}：{settings[key] ? "开启" : "关闭"}</Text>)}
-    <Text size="2">{t("forensicArchives.audit")} · Dev · {t(settings.qgaAuditEnabled ? "trafficEvidence.monitor.enabled" : "trafficEvidence.monitor.disabled")}</Text>
+    <Text size="2">{t("forensicArchives.audit")} · {t(settings.qgaAuditEnabled ? "trafficEvidence.monitor.enabled" : "trafficEvidence.monitor.disabled")}</Text>
     <Text size="2">{t("trafficEvidence.toggle")} · {t(settings.trafficMonitoringEnabled ? "trafficEvidence.monitor.enabled" : "trafficEvidence.monitor.disabled")}</Text>
     <Text size="2">Agent 目标身份：{modeLabels[settings.requiredPrivilegeMode]}</Text>
   </Flex>;
@@ -119,6 +120,16 @@ export function PrivilegedDeliveryPanel({ agentId, history = false, operatingSys
   const rootExecutionNeeded = state && needsRootExecutionApproval(state);
   const rootExecutionSupported = state?.supportedHostActions.includes(HostAction.ENABLE_ROOT_EXECUTION);
   const qgaInstallSupported = state?.supportedHostActions.includes(HostAction.INSTALL_QGA_AUDIT);
+  const qgaPending = desired?.privileged?.qgaAuditEnabled && !applied?.privileged?.qgaAuditEnabled && desired.revision !== state?.appliedRevision;
+  const qgaApplied = applied?.privileged?.qgaAuditEnabled && state?.qgaAuditAuthorized;
+  const qgaFailure = desired?.state === State.FAILED || desired?.state === State.ROLLED_BACK;
+  const qgaStatus = qgaPending && qgaFailure ? "failed"
+    : qgaPending && desired.state === State.NEEDS_MANUAL_AUTHORIZATION ? "hostConfirmation"
+    : qgaPending && (desired.state === State.NEEDS_CONFIRMATION || desired.state === State.EXPIRED) ? "panelConfirmation"
+    : qgaPending ? "pending"
+    : qgaApplied ? "configured"
+    : applied?.privileged?.qgaAuditEnabled ? "consentMissing"
+    : "off";
   const serviceId = desired?.authorization?.serviceId ?? state?.observation?.serviceId;
   const trustedServiceId = serviceId && /^[A-Za-z0-9_.-]{1,128}$/.test(serviceId) && !serviceId.startsWith("-");
   const actions = desired?.authorization?.actions ?? [];
@@ -182,6 +193,18 @@ export function PrivilegedDeliveryPanel({ agentId, history = false, operatingSys
         {state.hostOperation.error && <Text size="2" color="red">{state.hostOperation.error}</Text>}
       </Flex>}
       {state.observation?.helperInstalled && <Text size="2">最近一次 daemon 确认的救援组件：已安装；运行 {state.observation.helperRunning ? "是" : "否"}；授权 {state.observation.helperAuthorized ? "是" : "否"}；租约就绪 {state.observation.helperLeaseReady ? "是" : "否"}</Text>}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-card p-3">
+        <div className="flex min-w-0 items-start gap-2">
+          <ShieldCheck size={18} className="mt-0.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+          <div>
+            <Text as="div" size="2" weight="medium">{t("forensicArchives.audit")}</Text>
+            <Text as="div" size="1" color="gray">{t("forensicArchives.nodeSummary")}</Text>
+          </div>
+        </div>
+        <Badge color={qgaStatus === "configured" ? "green" : qgaStatus === "failed" ? "red" : qgaStatus === "off" ? "gray" : "amber"}>
+          {t(`forensicArchives.nodeStatus.${qgaStatus}`)}
+        </Badge>
+      </div>
       <Text size="2" weight="medium">当前生效特权快照{applied ? `（r${applied.revision}）` : "：尚无 Agent 应用确认"}</Text>
       {applied && <Snapshot revision={applied} />}
       {desired && desired.revision !== state.appliedRevision && <>
@@ -240,9 +263,19 @@ export function PrivilegedDeliveryPanel({ agentId, history = false, operatingSys
           <Text>{label}</Text>
         </Flex>)}
         <Flex direction="column" gap="1">
+          <Text as="label" size="2" className="mb-2 flex items-start gap-2 rounded-md border p-3">
+            <Checkbox aria-label={t("forensicArchives.audit")}
+              disabled={!draft.qgaAuditEnabled && ((!state.qgaAuditAuthorized && !qgaInstallSupported) || draft.requiredPrivilegeMode !== PrivilegeMode.LINUX_ROOT)}
+              checked={draft.qgaAuditEnabled ?? false}
+              onCheckedChange={(value) => setDraft((s) => ({ ...s, qgaAuditEnabled: value === true }))} />
+            <span>
+              <span className="block font-medium">{t("forensicArchives.audit")}</span>
+              <span className="block text-muted-foreground">{t(draft.requiredPrivilegeMode !== PrivilegeMode.LINUX_ROOT ? "trafficEvidence.monitor.requiresRoot"
+                : state.qgaAuditAuthorized ? "forensicArchives.authorized"
+                : qgaInstallSupported ? "forensicArchives.installOnEnable" : "forensicArchives.setupHint")}</span>
+            </span>
+          </Text>
           <Flex gap="2">
-            <Checkbox aria-label={t("forensicArchives.audit")} disabled={!draft.qgaAuditEnabled && ((!state.qgaAuditAuthorized && !qgaInstallSupported) || draft.requiredPrivilegeMode !== PrivilegeMode.LINUX_ROOT)} checked={draft.qgaAuditEnabled ?? false} onCheckedChange={(v) => setDraft((s) => ({...s,qgaAuditEnabled:v === true}))}/><Text>{t("forensicArchives.audit")} · Dev · {t(draft.requiredPrivilegeMode !== PrivilegeMode.LINUX_ROOT ? "trafficEvidence.monitor.requiresRoot" : state.qgaAuditAuthorized ? "forensicArchives.authorized" : qgaInstallSupported ? "forensicArchives.installOnEnable" : "forensicArchives.setupHint")}</Text>
-          </Flex><Flex gap="2">
             <Checkbox aria-label={t("trafficEvidence.toggle")}
               disabled={!draft.trafficMonitoringEnabled && (!state.trafficMonitoringSupported || draft.requiredPrivilegeMode !== PrivilegeMode.LINUX_ROOT)}
               checked={draft.trafficMonitoringEnabled ?? false}

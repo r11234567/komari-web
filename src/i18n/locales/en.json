@@ -1,14 +1,9 @@
 {
   "forensicArchives": {
-    "installOnEnable": "On first use, confirm in the panel and run the authorization command shown here on the node. Host installs and enables the QGA audit helper.",
-    "installOption": "Prepare the QGA audit helper during installation (Linux systemd, SSH confirmation)",
-    "setupHint": "Local authorization not reported. Select the QGA option during installation or authorize the helper on the node.",
-    "authorized": "Helper authorized on this node",
+    "installOnEnable": "Confirm the change in the panel, then run the displayed command over direct SSH and complete local authentication. Host installs the bundled QGA audit helper.",
+    "setupHint": "Update the Agent and Host tool to a version that supports on-demand QGA installation.",
+    "authorized": "The node has reported local authorization.",
     "audit": "QGA operation audit",
-    "consent": "Requires a separately authorized local helper.",
-    "title": "Forensic archives · Dev",
-    "devNotice": "Dev feature. The archive remains empty until an administrator configures it and imports evidence from an authorized node; this page does not indicate active collection.",
-    "description": "Encrypted evidence bundles with signed receipts.",
     "refresh": "Refresh",
     "loading": "Loading archives…",
     "empty": "No evidence archives have been received.",
@@ -17,7 +12,37 @@
     "file": "Archive",
     "saved": "Stored at",
     "size": "Size",
-    "download": "Download .tar.gz"
+    "download": "Download .tar.gz",
+    "monitorTitle": "QGA monitoring",
+    "monitorDescription": "Review QEMU Guest Agent activity reported by your nodes and browse locally imported evidence.",
+    "activityTitle": "Recent observations",
+    "activityDescription": "Up to 100 observations from the past 7 days. The Agent reports supported journal entries and collector health.",
+    "activityError": "Could not load QGA observations.",
+    "activityLoading": "Loading QGA observations…",
+    "activityEmpty": "No QGA observations have been reported.",
+    "activitySetup": "Open the node’s privileged settings to enable QGA monitoring. Events appear when the guest journal contains a supported operation.",
+    "observed": "Observed at",
+    "operation": "Observation",
+    "node": "Node",
+    "archiveTitle": "Forensic archives",
+    "archiveDescription": "Administrators can import a local evidence file, including a saved heap dump. The panel stores encrypted records with signed receipts.",
+    "nodeSummary": "Reports supported QGA entries from the guest journal.",
+    "nodeStatus": {
+      "off": "Off",
+      "pending": "Applying",
+      "panelConfirmation": "Panel confirmation required",
+      "hostConfirmation": "Node authorization required",
+      "configured": "Configuration applied",
+      "consentMissing": "Local authorization unconfirmed",
+      "failed": "Installation or apply failed"
+    },
+    "operations": {
+      "exec": "Execution requested",
+      "execStatus": "Execution status queried",
+      "fileOpen": "File open requested",
+      "limited": "Journal coverage limited",
+      "unavailable": "Audit helper unavailable"
+    }
   },
   "storage_health": {
     "title": "Storage health",

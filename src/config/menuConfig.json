@@ -32,9 +32,9 @@
           "icon": "Activity"
         },
         {
-          "labelKey": "forensicArchives.title",
+          "labelKey": "forensicArchives.monitorTitle",
           "path": "/admin/forensic-archives",
-          "icon": "FileText"
+          "icon": "ShieldAlert"
         },
         {
           "labelKey": "ping.title",

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { agentInstallCommand, agentInstallEndpoint, pinnedAgentQgaAvailable } from "../src/utils/agentInstallCommand.ts";
+import { agentInstallCommand, agentInstallEndpoint } from "../src/utils/agentInstallCommand.ts";
 import agentRelease from "../src/config/agent-release.json" with { type: "json" };
 import { quotePowerShellArg, quoteShellArg } from "../src/utils/shellQuote.ts";
 
@@ -29,15 +29,6 @@ test("installation commands quote the validated origin for each shell", () => {
   assert.equal(quotePowerShellArg("one’two'three"), "'one’’two''three'");
 });
 
-test("local QGA setup is an explicit Linux installation option", () => {
-  const url = "https://panel.example";
-  assert.equal(agentInstallCommand("linux", url, true).includes("--install-qga-audit"), pinnedAgentQgaAvailable);
-  assert.doesNotMatch(agentInstallCommand("linux", url), /--install-qga-audit/);
-  assert.equal(agentInstallCommand("linux", url, true).replace(" --install-qga-audit", ""), agentInstallCommand("linux", url));
-  for (const other of ["windows", "macos"] as const)
-    assert.equal(agentInstallCommand(other, url, true), agentInstallCommand(other, url));
-});
-
 test("copyable commands pin the installer and verify it before execution", () => {
   const endpoint = "https://panel.example";
   const linux = agentInstallCommand("linux", endpoint);
@@ -49,7 +40,7 @@ test("copyable commands pin the installer and verify it before execution", () =>
   for (const command of [linux, macos, windows]) {
     assert.match(command, /komari-agent\/[a-f0-9]{40}\/install\.(?:sh|ps1)/);
     assert.ok(command.includes(`--install-version '${agentRelease.tag}'`));
-    assert.doesNotMatch(command, /Snapshot-/);
+    assert.doesNotMatch(command, /Snapshot-|--install-qga-audit/);
   }
   assert.match(linux, /sha256sum -c - && sudo bash/);
   assert.match(macos, /shasum -a 256 -c - && sudo bash/);
