@@ -5,6 +5,7 @@ import { connectUnary } from "../api/connect/client";
 import { startForegroundPolling } from "@/utils/foregroundPolling";
 import { useConnect } from "./ConnectContext";
 import { TRAFFIC_ACCOUNTING_CHANGED, trafficAccountingView, type TrafficAccountingView } from "@/utils/trafficDisplay";
+import { isTrafficCountingType, type CountingType } from "@/utils/trafficQuota";
 
 export type NodeBasicInfo = {
   /** 节点唯一标识符 */
@@ -49,7 +50,7 @@ export type NodeBasicInfo = {
   /** 流量阈值 */
   traffic_limit: number;
   /** 流量阈值类型 */
-  traffic_limit_type: undefined | "sum" | "max" | "min" | "up" | "down";
+  traffic_limit_type: CountingType | undefined;
   trafficAccounting?: TrafficAccountingView;
   /** 过期时间 */
   expired_at: string;
@@ -195,6 +196,7 @@ export const NodeListProvider: React.FC<{ children: React.ReactNode }> = ({
 
 const agentSummaryToNode = (agent: AgentSummary): NodeBasicInfo => {
   const basic = agent.basicInfo;
+  const trafficLimitType = basic?.trafficLimitType;
   return {
     uuid: agent.agentId,
     name: agent.name,
@@ -218,8 +220,7 @@ const agentSummaryToNode = (agent: AgentSummary): NodeBasicInfo => {
     group: basic?.group ?? "",
     traffic_limit: Number(basic?.trafficLimitBytes ?? 0n),
     trafficAccounting: trafficAccountingView(agent.trafficAccounting),
-    traffic_limit_type: (basic?.trafficLimitType ||
-      undefined) as NodeBasicInfo["traffic_limit_type"],
+    traffic_limit_type: isTrafficCountingType(trafficLimitType) ? trafficLimitType : undefined,
     expired_at: basic?.expiresAt
       ? timestampDate(basic.expiresAt).toISOString()
       : "",

@@ -73,7 +73,9 @@ export function TrafficHourPanel({ rows, now, count, node }: { rows: TrafficEvid
     return m ? m[1]+":"+(containerNames.get(m[2])??m[2].slice(0,12)) : name;
   };
   const account = node.trafficAccounting;
-  const billing = account?.cycleAvailable && Number.isFinite(account.billable)
+  const rule = account?.countingType || node.traffic_limit_type;
+  const hasQuota = node.traffic_limit > 0 && !!node.traffic_limit_type;
+  const billing = hasQuota && account?.cycleAvailable && Number.isFinite(account.billable)
     ? node.traffic_limit - account.billable : undefined;
   const cards = [
     { title: t("trafficEvidence.liveHour"), value: currentRow ? label(evidenceBytes(currentRow).total) : "—",
@@ -87,9 +89,9 @@ export function TrafficHourPanel({ rows, now, count, node }: { rows: TrafficEvid
       </> : t("trafficEvidence.missing") },
     { title: windowLabel, value: available.length ? label(observedTotals(available).total) : "—",
       note: t("trafficEvidence.recordedBuckets", { n: available.length, total: count }) },
-    { title: t("trafficEvidence.billing"), value: node.traffic_limit <= 0 ? t("trafficEvidence.unlimited")
+    { title: t("trafficEvidence.billing"), value: !hasQuota ? t("trafficEvidence.unlimited")
       : billing == null ? "—" : billing < 0 ? t("trafficEvidence.overQuota", { value: formatTrafficGB(-billing) }) : formatTrafficGB(billing),
-      note: t("trafficEvidence.billingNote", { rule: account?.countingType || node.traffic_limit_type || "—" }) },
+      note: hasQuota ? t("trafficEvidence.billingNote", { rule }) : undefined },
   ];
   return (
     <div className="space-y-4">

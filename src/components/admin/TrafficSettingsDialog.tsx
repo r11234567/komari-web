@@ -5,13 +5,14 @@ import { toast } from "sonner";
 import { billableUsage, bytesToGB, calibrationTargets, calibrationTotalTarget, countingTypeLabels, localMinute, trafficCutoff, trafficRequest, trafficResetPayload } from "@/utils/trafficCalibration";
 import type { CalibrationResponse, CalibrationSnapshot, TrafficPolicy } from "@/utils/trafficCalibration";
 import { TRAFFIC_ACCOUNTING_CHANGED } from "@/utils/trafficDisplay";
+import { isTrafficCountingType } from "@/utils/trafficQuota";
 
 const utcOffsets = [...Array.from({ length: 27 }, (_, i) => {
   const hour = i - 12;
   return hour === 0 ? "UTC" : `UTC${hour < 0 ? "-" : "+"}${String(Math.abs(hour)).padStart(2, "0")}:00`;
 }), "UTC-09:30", "UTC-03:30", "UTC+03:30", "UTC+04:30", "UTC+05:30", "UTC+05:45", "UTC+06:30", "UTC+08:45", "UTC+09:30", "UTC+10:30", "UTC+12:45", "Asia/Shanghai"];
 
-export function TrafficSettingsDialog({ uuid, name }: { uuid: string; name: string }) {
+export function TrafficSettingsDialog({ uuid, name, hasQuota }: { uuid: string; name: string; hasQuota: boolean }) {
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -30,14 +31,16 @@ export function TrafficSettingsDialog({ uuid, name }: { uuid: string; name: stri
   const controller = useRef<AbortController | null>(null);
   const listId = useId();
   const path = `/api/admin/client/${encodeURIComponent(uuid)}`;
+  const countingType = hasQuota && isTrafficCountingType(calibration?.counting_type) ? calibration.counting_type : undefined;
 
-  function acceptCalibration(value: CalibrationResponse) {
+  function acceptCalibration(value: CalibrationResponse, hasQuota: boolean) {
     setCalibration(value);
     if (value.snapshot) {
+      const rule = hasQuota && isTrafficCountingType(value.counting_type) ? value.counting_type : undefined;
       setUp(value.cutoff_enabled ? "" : bytesToGB(value.snapshot.effective.up));
       setDown(value.cutoff_enabled ? "" : bytesToGB(value.snapshot.effective.down));
-      setTotal(value.cutoff_enabled ? "" : bytesToGB(billableUsage(value.snapshot.effective, value.counting_type || "max")));
-      setEntryMode(value.snapshot.history[0]?.mode?.startsWith("total:") || !value.snapshot.history.length ? "total" : "directions");
+      setTotal(rule && !value.cutoff_enabled ? bytesToGB(billableUsage(value.snapshot.effective, rule)) : "");
+      setEntryMode(rule && (value.snapshot.history[0]?.mode?.startsWith("total:") || !value.snapshot.history.length) ? "total" : "directions");
     }
   }
 
@@ -64,12 +67,12 @@ export function TrafficSettingsDialog({ uuid, name }: { uuid: string; name: stri
     ]).then(([policy, snapshot]) => {
       if (abort.signal.aborted) return;
       acceptPolicy(policy);
-      acceptCalibration(snapshot);
+      acceptCalibration(snapshot, hasQuota);
     }).catch((err: unknown) => {
       if (!abort.signal.aborted) setError(err instanceof Error ? err.message : String(err));
     }).finally(() => { if (!abort.signal.aborted) setLoading(false); });
     return () => { abort.abort(); controller.current = null; };
-  }, [open, path]);
+  }, [open, path, hasQuota]);
 
   async function savePolicy() {
     const abort = controller.current;
@@ -85,7 +88,7 @@ export function TrafficSettingsDialog({ uuid, name }: { uuid: string; name: stri
       ]);
       if (abort.signal.aborted) return;
       acceptPolicy(savedPolicy);
-      acceptCalibration(snapshot);
+      acceptCalibration(snapshot, hasQuota);
       toast.success("流量重置设置已保存");
       window.dispatchEvent(new Event(TRAFFIC_ACCOUNTING_CHANGED));
     } catch (err: unknown) {
@@ -100,8 +103,8 @@ export function TrafficSettingsDialog({ uuid, name }: { uuid: string; name: stri
     setSaving(true);
     setError("");
     try {
-      const values = entryMode === "total"
-        ? calibrationTotalTarget(snapshot, calibration?.counting_type || "max", total)
+      const values = entryMode === "total" && countingType
+        ? calibrationTotalTarget(snapshot, countingType, total)
         : calibrationTargets(snapshot, up, down);
       const result = await trafficRequest<CalibrationResponse>(`${path}/traffic-calibration`, abort.signal, {
         ...values,
@@ -110,7 +113,7 @@ export function TrafficSettingsDialog({ uuid, name }: { uuid: string; name: stri
         ...(calibration?.cutoff_enabled && { cutoff: trafficCutoff(cutoff) }),
       });
       if (abort.signal.aborted) return;
-      acceptCalibration(result);
+      acceptCalibration(result, hasQuota);
       toast.success("已按提供商本期已用流量校准");
       window.dispatchEvent(new Event(TRAFFIC_ACCOUNTING_CHANGED));
     } catch (err: unknown) {
@@ -119,7 +122,6 @@ export function TrafficSettingsDialog({ uuid, name }: { uuid: string; name: stri
   }
 
   const snapshot = calibration?.snapshot;
-  const countingType = calibration?.counting_type || "max";
   const allocatedDirections = snapshot?.history[0]?.mode?.startsWith("total:") && !snapshot.calibration_warning;
   return <Dialog.Root open={open} onOpenChange={setOpen}>
     <Dialog.Trigger><IconButton variant="ghost" title="流量重置与校准" aria-label="流量重置与校准"><Gauge size="18" /></IconButton></Dialog.Trigger>
@@ -171,18 +173,18 @@ export function TrafficSettingsDialog({ uuid, name }: { uuid: string; name: stri
           <Text as="p" size="2">当前周期：{snapshot.cycle_start} 至 {snapshot.cycle_end}</Text>
           {snapshot.history_complete === false && <Text as="p" color="orange" size="2">本期部分历史已超过保留期，无法完整还原。请按提供商真实数值校准，建立本期基准。</Text>}
           {snapshot.calibration_warning && <Text as="p" color="orange" size="2">{snapshot.calibration_warning}</Text>}
-          <Text as="p" size="2">节点计费口径：{countingTypeLabels[countingType]}</Text>
+          <Text as="p" size="2">{countingType ? `节点计费口径：${countingTypeLabels[countingType]}` : "设置月度流量限额和计费规则后可按总量校准。"}</Text>
           {calibration?.cutoff_enabled && <label className="block text-sm">供应商用量截至（本地时间）
             <TextField.Root type="datetime-local" step={60} value={cutoff} max={localMinute(new Date())} onChange={(event) => setCutoff(event.target.value)} />
             <Text as="span" color="gray" size="2">可选本账期内最近 24 小时的时刻。</Text>
           </label>}
-          <table className="w-full text-right text-sm"><thead><tr><th className="text-left">GB</th><th>上传</th><th>下载</th><th>计费用量</th></tr></thead><tbody>
-            <UsageRow title="探针可用原始本期" value={snapshot.raw} billable={billableUsage(snapshot.raw, countingType)} />
-            <UsageRow title="补偿值" value={snapshot.adjustment} billable={billableUsage(snapshot.effective, countingType) - billableUsage(snapshot.raw, countingType)} />
-            <UsageRow title="校准后本期" value={snapshot.effective} billable={billableUsage(snapshot.effective, countingType)} />
+          <table className="w-full text-right text-sm"><thead><tr><th className="text-left">GB</th><th>上传</th><th>下载</th>{countingType && <th>计费用量</th>}</tr></thead><tbody>
+            <UsageRow title="探针可用原始本期" value={snapshot.raw} billable={countingType ? billableUsage(snapshot.raw, countingType) : undefined} />
+            <UsageRow title="补偿值" value={snapshot.adjustment} billable={countingType ? billableUsage(snapshot.effective, countingType) - billableUsage(snapshot.raw, countingType) : undefined} />
+            <UsageRow title="校准后本期" value={snapshot.effective} billable={countingType ? billableUsage(snapshot.effective, countingType) : undefined} />
           </tbody></table>
           {allocatedDirections && <Text as="p" size="2" color="gray">当前按提供商总量校准，上下行校准值是记账分配，不能视为提供商分别测得的上下行流量。</Text>}
-          <label className="block text-sm">校准方式
+          {countingType && <label className="block text-sm">校准方式
             <Select.Root value={entryMode} disabled={loading || saving || !snapshot} onValueChange={setEntryMode}>
               <Select.Trigger aria-label="流量校准方式" mt="1" style={{ width: "100%" }} />
               <Select.Content position="popper">
@@ -190,8 +192,8 @@ export function TrafficSettingsDialog({ uuid, name }: { uuid: string; name: stri
                 <Select.Item value="directions">上传、下载分别校准</Select.Item>
               </Select.Content>
             </Select.Root>
-          </label>
-          {entryMode === "total" ? <>
+          </label>}
+          {entryMode === "total" && countingType ? <>
             <label className="block text-sm">提供商本期计费已用总量（GB）<TextField.Root aria-label="提供商本期总量 GB" value={total} inputMode="decimal" onChange={(e) => setTotal(e.target.value)} /></label>
             <Text as="p" size="2" color="gray">按“{countingTypeLabels[countingType]}”计算截点后的净增长，加到供应商用量上。</Text>
           </> : <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -212,6 +214,6 @@ function displayTime(value?: string) {
   return value ? new Date(value).toLocaleString() : "暂无";
 }
 
-function UsageRow({ title, value, billable }: { title: string; value: CalibrationSnapshot["raw"]; billable: number }) {
-  return <tr><td className="py-1 text-left">{title}</td><td>{bytesToGB(value.up)}</td><td>{bytesToGB(value.down)}</td><td>{bytesToGB(billable)}</td></tr>;
+function UsageRow({ title, value, billable }: { title: string; value: CalibrationSnapshot["raw"]; billable?: number }) {
+  return <tr><td className="py-1 text-left">{title}</td><td>{bytesToGB(value.up)}</td><td>{bytesToGB(value.down)}</td>{billable !== undefined && <td>{bytesToGB(billable)}</td>}</tr>;
 }
