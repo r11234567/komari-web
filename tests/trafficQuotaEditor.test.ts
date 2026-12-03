@@ -10,7 +10,7 @@ import * as quota from "../src/utils/trafficQuota.ts";
 const source = ts.transpileModule(readFileSync(new URL("../src/pages/admin/NodeActions.tsx", import.meta.url), "utf8") + "\nexport { EditButton as TestEditButton };", {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX },
 }).outputText;
-function harness(initialBytes = 590_558_003_200) {
+function harness(initialBytes = 590_558_003_200, initialRule = "sum") {
   const states: any[] = [], refs: any[] = [], effects: any[] = [], requests: any[] = [];
   let si = 0, ri = 0, ei = 0;
   const exports: any = {};
@@ -31,12 +31,13 @@ function harness(initialBytes = 590_558_003_200) {
       return new Proxy({}, { get: (_, key) => key === "__esModule" ? false : key === "Dialog" ? { Root: "Dialog.Root", Trigger: "Dialog.Trigger", Content: "Dialog.Content", Title: "Dialog.Title", Description: "Dialog.Description" } : key });
     },
   });
-  const node = { uuid: "synthetic-node", traffic_limit: initialBytes, traffic_limit_type: "sum", hidden: false };
+  const node = { uuid: "synthetic-node", traffic_limit: initialBytes, traffic_limit_type: initialRule, hidden: false };
   const render = () => { si = ri = ei = 0; return exports.TestEditButton({ node }); };
   render();
   const nodes = (node: any): any[] => !node || typeof node !== "object" ? [] : [node, ...(Array.isArray(node.props?.children) ? node.props.children : [node.props?.children]).flatMap(nodes)];
   return { requests,
     field: () => nodes(render()).find(n => n.props?.title === "admin.nodeEdit.trafficLimit" && n.type === "SettingCardShortTextInput"),
+    rule: () => nodes(render()).find(n => n.props?.title === "admin.nodeEdit.trafficLimitType"),
     change(text: string) { this.field().props.onChange({ currentTarget: { value: text } }); },
     blur() { this.field().props.onBlur(); },
     save: async () => { const button = nodes(render()).find(n => n.props?.type === "submit"); await button.props.onClick(); },
@@ -63,4 +64,29 @@ test("save independently validates the visible draft instead of submitting a sta
   assert.equal(h.requests.length, 0);
   h.change("550.25 GB"); await h.save();
   assert.equal(h.requests[0].body.traffic_limit, 550_250_000_000);
+});
+
+test("enabling a monthly quota requires an explicit rule even with a legacy max default", async () => {
+  const h = harness(0, "max");
+  assert.equal(h.rule().props.value, "");
+  await h.save();
+  assert.equal(h.requests[0].body.traffic_limit_type, undefined);
+  h.change("550 GB");
+  await h.save();
+  assert.equal(h.requests.length, 1);
+  h.rule().props.OnSave("max");
+  await h.save();
+  assert.equal(h.requests[1].body.traffic_limit, 550_000_000_000);
+  assert.equal(h.requests[1].body.traffic_limit_type, "max");
+});
+
+test("a configured quota retains its rule and disabling it omits the rule", async () => {
+  const h = harness(100_000_000_000, "down");
+  assert.equal(h.rule().props.value, "down");
+  await h.save();
+  assert.equal(h.requests[0].body.traffic_limit_type, "down");
+  h.change("0 GB");
+  await h.save();
+  assert.equal(h.requests[1].body.traffic_limit, 0);
+  assert.equal(h.requests[1].body.traffic_limit_type, undefined);
 });

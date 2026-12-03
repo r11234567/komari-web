@@ -1,3 +1,9 @@
+export type CountingType = "sum" | "max" | "min" | "up" | "down";
+
+export function isTrafficCountingType(value: unknown): value is CountingType {
+  return value === "sum" || value === "max" || value === "min" || value === "up" || value === "down";
+}
+
 // Billing GB is decimal, matching provider calibration. Explicit GiB remains
 // available for providers that really bill in binary units. Other resource
 // parsers (RAM, disks, transfer rates) are intentionally independent.
