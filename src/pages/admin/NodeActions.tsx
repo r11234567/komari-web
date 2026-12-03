@@ -19,7 +19,7 @@ import {
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
-import { parseTrafficQuota, trafficQuotaInput } from "@/utils/trafficQuota";
+import { isTrafficCountingType, parseTrafficQuota, trafficQuotaInput } from "@/utils/trafficQuota";
 import Tips from "@/components/ui/tips";
 import {
     SettingCardCollapse,
@@ -35,7 +35,7 @@ export const ActionButtons = ({ node }: { node: NodeDetail }) => {
   return (
     <div className="flex items-center gap-4">
       <AgentDeploymentDialog agentId={node.uuid} title="配置下发" />
-      <TrafficSettingsDialog uuid={node.uuid} name={node.name} />
+      <TrafficSettingsDialog uuid={node.uuid} name={node.name} hasQuota={node.traffic_limit > 0 && isTrafficCountingType(node.traffic_limit_type)} />
       <IconButton
         title={t("terminal.title")}
         variant="ghost"
@@ -112,21 +112,24 @@ function EditButton({ node }: { node: NodeDetail }) {
   const [saving, setSaving] = useState(false);
   const [trafficLimitText, setTrafficLimitText] = useState("0 GB");
   const [trafficLimitInvalid, setTrafficLimitInvalid] = useState(false);
-  const [traffic_limit_type, setTrafficLimitType] = useState("sum");
+  const [trafficLimitType, setTrafficLimitType] = useState("");
+  const parsedLimit = parseTrafficQuota(trafficLimitText);
+  const missingTrafficRule = parsedLimit !== null && parsedLimit > 0 && !trafficLimitType;
+  const requiresTrafficRule = missingTrafficRule && parsedLimit !== node.traffic_limit;
 
   React.useEffect(() => {
     setHidden(node.hidden);
     setTrafficLimitText(trafficQuotaInput(node.traffic_limit || 0));
     setTrafficLimitInvalid(false);
-    setTrafficLimitType(node.traffic_limit_type || "sum");
+    setTrafficLimitType(node.traffic_limit > 0 && isTrafficCountingType(node.traffic_limit_type) ? node.traffic_limit_type : "");
   }, [node.hidden, node.traffic_limit, node.traffic_limit_type]);
 
   const save = async () => {
-    const parsedLimit = parseTrafficQuota(trafficLimitText);
     if (parsedLimit === null) { setTrafficLimitInvalid(true); return; }
+    if (requiresTrafficRule) return;
     try {
       setSaving(true);
-      await fetch(`/api/admin/client/${node.uuid}/edit`, {
+      const response = await fetch(`/api/admin/client/${node.uuid}/edit`, {
         method: "POST",
         body: JSON.stringify({
           name: nameRef.current?.value,
@@ -136,17 +139,19 @@ function EditButton({ node }: { node: NodeDetail }) {
           tags: tagsRef.current?.value,
           hidden,
           traffic_limit: parsedLimit,
-          traffic_limit_type,
+          ...(parsedLimit > 0 && trafficLimitType && { traffic_limit_type: trafficLimitType }),
         }),
         headers: {
           "Content-Type": "application/json",
         },
       });
+      if (!response.ok) throw new Error(await response.text());
       refresh();
       setOpen(false);
       toast.success(t("admin.nodeEdit.saveSuccess", "保存成功"));
     } catch (error) {
       console.error("Error updating client:", error);
+      toast.error(t("common.saveFailed", "保存失败"));
     } finally {
       setSaving(false);
     }
@@ -244,7 +249,7 @@ function EditButton({ node }: { node: NodeDetail }) {
             <SettingCardSelect
               bordless
               title={t("admin.nodeEdit.trafficLimitType")}
-              defaultValue={node.traffic_limit_type || "max"}
+              value={trafficLimitType}
               options={[
                 {
                   label: t("admin.nodeEdit.trafficLimitType_sum"),
@@ -289,13 +294,14 @@ function EditButton({ node }: { node: NodeDetail }) {
               }}
             ></SettingCardShortTextInput>
             {trafficLimitInvalid && <Text size="2" color="red" role="alert">请输入有效流量额度，例如 550 GB 或 512 GiB。</Text>}
+            {missingTrafficRule && <Text size="2" color="red" role="alert">{t("admin.nodeEdit.trafficLimitRuleRequired", "请为月度流量限额选择计费规则。")}</Text>}
           </SettingCardCollapse>
         </div>
         <Flex gap="2" justify={"end"} className="mt-4">
           <Button
             type="submit"
             className="w-full"
-            disabled={saving || trafficLimitInvalid}
+            disabled={saving || trafficLimitInvalid || requiresTrafficRule}
             onClick={save}
           >
             {saving
