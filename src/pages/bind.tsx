@@ -40,6 +40,7 @@ import {
   formatTicketTime,
 } from "@/utils/bindTicket";
 import { bindLoginPath } from "@/utils/loginRedirect";
+import { writeClipboardText } from "@/utils/clipboard";
 
 const TICKET_FAILURE_REASONS = new Set([
   "bind_ticket_missing",
@@ -78,6 +79,56 @@ function stateLabel(state: EnrollmentState) {
   }
 }
 
+function signingAlgorithmName(algorithm: SignatureAlgorithm) {
+  if (algorithm === SignatureAlgorithm.MLDSA65) return "ML-DSA-65";
+  if (algorithm === SignatureAlgorithm.ED25519) return "Ed25519";
+  return "未知";
+}
+
+function PanelSigningKey({ signingKey }: { signingKey: PublicKey }) {
+  const [fingerprint, setFingerprint] = React.useState<string | null>();
+  const encoded = btoa(String.fromCharCode(...signingKey.value));
+  const cryptoAvailable = Boolean(globalThis.crypto?.subtle);
+  React.useEffect(() => {
+    let current = true;
+    if (globalThis.crypto?.subtle) {
+      void crypto.subtle.digest("SHA-256", Uint8Array.from(signingKey.value)).then(
+        (digest) => {
+          if (current) setFingerprint(Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join(""));
+        },
+        () => { if (current) setFingerprint(null); },
+      );
+    }
+    return () => { current = false; };
+  }, [signingKey.value]);
+  const copy = async (value: string) => {
+    try {
+      const result = await writeClipboardText(value);
+      if (result.confirmed) toast.success("已复制");
+      else toast.info("复制请求已发出，请粘贴后核对");
+    } catch {
+      toast.error("无法访问剪贴板，请手动复制");
+    }
+  };
+  return (
+    <div className="rounded bg-[var(--gray-a3)] p-3">
+      <Flex direction="column" gap="2">
+        <Text size="2" weight="medium">面板签名公钥 · {signingAlgorithmName(signingKey.algorithm)}</Text>
+        <Text size="2">密钥 ID <code className="break-all">{signingKey.keyId}</code></Text>
+        <Text size="2">SHA-256 指纹 <code className="break-all">{!cryptoAvailable || fingerprint === null ? "当前页面无法显示指纹" : fingerprint ?? "计算中…"}</code></Text>
+        <Flex gap="2" wrap="wrap">
+          <Button size="1" variant="soft" onClick={() => void copy(signingKey.keyId)}>复制密钥 ID</Button>
+          <Button size="1" variant="soft" onClick={() => void copy(encoded)}>复制公钥</Button>
+        </Flex>
+        <details>
+          <summary className="cursor-pointer text-sm">查看 Base64 公钥</summary>
+          <code className="break-all text-xs">{encoded}</code>
+        </details>
+      </Flex>
+    </div>
+  );
+}
+
 type SimpleNode = {
   uuid: string;
   name: string;
@@ -103,6 +154,9 @@ const BindPageContent = ({ expiresAt }: BindPageContentProps) => {
   const [approving, setApproving] = React.useState(false);
   const [approvedAgent, setApprovedAgent] = React.useState("");
   const [panelKeys, setPanelKeys] = React.useState<PublicKey[]>();
+  const requestedAgentId = enrollment?.requestedAgentId ?? "";
+  const requestedNode = candidates.find((candidate) => candidate.agentId === requestedAgentId);
+  const requestedAlgorithm = enrollment?.agentKeyAlgorithm;
 
   // Reusable two-minute authorization window created after a completed login.
   const [ticketTimeLeft, setTicketTimeLeft] = React.useState(() => Math.ceil((expiresAt - Date.now()) / 1000));
@@ -146,7 +200,9 @@ const BindPageContent = ({ expiresAt }: BindPageContentProps) => {
         if (controller.signal.aborted) return;
         const now = Date.now();
         setPanelKeys(signingKeys.filter((key) =>
-          key.algorithm === SignatureAlgorithm.ED25519 && key.keyId && key.value.length === 32 &&
+          ((key.algorithm === SignatureAlgorithm.ED25519 && key.value.length === 32) ||
+            (key.algorithm === SignatureAlgorithm.MLDSA65 && key.value.length === 1952)) && key.keyId &&
+          (!requestedAlgorithm || key.algorithm === requestedAlgorithm) &&
           (!key.notBefore || timestampDate(key.notBefore).getTime() <= now) &&
           (!key.notAfter || timestampDate(key.notAfter).getTime() > now),
         ));
@@ -154,7 +210,7 @@ const BindPageContent = ({ expiresAt }: BindPageContentProps) => {
       () => { if (!controller.signal.aborted) setPanelKeys([]); },
     );
     return () => controller.abort();
-  }, [approvedAgent]);
+  }, [approvedAgent, requestedAlgorithm]);
 
   const lookup = React.useCallback(async (lookupCode: string) => {
     const trimmed = lookupCode.trim().toUpperCase();
@@ -166,6 +222,8 @@ const BindPageContent = ({ expiresAt }: BindPageContentProps) => {
     setLookupError(null);
     setEnrollment(null);
     setCandidates([]);
+    setBindTarget("");
+    setConfirmBindOpen(false);
     try {
       const response = await connectUnary({ signal: controller.signal }, (signal, timeoutMs) =>
         connectClients.enrollmentAdmin.getPendingEnrollment(
@@ -230,7 +288,7 @@ const BindPageContent = ({ expiresAt }: BindPageContentProps) => {
   }, []);
 
   const approveNew = async () => {
-    if (!enrollment) return;
+    if (!enrollment || requestedAgentId) return;
     if (Date.now() >= expiresAt) {
       toast.error("绑定小票已过期，请重新登录");
       navigate(bindLoginPath(location.pathname, location.search, location.hash), { replace: true });
@@ -273,7 +331,8 @@ const BindPageContent = ({ expiresAt }: BindPageContentProps) => {
   };
 
   const approveBind = async () => {
-    if (!enrollment || !bindTarget) return;
+    const target = requestedAgentId || bindTarget;
+    if (!enrollment || !target || (requestedAgentId && !requestedNode)) return;
     if (Date.now() >= expiresAt) {
       toast.error("绑定小票已过期，请重新登录");
       navigate(bindLoginPath(location.pathname, location.search, location.hash), { replace: true });
@@ -287,13 +346,13 @@ const BindPageContent = ({ expiresAt }: BindPageContentProps) => {
         connectClients.enrollmentAdmin.approveEnrollment(
           {
             userCode: code,
-            target: { case: "existingAgentId", value: bindTarget },
+            target: { case: "existingAgentId", value: target },
           },
           { signal, timeoutMs },
         ),
       );
       toast.success("已成功绑定到已有机器");
-      setApprovedAgent(response.agentId || bindTarget);
+      setApprovedAgent(response.agentId || target);
     } catch (err) {
       const failure = describeBindError(err, "绑定失败");
       toast.error(failure.message);
@@ -345,10 +404,7 @@ const BindPageContent = ({ expiresAt }: BindPageContentProps) => {
             {panelKeys === undefined ? <Text size="2" role="status">正在读取面板签名公钥…</Text> : panelKeys.length === 0 ? (
               <Text size="2" color="orange" role="status">暂时无法读取有效的面板签名公钥。绑定审批已完成。</Text>
             ) : panelKeys.map((key) => (
-              <div key={key.keyId} className="rounded bg-[var(--gray-a3)] p-3 font-mono text-xs break-all">
-                <div>Panel signing key ID: {key.keyId}</div>
-                <div>Panel Ed25519 public key (base64): {btoa(String.fromCharCode(...key.value))}</div>
-              </div>
+              <PanelSigningKey key={`${key.algorithm}:${key.keyId}`} signingKey={key} />
             ))}
             <Button variant="soft" onClick={() => navigate("/admin/servers")}>返回服务器管理</Button>
           </Flex>
@@ -460,6 +516,9 @@ const BindPageContent = ({ expiresAt }: BindPageContentProps) => {
                 </div>
               </Flex>
             )}
+            {requestedAlgorithm ? (
+              <Text size="2">Agent 签名算法 <code>{signingAlgorithmName(requestedAlgorithm)}</code></Text>
+            ) : null}
 
             <Callout.Root color="blue" size="1">
               <Callout.Icon><ShieldAlert size={14} /></Callout.Icon>
@@ -478,7 +537,7 @@ const BindPageContent = ({ expiresAt }: BindPageContentProps) => {
       )}
 
       {/* ── action: new machine ── */}
-      {enrollment && isPending && (
+      {enrollment && isPending && !requestedAgentId && (
         <Card>
           <Flex direction="column" gap="3" p="4">
             <Flex align="center" gap="2">
@@ -527,7 +586,20 @@ const BindPageContent = ({ expiresAt }: BindPageContentProps) => {
       )}
 
       {/* ── action: bind to existing ── */}
-      {enrollment && isPending && (
+      {isPending && requestedAgentId && (
+        <Card>
+          <Flex direction="column" gap="3" p="4">
+            <Text size="3" weight="bold">迁移到指定节点</Text>
+            <Text size="2">{requestedNode?.name || "目标节点未找到"}</Text>
+            <code className="break-all text-xs">{requestedAgentId}</code>
+            <Flex gap="2" justify="end">
+              <Button color="red" variant="soft" onClick={() => void deny()} disabled={approving}>拒绝申请</Button>
+              <Button onClick={() => setConfirmBindOpen(true)} disabled={approving || !requestedNode}>核对并绑定</Button>
+            </Flex>
+          </Flex>
+        </Card>
+      )}
+      {enrollment && isPending && !requestedAgentId && (
         <Card>
           <Flex direction="column" gap="3" p="4">
             <Flex align="center" gap="2">
@@ -604,6 +676,7 @@ const BindPageContent = ({ expiresAt }: BindPageContentProps) => {
           <Dialog.Description size="2" color="gray">
             绑定操作会将目标机器的历史记录及权限授予当前申请设备。请确认设备信息和目标机器无误。
           </Dialog.Description>
+          {requestedNode && <Text as="p" size="2" mt="2">{requestedNode.name} · <code>{requestedAgentId}</code></Text>}
           <Flex gap="2" justify="end" mt="4">
             <Dialog.Close>
               <Button variant="soft" color="gray">取消</Button>
