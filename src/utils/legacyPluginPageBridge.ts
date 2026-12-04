@@ -45,7 +45,8 @@ export function useLegacyPluginPageBridge(short: string | null, file: string | n
         if (http) {
           if (typeof http.method !== "string" || http.method.length > 8 ||
               typeof http.target !== "string" || http.target.length > 8192 ||
-              typeof http.body !== "string" || http.body.length > 120_000) {
+              typeof http.bodyBase64 !== "string" || http.bodyBase64.length > 109_228 ||
+              typeof http.contentType !== "string" || http.contentType.length > 512) {
             fail(400, "Invalid plugin page request");
             return;
           }
@@ -57,7 +58,7 @@ export function useLegacyPluginPageBridge(short: string | null, file: string | n
         let response: unknown;
         try {
           const operation = http
-            ? { http: { method: http.method, target: http.target, body: http.body } }
+            ? { http: { method: http.method, target: http.target, bodyBase64: http.bodyBase64, contentType: http.contentType } }
             : { request: JSON.parse(data.body) as unknown };
           const result = await fetch("/api/admin/plugin-page/bridge", {
             method: "POST",
