@@ -1238,6 +1238,8 @@
       "description": "Select each Agent this plugin may use. Each Agent also requires local approval for this package and an active sandbox.",
       "approved": "Locally approved",
       "approval_required": "Local approval required",
+      "command_help": "Run each applicable command over direct SSH on the selected Agent. For a custom service, replace the default manifest path.",
+      "copy_failed": "Clipboard unavailable. Select and copy the command.",
       "task_unsupported": "Task unsupported by this Agent",
       "root_required": "Linux root required",
       "host_setup_required": "Host setup required",

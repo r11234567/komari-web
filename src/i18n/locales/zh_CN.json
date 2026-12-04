@@ -1238,6 +1238,8 @@
       "description": "逐个选择插件可以使用的 Agent。每台 Agent 都需要为当前插件包完成本机授权，并具有可运行的沙箱。",
       "approved": "已本机授权",
       "approval_required": "需要本机授权",
+      "command_help": "用直连 SSH 登录所选 Agent，再执行对应命令。自定义服务请替换默认清单路径。",
+      "copy_failed": "无法访问剪贴板，请选中命令手动复制。",
       "task_unsupported": "此 Agent 不支持该任务",
       "root_required": "需要 Linux root Agent",
       "host_setup_required": "需要完成本机安装配置",

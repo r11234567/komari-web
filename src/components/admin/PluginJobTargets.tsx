@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
-import { Badge, Button, Checkbox, Dialog, Flex, ScrollArea, Text } from "@radix-ui/themes";
+import { Badge, Button, Checkbox, Code, Dialog, Flex, ScrollArea, Text } from "@radix-ui/themes";
 import { Availability, type GetPluginJobTargetsResponse } from "@komari/proto/komari/pluginjob/v1/pluginjob_pb";
 import { useTranslation } from "react-i18next";
+import { toast } from "sonner";
 import { connectClients } from "@/api/connect/client";
 import SensitiveActionDialog, { type SensitiveAction } from "@/components/SensitiveActionDialog";
 
@@ -37,6 +38,16 @@ export function PluginJobTargets({ short }: { short: string }) {
 
   const previous = snapshot?.targets.filter((target) => target.selected).map((target) => target.agentId) ?? [];
   const changed = selected.length !== previous.length || selected.some((id) => !previous.includes(id));
+  const pendingTasks = [...new Set(snapshot?.targets
+    .filter((target) => selected.includes(target.agentId))
+    .flatMap((target) => target.tasks.filter((task) => task.availability === Availability.READY && !task.locallyApproved))
+    .map((task) => task.task))];
+  const commands = snapshot && /^[a-f0-9]{64}$/.test(snapshot.packageSha256) && /^[A-Za-z0-9_-]{1,64}$/.test(short)
+    ? pendingTasks.filter((task) => /^[A-Za-z0-9_.-]{1,64}$/.test(task)).map((task) => ({
+      task,
+      command: `sudo komari-host authorize-plugin-job --manifest /etc/komari/services/komari-agent.json --plugin ${short} --sha256 ${snapshot.packageSha256} --task ${task}`,
+    }))
+    : [];
 
   const taskStatus = (availability: Availability, approved: boolean) => {
     switch (availability) {
@@ -141,6 +152,20 @@ export function PluginJobTargets({ short }: { short: string }) {
                 {snapshot.targets.length === 0 && <Text size="2" color="gray">{t("plugin.agent_targets.empty", "No Agents are registered.")}</Text>}
               </Flex>
             </ScrollArea>
+            {commands.length > 0 && <Flex direction="column" gap="2">
+              <Text size="2">{t("plugin.agent_targets.command_help")}</Text>
+              {commands.map(({ task, command }) => <Flex direction="column" align="start" gap="1" key={task}>
+                <Code size="1" style={{ overflowWrap: "anywhere", userSelect: "all" }}>{command}</Code>
+                <Button size="1" variant="soft" aria-label={`${t("common.copy")} ${task}`} onClick={async () => {
+                  try {
+                    await navigator.clipboard.writeText(command);
+                    toast.success(t("rescue.copied"));
+                  } catch {
+                    toast.error(t("plugin.agent_targets.copy_failed"));
+                  }
+                }}>{t("common.copy")}</Button>
+              </Flex>)}
+            </Flex>}
           </>}
           <Flex justify="between" gap="2" wrap="wrap">
             <Button variant="ghost" disabled={loading || !!approval} onClick={() => setRefresh((current) => current + 1)}>{t("common.refresh")}</Button>
