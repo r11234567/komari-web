@@ -1,4 +1,4 @@
-import { Box, Button, Callout, Flex } from "@radix-ui/themes";
+import { Box, Callout } from "@radix-ui/themes";
 import { useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { buildPluginPageSrc } from "@/utils/pluginPage";
@@ -21,15 +21,6 @@ export default function PluginPage() {
   }
   return (
     <Box className="km-page-admin-plugin h-full min-h-[calc(100vh-96px)]">
-      {short === "komari-daily-weekly-reports" && file === "reports.html" && (
-        <Flex justify="end" p="3">
-          <Button asChild variant="soft">
-            <a href="/api/plugins/komari-daily-weekly-reports/export" download>
-              {t("plugin.download_reports_backup", "Download reports backup")}
-            </a>
-          </Button>
-        </Flex>
-      )}
       {nonce && (
         <iframe
           ref={iframe}

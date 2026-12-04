@@ -25,18 +25,34 @@ export function useLegacyPluginPageBridge(short: string | null, file: string | n
       if (port || event.origin !== "null" || event.source !== iframe.current?.contentWindow ||
           message?.type !== "komari:v1-page-ready" || message.nonce !== nonce ||
           typeof message.generation !== "string" || !/^[1-9][0-9]{0,19}$/.test(message.generation) ||
-          typeof message.token !== "string" || !/^[A-Z2-7]{26}$/.test(message.token)) return;
+          typeof message.token !== "string" || !/^[0-9]{10}\.[A-Z2-7]{26}\.[A-Za-z0-9_-]{43}$/.test(message.token)) return;
       const channel = new MessageChannel();
       port = channel.port1;
       port.onmessage = async ({ data }) => {
         const id = data?.id;
-        if (!Number.isSafeInteger(id) || inFlight >= 8) return;
+        if (!Number.isSafeInteger(id)) return;
         const http = data.http;
+        const fail = (status: number, message: string) => {
+          if (controller.signal.aborted) return;
+          channel.port1.postMessage({ id, response: http
+            ? { status, bodyBase64: btoa(JSON.stringify({ error: message })), contentType: "application/json" }
+            : { jsonrpc: "2.0", id, error: { code: -32000, message } } });
+        };
+        if (inFlight >= 8) {
+          fail(429, "Too many plugin page requests");
+          return;
+        }
         if (http) {
           if (typeof http.method !== "string" || http.method.length > 8 ||
               typeof http.target !== "string" || http.target.length > 8192 ||
-              typeof http.body !== "string" || http.body.length > 120_000) return;
-        } else if (typeof data.body !== "string" || data.body.length > 120_000) return;
+              typeof http.body !== "string" || http.body.length > 120_000) {
+            fail(400, "Invalid plugin page request");
+            return;
+          }
+        } else if (typeof data.body !== "string" || data.body.length > 120_000) {
+          fail(400, "Invalid plugin page request");
+          return;
+        }
         inFlight += 1;
         let response: unknown;
         try {
@@ -51,18 +67,14 @@ export function useLegacyPluginPageBridge(short: string | null, file: string | n
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ short, file, generation: message.generation, token: message.token, ...operation }),
           });
-          if (http) {
-            const body = result.headers.get("Content-Type")?.startsWith("application/json") ? await result.text() : "{}";
-            response = { status: result.status, body };
-          } else {
-            if (!result.ok) throw new Error("Plugin page bridge unavailable");
-            response = await result.json();
+          if (!result.ok) {
+            fail(result.status, "Plugin page bridge rejected the request");
+            return;
           }
+          response = await result.json();
         } catch {
-          const message = "Plugin page bridge unavailable";
-          response = http
-            ? { status: 502, body: JSON.stringify({ error: message }) }
-            : { jsonrpc: "2.0", id, error: { code: -32000, message } };
+          fail(502, "Plugin page bridge unavailable");
+          return;
         } finally {
           inFlight -= 1;
         }
