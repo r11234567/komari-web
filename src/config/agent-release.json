@@ -1,7 +1,7 @@
 {
-  "tag": "1.2.98",
-  "sha": "e300260a6b08399bc2958f8186dbc40aa90ba35c",
-  "unixInstallerSHA256": "add86b1237546c1bafc9a6bb9655938f13f4269f7866f67948be34b20dee65d1",
-  "windowsInstallerSHA256": "b158cee2521eccc2f878619028cc22aff219d572ae6167e5e055a7af5c7d5815",
+  "tag": "1.2.99",
+  "sha": "427b34e226e51231f9627289c9ae5e6af9c68322",
+  "unixInstallerSHA256": "7aaa45101e298d48e61cfa7f0e4469dd5331ff3e14268a49375402024455a289",
+  "windowsInstallerSHA256": "9691dbaf4775998c48f35cc7191470cee71dcd5a0f6c524ee74370f8a98ec91e",
   "qgaAvailable": true
 }
