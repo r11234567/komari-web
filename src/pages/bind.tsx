@@ -146,7 +146,8 @@ const BindPageContent = ({ expiresAt }: BindPageContentProps) => {
         if (controller.signal.aborted) return;
         const now = Date.now();
         setPanelKeys(signingKeys.filter((key) =>
-          key.algorithm === SignatureAlgorithm.ED25519 && key.keyId && key.value.length === 32 &&
+          ((key.algorithm === SignatureAlgorithm.ED25519 && key.value.length === 32) ||
+            (key.algorithm === SignatureAlgorithm.MLDSA65 && key.value.length === 1952)) && key.keyId &&
           (!key.notBefore || timestampDate(key.notBefore).getTime() <= now) &&
           (!key.notAfter || timestampDate(key.notAfter).getTime() > now),
         ));
@@ -347,7 +348,7 @@ const BindPageContent = ({ expiresAt }: BindPageContentProps) => {
             ) : panelKeys.map((key) => (
               <div key={key.keyId} className="rounded bg-[var(--gray-a3)] p-3 font-mono text-xs break-all">
                 <div>Panel signing key ID: {key.keyId}</div>
-                <div>Panel Ed25519 public key (base64): {btoa(String.fromCharCode(...key.value))}</div>
+                <div>Panel {key.algorithm === SignatureAlgorithm.MLDSA65 ? "ML-DSA-65" : "Ed25519"} public key (base64): {btoa(String.fromCharCode(...key.value))}</div>
               </div>
             ))}
             <Button variant="soft" onClick={() => navigate("/admin/servers")}>返回服务器管理</Button>
