@@ -1250,6 +1250,13 @@
     "saving_and_reloading": "Saving and reloading...",
     "save_and_reload": "Save and reload",
     "package_review": {
+      "data_access": {
+        "privateMonitoring": "Read monitoring data on private sites",
+        "publicAddresses": "Read full public node addresses",
+        "package_scope": "These permissions apply to this package SHA-256. Both are required to read full public addresses on a private site.",
+        "authorize": "Allow {{name}} to use “{{capability}}”",
+        "revoke": "Revoke “{{capability}}” for {{name}}"
+      },
       "updated": "Plugin updated",
       "apply_update": "Apply update",
       "history": "Approvals",

@@ -1250,6 +1250,13 @@
     "save_and_reload": "保存并重载",
     "saving_and_reloading": "保存并重载中...",
     "package_review": {
+      "data_access": {
+        "privateMonitoring": "读取私密站点的监控数据",
+        "publicAddresses": "读取节点的完整公网地址",
+        "package_scope": "授权仅适用于此包的 SHA-256。在私密站点读取完整公网地址需要同时开启两项授权。",
+        "authorize": "允许 {{name}}「{{capability}}」",
+        "revoke": "撤销 {{name}} 的「{{capability}}」权限"
+      },
       "updated": "插件已更新",
       "apply_update": "应用更新",
       "history": "授权记录",

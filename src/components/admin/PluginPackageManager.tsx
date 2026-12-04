@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { Badge, Button, Card, Dialog, Flex, Text } from "@radix-ui/themes";
-import type { PluginPackage } from "@komari/proto/komari/plugin/v1/plugin_pb";
+import { Badge, Button, Card, Dialog, Flex, Switch, Text } from "@radix-ui/themes";
+import type { LegacyPluginDataAccess, PluginPackage } from "@komari/proto/komari/plugin/v1/plugin_pb";
 import { connectClients } from "@/api/connect/client";
 import SensitiveActionDialog, { type SensitiveAction } from "@/components/SensitiveActionDialog";
 import ConfirmActionDialog, { type ConfirmAction } from "@/components/ConfirmActionDialog";
@@ -50,6 +50,34 @@ export default function PluginPackageManager({ short, compact = false, refreshKe
       title: t("plugin.package_review.authorize_title", { name: input.shortName, version: review.plugin!.version }),
       execute: (authorizationToken, signal) => execute(signal, authorizationToken) });
   };
+  const changeDataAccess = (review: PluginPackage, field: "privateMonitoring" | "publicAddresses", enabled: boolean) => {
+    if (!review.legacyDataAccess || !review.plugin) return;
+    const { shortName } = review.plugin;
+    const access: LegacyPluginDataAccess = { ...review.legacyDataAccess, [field]: enabled };
+    const execute = async (signal: AbortSignal, authorizationToken?: string) => {
+      await connectClients.plugin.setLegacyPluginDataAccess({
+        shortName, digest: review.digest, access,
+        twoFactor: authorizationToken ? { authorizationToken } : undefined,
+      }, { signal });
+      if (!signal.aborted) await reload(signal);
+    };
+    const label = t(`plugin.package_review.data_access.${field}`);
+    if (enabled) {
+      setAction({
+        action: "plugin-data:set-access",
+        targets: [shortName, review.digest, String(access.revision), String(access.privateMonitoring), String(access.publicAddresses)],
+        title: t("plugin.package_review.data_access.authorize", { name: shortName, capability: label }),
+        execute: (token, signal) => execute(signal, token),
+      });
+      return;
+    }
+    setConfirmation({
+      title: t("plugin.package_review.data_access.revoke", { name: shortName, capability: label }),
+      description: t("plugin.package_review.data_access.package_scope"),
+      label: t("plugin.package_review.revoke"),
+      execute: (signal) => execute(signal),
+    });
+  };
   const visible = reviews.filter(review => review.plugin && (!short || review.plugin.shortName === short));
   const content = <Flex direction="column" gap="2">
     <Flex justify="end"><Button size="1" variant="ghost" disabled={busy} onClick={() => void reload()}>{t("common.refresh")}</Button></Flex>
@@ -85,6 +113,18 @@ export default function PluginPackageManager({ short, compact = false, refreshKe
             })}
             <Text size="1" color="gray">{t("plugin.package_review.defaults")}</Text>
           </Flex></details>
+          {review.legacyDataAccess && <Flex direction="column" gap="2">
+            <Text size="1" color="gray">{t("plugin.package_review.data_access.package_scope")}</Text>
+            {(["privateMonitoring", "publicAddresses"] as const).map(field => (
+              <Flex key={field} asChild align="center" gap="2">
+                <label>
+                  <Switch size="1" checked={review.legacyDataAccess?.[field]} disabled={busy}
+                    onCheckedChange={checked => changeDataAccess(review, field, checked)} />
+                  <Text size="2">{t(`plugin.package_review.data_access.${field}`)}</Text>
+                </label>
+              </Flex>
+            ))}
+          </Flex>}
         </Flex></Card>;
       })}
     </Flex>

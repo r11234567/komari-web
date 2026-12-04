@@ -38,14 +38,14 @@ export function PluginJobTargets({ short }: { short: string }) {
 
   const previous = snapshot?.targets.filter((target) => target.selected).map((target) => target.agentId) ?? [];
   const changed = selected.length !== previous.length || selected.some((id) => !previous.includes(id));
-  const pendingTasks = [...new Set(snapshot?.targets
+  const pendingTasks = new Map(snapshot?.targets
     .filter((target) => selected.includes(target.agentId))
     .flatMap((target) => target.tasks.filter((task) => task.availability === Availability.READY && !task.locallyApproved))
-    .map((task) => task.task))];
+    .map((task) => [`${task.task}@${task.version}`, task] as const));
   const commands = snapshot && /^[a-f0-9]{64}$/.test(snapshot.packageSha256) && /^[A-Za-z0-9_-]{1,64}$/.test(short)
-    ? pendingTasks.filter((task) => /^[A-Za-z0-9_.-]{1,64}$/.test(task)).map((task) => ({
-      task,
-      command: `sudo komari-host authorize-plugin-job --manifest /etc/komari/services/komari-agent.json --plugin ${short} --sha256 ${snapshot.packageSha256} --task ${task}`,
+    ? [...pendingTasks].filter(([, task]) => /^[A-Za-z0-9_.-]{1,96}$/.test(task.task) && task.version > 0).map(([key, task]) => ({
+      task: key,
+      command: `sudo komari-host authorize-plugin-job --manifest /etc/komari/services/komari-agent.json --plugin ${short} --sha256 ${snapshot.packageSha256} --task ${task.task} --version ${task.version}`,
     }))
     : [];
 
@@ -134,7 +134,7 @@ export function PluginJobTargets({ short }: { short: string }) {
                       </Flex>
                       <Flex direction="column" gap="1" align="end">
                         {target.tasks.length > 0 ? target.tasks.map((task) => (
-                          <Flex key={task.task} align="center" gap="1" wrap="wrap" justify="end">
+                          <Flex key={`${task.task}@${task.version}`} align="center" gap="1" wrap="wrap" justify="end">
                             <Text size="1" color="gray">{task.task} · v{task.version}</Text>
                             <Badge variant="soft" color={task.locallyApproved ? "green" : "gray"}>
                               {taskStatus(task.availability, task.locallyApproved)}
