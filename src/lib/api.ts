@@ -84,16 +84,18 @@ export async function getSettings(): Promise<SettingsResponse> {
  */
 export async function updateSettings(
   settings: Partial<SettingsResponse>,
-  proof?: { token: string; signal: AbortSignal },
+  proof?: { token: string; signal: AbortSignal } | { passkeySetupPassword: string; signal?: AbortSignal },
 ): Promise<void> {
   const response = await fetch("/api/admin/settings", {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      ...(proof && { [credentialHeader]: proof.token }),
+      ...(proof && "token" in proof && { [credentialHeader]: proof.token }),
     },
     signal: proof?.signal,
-    body: JSON.stringify(settings),
+    body: JSON.stringify(proof && "passkeySetupPassword" in proof
+      ? { ...settings, passkey_setup_password: proof.passkeySetupPassword }
+      : settings),
   });
 
   if (!response.ok) {
@@ -118,7 +120,7 @@ export async function updateSettings(
 export async function updateSettingsWithToast(
   settings: Partial<SettingsResponse>,
   t: (key: string) => string,
-  proof?: { token: string; signal: AbortSignal },
+  proof?: Parameters<typeof updateSettings>[1],
 ): Promise<void> {
   try {
     await updateSettings(settings, proof);

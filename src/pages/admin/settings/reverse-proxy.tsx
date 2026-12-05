@@ -8,6 +8,7 @@ import {
 } from "@/components/admin/SettingCard";
 import { updateSettingsWithToast, useSettings } from "@/lib/api";
 import { useSensitiveSetting } from "@/hooks/useSensitiveSetting";
+import { useAccount } from "@/contexts/AccountContext";
 import { listAdminPlugins } from "@/api/connect/admin";
 import { resolveI18nText } from "@/utils/i18nText";
 import {
@@ -192,8 +193,28 @@ function AgentTransportSetting() {
 function SyncedPasskeySetting() {
   const { t } = useTranslation();
   const { settings, loading } = useSettings();
+  const { account } = useAccount();
   const action = useSensitiveSetting();
+  const [pendingValue, setPendingValue] = React.useState<boolean>();
+  const [password, setPassword] = React.useState("");
+  const [saving, setSaving] = React.useState(false);
   const label = t("settings.reverse_proxy.passkey_allow_synced", "允许同步型 Passkey");
+
+  async function confirmSetup(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (pendingValue === undefined || !password || saving) return;
+    setSaving(true);
+    try {
+      await updateSettingsWithToast({ passkey_allow_synced: pendingValue }, t, { passkeySetupPassword: password });
+      setPendingValue(undefined);
+    } catch {
+      // The settings helper displays the verification error.
+    } finally {
+      setPassword("");
+      setSaving(false);
+    }
+  }
+
   return (
     <SettingCard
       title={label}
@@ -203,11 +224,32 @@ function SyncedPasskeySetting() {
         <Switch
           aria-label={label}
           checked={settings.passkey_allow_synced === true}
-          disabled={loading || !!action.request}
-          onCheckedChange={(value) => action.save("passkey_allow_synced", value, label)}
+          disabled={loading || !!action.request || pendingValue !== undefined}
+          onCheckedChange={(value) => {
+            if (account?.passkey_synced_password_confirmation) {
+              setPendingValue(value);
+              return;
+            }
+            action.save("passkey_allow_synced", value, label);
+          }}
         />
       </SettingCard.Action>
       <SensitiveActionDialog request={action.request} onClose={action.close} />
+      <Dialog.Root open={pendingValue !== undefined} onOpenChange={(open) => { if (!open && !saving) { setPendingValue(undefined); setPassword(""); } }}>
+        <Dialog.Content maxWidth="440px">
+          <Dialog.Title>{label}</Dialog.Title>
+          <Dialog.Description>{t("settings.reverse_proxy.passkey_setup_confirm", "Confirm your current password to change the synced passkey setting before registering your first key.")}</Dialog.Description>
+          <form onSubmit={(event) => void confirmSetup(event)}>
+            <Flex direction="column" gap="3" mt="3">
+              <TextField.Root type="password" autoComplete="current-password" aria-label={t("login.password")} value={password} onChange={(event) => setPassword(event.target.value)} disabled={saving} />
+              <Flex gap="2" justify="end">
+                <Button type="button" variant="soft" onClick={() => { setPendingValue(undefined); setPassword(""); }} disabled={saving}>{t("common.cancel")}</Button>
+                <Button type="submit" disabled={!password || saving}>{t("common.confirm", "Confirm")}</Button>
+              </Flex>
+            </Flex>
+          </form>
+        </Dialog.Content>
+      </Dialog.Root>
     </SettingCard>
   );
 }
