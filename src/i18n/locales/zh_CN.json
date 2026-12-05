@@ -1236,6 +1236,8 @@
     "sandbox_status_unavailable": "暂时无法获取插件沙箱状态。",
     "legacy_egress": "旧版私网全局开关已停用，请分别批准每个插件所需的目标。",
     "page_renewal_failed": "插件页面会话续期失败。请先复制未保存的内容，再刷新此页面。",
+    "page_renewal_retry": "插件页面暂时无法连接面板，表单仍在。恢复连接后可以再次保存。",
+    "page_retry_connection": "重新连接",
     "upgrade_review_required": "以下插件在升级时已停用，需要重新审批：{{plugins}}。",
     "egress": {
       "title": "私网访问",
@@ -1260,6 +1262,7 @@
       "batch_command": "使用新版 komari-host，一次确认此节点的这些任务",
       "service_name": "Agent 的 systemd 服务名",
       "setup_help": "先确认节点已安装 Rescue helper，再通过 SSH 执行沙箱配置命令。",
+      "media_unlock_setup": "请更新节点的 Agent 和 komari-host，安装已验证的探针、配置出站域名，并确认 Bubblewrap 支持 --ro-bind-fd。32 位 ARM 节点按 CPU 添加 --arm 5、6 或 7。",
       "copy_failed": "无法访问剪贴板，请选中命令手动复制。",
       "task_unsupported": "此 Agent 不支持该任务",
       "root_required": "需要 Linux root Agent",

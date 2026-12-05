@@ -10,6 +10,9 @@ import { quotePosixPath } from "@/utils/deploymentObservation";
 const needsSandboxSetup = (availability: Availability) =>
   availability === Availability.HOST_SETUP_REQUIRED || availability === Availability.SANDBOX_UNAVAILABLE;
 
+const needsMediaUnlockSetup = (task: { task: string; availability: Availability }) =>
+  task.task === "mediaUnlock.probe" && task.availability === Availability.TASK_UNSUPPORTED;
+
 export function PluginJobTargets({ short }: { short: string }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
@@ -65,7 +68,8 @@ export function PluginJobTargets({ short }: { short: string }) {
   const changed = selected.length !== previous.length || selected.some((id) => !previous.includes(id));
   const commandTargets = snapshot?.targets.filter(target => selected.includes(target.agentId) &&
     (needsSandboxSetup(target.availability) || target.tasks.some(task =>
-      needsSandboxSetup(task.availability) || task.availability === Availability.READY && !task.locallyApproved))) ?? [];
+      needsSandboxSetup(task.availability) || needsMediaUnlockSetup(task) ||
+      task.availability === Availability.READY && !task.locallyApproved))) ?? [];
   const target = commandTargets.find(target => target.agentId === commandAgent) ?? commandTargets[0];
   const targetId = target?.agentId;
   useEffect(() => {
@@ -90,6 +94,11 @@ export function PluginJobTargets({ short }: { short: string }) {
   const manifest = observed?.path ?? (validService ? `/etc/komari/services/${service}.json` : undefined);
   const needsSetup = target && (needsSandboxSetup(target.availability) ||
     target.tasks.some(task => needsSandboxSetup(task.availability)));
+  const needsMediaSetup = target?.tasks.some(needsMediaUnlockSetup);
+  const setupCommands = !manifest ? [] : [
+    ...(needsSetup ? [{ task: "setup-plugin-sandbox", command: `sudo komari-host setup-plugin-sandbox --manifest ${manifest}` }] : []),
+    ...(needsMediaSetup ? [{ task: "install-media-unlock", command: `sudo komari-host install-media-unlock --manifest ${manifest}` }] : []),
+  ];
   const commands = snapshot && target && manifest && /^[a-f0-9]{64}$/.test(snapshot.packageSha256) && /^[A-Za-z0-9_-]{1,64}$/.test(short)
     ? target.tasks.filter(task => task.availability === Availability.READY && !task.locallyApproved &&
       /^[A-Za-z0-9_.-]{1,96}$/.test(task.task) && task.version > 0).map(task => ({
@@ -227,6 +236,7 @@ export function PluginJobTargets({ short }: { short: string }) {
                 }))} placeholder="komari-agent" />
               </label>}
               {needsSetup && <Text size="2">{t("plugin.agent_targets.setup_help", "Verify the Rescue helper installation on the node, then run the sandbox setup command over SSH.")}</Text>}
+              {needsMediaSetup && <Text size="2">{t("plugin.agent_targets.media_unlock_setup", "Use an updated Agent and komari-host. Install the verified probe, configure its destination domains, and check that Bubblewrap supports --ro-bind-fd. On 32-bit ARM, add --arm 5, 6 or 7 for the node CPU.")}</Text>}
               {batchCommand && <details>
                 <summary>{t("plugin.agent_targets.batch_command", "Authorize these tasks in one SSH session with the updated komari-host")}</summary>
                 <Code size="1" style={{ overflowWrap: "anywhere", userSelect: "all" }}>{batchCommand}</Code>
@@ -234,7 +244,7 @@ export function PluginJobTargets({ short }: { short: string }) {
                   .then(() => toast.success(t("rescue.copied")))
                   .catch(() => toast.error(t("plugin.agent_targets.copy_failed")))}>{t("common.copy")}</Button>
               </details>}
-              {[...(needsSetup && manifest ? [{ task: "setup-plugin-sandbox", command: `sudo komari-host setup-plugin-sandbox --manifest ${manifest}` }] : []), ...commands].map(({ task, command }) => <Flex direction="column" align="start" gap="1" key={task}>
+              {[...setupCommands, ...commands].map(({ task, command }) => <Flex direction="column" align="start" gap="1" key={task}>
                 <Code size="1" style={{ overflowWrap: "anywhere", userSelect: "all" }}>{command}</Code>
                 <Button size="1" variant="soft" aria-label={`${t("common.copy")} ${task}`} onClick={async () => {
                   try {

@@ -1,4 +1,4 @@
-import { Box, Callout } from "@radix-ui/themes";
+import { Box, Button, Callout } from "@radix-ui/themes";
 import { useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { buildPluginPageSrc } from "@/utils/pluginPage";
@@ -11,7 +11,7 @@ export default function PluginPage() {
   const short = params.get("short");
   const file = params.get("file");
   const src = buildPluginPageSrc("/api/admin/plugin", short, file);
-  const { iframe, nonce, renewalFailed } = useLegacyPluginPageBridge(short, file);
+  const { iframe, nonce, renewalIssue, retryRenewal } = useLegacyPluginPageBridge(short, file);
   if (!src || !short || !file) {
     return (
       <Callout.Root>
@@ -21,8 +21,11 @@ export default function PluginPage() {
   }
   return (
     <Box className="km-page-admin-plugin h-full min-h-[calc(100vh-96px)]">
-      {renewalFailed && <Callout.Root color="orange" role="status">
-        <Callout.Text>{t("plugin.page_renewal_failed", "The plugin page session could not be renewed. Copy any unsaved changes before reloading this page.")}</Callout.Text>
+      {renewalIssue && <Callout.Root color="orange" role="status">
+        <Callout.Text>{renewalIssue.expired
+          ? t("plugin.page_renewal_failed", "The plugin page session could not be renewed. Copy any unsaved changes before reloading this page.")
+          : t("plugin.page_renewal_retry", "The plugin page could not reach the panel. Your form is still open. Reconnect and try saving again.")}</Callout.Text>
+        {!renewalIssue.expired && <Button onClick={retryRenewal}>{t("plugin.page_retry_connection", "Reconnect")}</Button>}
       </Callout.Root>}
       {nonce && (
         <iframe

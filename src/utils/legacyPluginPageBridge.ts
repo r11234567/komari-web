@@ -10,7 +10,8 @@ type BridgeReady = {
 export function useLegacyPluginPageBridge(short: string | null, file: string | null) {
   const iframe = useRef<HTMLIFrameElement>(null);
   const [bridge, setBridge] = useState<{ short: string; file: string; nonce: string }>();
-  const [expiredNonce, setExpiredNonce] = useState<string>();
+  const [renewalIssue, setRenewalIssue] = useState<{ nonce: string; expired: boolean }>();
+  const retryRenewal = useRef<() => void>(undefined);
 
   useEffect(() => {
     if (!short || !file || !globalThis.crypto?.getRandomValues) return;
@@ -34,10 +35,17 @@ export function useLegacyPluginPageBridge(short: string | null, file: string | n
       const channel = new MessageChannel();
       port = channel.port1;
       let token = message.token;
-      function scheduleRenewal() {
-        const expires = Number(token.split(".", 1)[0]) * 1000;
-        if (!Number.isFinite(expires)) return;
-        renewal = setTimeout(async () => {
+      let renewing: Promise<boolean> | undefined;
+      let expired = false;
+      function scheduleRenewal(delay: number) {
+        clearTimeout(renewal);
+        renewal = setTimeout(() => { void renew(); }, delay);
+      }
+      function renew(): Promise<boolean> {
+        if (expired || controller.signal.aborted) return Promise.resolve(false);
+        if (renewing) return renewing;
+        clearTimeout(renewal);
+        renewing = (async () => {
           try {
             const result = await fetch("/api/admin/plugin-page/bridge", {
               method: "POST", credentials: "same-origin", redirect: "error",
@@ -46,22 +54,33 @@ export function useLegacyPluginPageBridge(short: string | null, file: string | n
               body: JSON.stringify({ short, file, generation: message.generation, token, renew: true }),
             });
             if (result.status === 401 || result.status === 403) {
-              if (!controller.signal.aborted) setExpiredNonce(nonce);
-              return;
+              expired = true;
+              if (!controller.signal.aborted) setRenewalIssue({ nonce, expired });
+              return false;
             }
             if (!result.ok) throw new Error("Unable to renew plugin page");
-            const response = await result.json() as { token?: unknown };
-            if (typeof response.token !== "string" || !/^[A-Za-z0-9._~-]{1,256}$/.test(response.token)) throw new Error("Invalid renewal");
-            if (!controller.signal.aborted) {
-              token = response.token;
-              scheduleRenewal();
-            }
+            const response = await result.json() as { token?: unknown; expiresInSeconds?: unknown };
+            if (typeof response.token !== "string" || !/^[A-Za-z0-9._~-]{1,256}$/.test(response.token) ||
+                response.token === token) throw new Error("Invalid renewal");
+            if (controller.signal.aborted) return false;
+            token = response.token;
+            const ttl = typeof response.expiresInSeconds === "number" && Number.isFinite(response.expiresInSeconds)
+              ? response.expiresInSeconds : 1800;
+            setRenewalIssue(undefined);
+            scheduleRenewal(Math.max(30, Math.min(1500, ttl - 300)) * 1000);
+            return true;
           } catch {
-            if (!controller.signal.aborted) setExpiredNonce(nonce);
+            if (!controller.signal.aborted) {
+              setRenewalIssue({ nonce, expired: false });
+              scheduleRenewal(30_000);
+            }
+            return false;
           }
-        }, Math.max(0, Math.min(27 * 60_000, expires - Date.now() - 2 * 60_000)));
+        })().finally(() => { renewing = undefined; });
+        return renewing;
       }
-      scheduleRenewal();
+      retryRenewal.current = () => { void renew(); };
+      scheduleRenewal(25 * 60_000);
       port.onmessage = async ({ data }) => {
         const id = data?.id;
         if (!Number.isSafeInteger(id)) return;
@@ -94,14 +113,25 @@ export function useLegacyPluginPageBridge(short: string | null, file: string | n
           const operation = http
             ? { http: { method: http.method, target: http.target, bodyBase64: http.bodyBase64, contentType: http.contentType } }
             : { request: JSON.parse(data.body) as unknown };
-          const result = await fetch("/api/admin/plugin-page/bridge", {
+          const send = (sessionToken: string) => fetch("/api/admin/plugin-page/bridge", {
             method: "POST",
             credentials: "same-origin",
             redirect: "error",
             signal: controller.signal,
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ short, file, generation: message.generation, token, ...operation }),
+            body: JSON.stringify({ short, file, generation: message.generation, token: sessionToken, ...operation }),
           });
+          const sentToken = token;
+          let result = await send(sentToken);
+          if (result.headers.get("X-Komari-Plugin-Session") === "invalid") {
+            // The server rejected the token before dispatch. Only this response
+            // can be retried safely for writes.
+            if (sentToken !== token || await renew()) result = await send(token);
+            if (result.headers.get("X-Komari-Plugin-Session") === "invalid") {
+              fail(403, "Plugin page session unavailable. Use the session notice above the page.");
+              return;
+            }
+          }
           if (!result.ok) {
             fail(result.status, "Plugin page bridge rejected the request");
             return;
@@ -124,10 +154,12 @@ export function useLegacyPluginPageBridge(short: string | null, file: string | n
       window.removeEventListener("message", connect);
       controller.abort();
       clearTimeout(renewal);
+      retryRenewal.current = undefined;
       port?.close();
     };
   }, [short, file]);
 
-  return { iframe, nonce: bridge?.short === short && bridge.file === file ? bridge.nonce : undefined,
-    renewalFailed: !!expiredNonce && expiredNonce === bridge?.nonce };
+  const nonce = bridge?.short === short && bridge.file === file ? bridge.nonce : undefined;
+  return { iframe, nonce, renewalIssue: renewalIssue?.nonce === nonce ? renewalIssue : undefined,
+    retryRenewal: () => retryRenewal.current?.() };
 }
