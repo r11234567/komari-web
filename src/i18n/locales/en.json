@@ -1263,7 +1263,7 @@
       "batch_command": "Authorize these tasks in one SSH session with the updated komari-host",
       "service_name": "Agent systemd service name",
       "setup_help": "Verify the Rescue helper installation on the node, then run the sandbox setup command over SSH.",
-      "media_unlock_setup": "Use an updated Agent and komari-host. Install the verified probe, configure its destination domains, and check that Bubblewrap supports --ro-bind-fd. On 32-bit ARM, add --arm 5, 6 or 7 for the node CPU.",
+      "media_unlock_setup": "Use an updated Agent and komari-host. Install the verified probe and check that Bubblewrap supports --ro-bind-fd. Add --preset ai to initialize a missing AI destination policy. On 32-bit ARM, add --arm 5, 6 or 7 for the node CPU.",
       "copy_failed": "Clipboard unavailable. Select and copy the command.",
       "task_unsupported": "Task unsupported by this Agent",
       "root_required": "Linux root required",

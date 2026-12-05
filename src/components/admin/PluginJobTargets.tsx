@@ -236,7 +236,7 @@ export function PluginJobTargets({ short }: { short: string }) {
                 }))} placeholder="komari-agent" />
               </label>}
               {needsSetup && <Text size="2">{t("plugin.agent_targets.setup_help", "Verify the Rescue helper installation on the node, then run the sandbox setup command over SSH.")}</Text>}
-              {needsMediaSetup && <Text size="2">{t("plugin.agent_targets.media_unlock_setup", "Use an updated Agent and komari-host. Install the verified probe, configure its destination domains, and check that Bubblewrap supports --ro-bind-fd. On 32-bit ARM, add --arm 5, 6 or 7 for the node CPU.")}</Text>}
+              {needsMediaSetup && <Text size="2">{t("plugin.agent_targets.media_unlock_setup", "Use an updated Agent and komari-host. Install the verified probe and check that Bubblewrap supports --ro-bind-fd. Add --preset ai to initialize a missing AI destination policy. On 32-bit ARM, add --arm 5, 6 or 7 for the node CPU.")}</Text>}
               {batchCommand && <details>
                 <summary>{t("plugin.agent_targets.batch_command", "Authorize these tasks in one SSH session with the updated komari-host")}</summary>
                 <Code size="1" style={{ overflowWrap: "anywhere", userSelect: "all" }}>{batchCommand}</Code>
