@@ -1234,6 +1234,7 @@
     "market_not_applicable": "Not applicable",
     "sandbox_unavailable": "Server-side plugins cannot start in the current deployment. Check Bubblewrap and the host or container security policy.",
     "sandbox_status_unavailable": "Could not retrieve the plugin sandbox status.",
+    "sandbox_checked_at": "Last checked {{time}}",
     "legacy_egress": "The old global private-network switch has been retired. Approve the destinations each plugin needs.",
     "page_renewal_failed": "The plugin page session could not be renewed. Copy any unsaved changes before reloading this page.",
     "page_renewal_retry": "The plugin page could not reach the panel. Your form is still open. Reconnect and try saving again.",
@@ -1248,12 +1249,16 @@
     "egress": {
       "title": "Private network",
       "help": "Approve an exact TCP host, port and private destination IP for this package.",
+      "destination_help": "Approve a TCP host and port with an exact IP or a private network range for this package.",
+      "destination": "Destination IP or private CIDR",
+      "previous_destinations": "Destinations from the previous package",
+      "approve_selected": "Approve selected destinations",
       "endpoint": "Host and port",
       "ip": "Destination IP",
       "approve_package": "Approve the installed package before adding a network grant.",
       "load_failed": "Could not load the network grants.",
       "save_failed": "Could not update the network grants.",
-      "confirm": "Allow {{plugin}} to connect to {{endpoint}} ({{ip}})"
+      "confirm": "Allow {{plugin}} to connect to {{endpoint}}"
     },
     "agent_targets": {
       "button": "Agent targets",

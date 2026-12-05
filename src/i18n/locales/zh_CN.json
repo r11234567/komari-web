@@ -1234,6 +1234,7 @@
     "market_not_applicable": "不适用",
     "sandbox_unavailable": "当前部署无法启动服务端插件。请检查 Bubblewrap 和宿主机或容器的安全策略。",
     "sandbox_status_unavailable": "暂时无法获取插件沙箱状态。",
+    "sandbox_checked_at": "上次检查时间 {{time}}",
     "legacy_egress": "旧版私网全局开关已停用，请分别批准每个插件所需的目标。",
     "page_renewal_failed": "插件页面会话续期失败。请先复制未保存的内容，再刷新此页面。",
     "page_renewal_retry": "插件页面暂时无法连接面板，表单仍在。恢复连接后可以再次保存。",
@@ -1248,12 +1249,16 @@
     "egress": {
       "title": "私网访问",
       "help": "为当前插件包批准具体的 TCP 主机、端口和私网目标 IP。",
+      "destination_help": "为当前插件包批准 TCP 主机和端口，并指定目标 IP 或私网网段。",
+      "destination": "目标 IP 或私网网段",
+      "previous_destinations": "上一版插件包的出站目标",
+      "approve_selected": "批准所选目标",
       "endpoint": "主机和端口",
       "ip": "目标 IP",
       "approve_package": "先审批已安装的插件包，再添加私网授权。",
       "load_failed": "无法读取私网授权。",
       "save_failed": "无法更新私网授权。",
-      "confirm": "允许 {{plugin}} 访问 {{endpoint}}（{{ip}}）"
+      "confirm": "允许 {{plugin}} 访问 {{endpoint}}"
     },
     "agent_targets": {
       "button": "Agent 目标",

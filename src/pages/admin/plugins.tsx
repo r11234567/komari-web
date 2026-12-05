@@ -77,7 +77,7 @@ export default function PluginsPage() {
     setStatusFilter(value);
   };
   const [loading, setLoading] = useState(true);
-  const [sandbox, setSandbox] = useState<{ ready: boolean; detail: string; docker?: boolean; legacyEgress?: boolean }>();
+  const [sandbox, setSandbox] = useState<{ ready: boolean; detail: string; docker?: boolean; legacyEgress?: boolean; checkedAt?: string }>();
   const [uploading, setUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
   const uploadTaskRef = useRef<ChunkUploadTask | null>(null);
@@ -102,13 +102,14 @@ export default function PluginsPage() {
     }
   }, []);
 
-  const loadSandbox = useCallback(async (signal = AbortSignal.timeout(10_000)) => {
+  const loadSandbox = useCallback(async (signal = AbortSignal.timeout(10_000), refresh = false) => {
     try {
-      const result = await fetch("/api/admin/plugin-sandbox/status", { signal, cache: "no-store" });
+      const result = await fetch(`/api/admin/plugin-sandbox/status${refresh ? "?refresh=1" : ""}`, { signal, cache: "no-store" });
       if (!result.ok) throw new Error(String(result.status));
-      const data = await result.json() as { ready?: unknown; detail?: unknown; docker?: unknown; legacyEgress?: unknown };
+      const data = await result.json() as { ready?: unknown; detail?: unknown; docker?: unknown; legacyEgress?: unknown; checkedAt?: unknown };
       if (typeof data.ready !== "boolean" || typeof data.detail !== "string") throw new Error("Invalid sandbox status");
-      if (!signal.aborted) setSandbox({ ready: data.ready, detail: data.detail, docker: data.docker === true, legacyEgress: data.legacyEgress === true });
+      if (!signal.aborted) setSandbox({ ready: data.ready, detail: data.detail, docker: data.docker === true,
+        legacyEgress: data.legacyEgress === true, checkedAt: typeof data.checkedAt === "string" ? data.checkedAt : undefined });
     } catch {
       if (!signal.aborted || signal.reason instanceof DOMException && signal.reason.name === "TimeoutError") {
         setSandbox({ ready: false, detail: "" });
@@ -271,7 +272,7 @@ export default function PluginsPage() {
             <Upload size={14} />
             {t("plugin.upload", "Upload Plugin")}
           </Button>
-          <Button variant="soft" onClick={() => { void loadList(); void loadSandbox(); }}>
+          <Button variant="soft" onClick={() => { void loadList(); void loadSandbox(undefined, true); }}>
             <RefreshCw size={14} />
             {t("common.refresh", "Refresh")}
           </Button>
@@ -284,6 +285,7 @@ export default function PluginsPage() {
             : t("plugin.sandbox_status_unavailable", "Could not retrieve the plugin sandbox status.")}
         </Callout.Text>
         {sandbox.detail && <Callout.Text style={{ overflowWrap: "anywhere" }}>{sandbox.detail}</Callout.Text>}
+        {sandbox.checkedAt && <Callout.Text>{t("plugin.sandbox_checked_at", "Last checked {{time}}", { time: new Date(sandbox.checkedAt).toLocaleTimeString() })}</Callout.Text>}
         {sandbox.docker && <Callout.Text>
           <a className="underline" href="https://github.com/r11234567/komari/tree/main/deploy/plugin-sandbox" target="_blank" rel="noopener noreferrer">
             {t("plugin.sandbox_docker_guide", "Docker Compose and sandbox setup")}
