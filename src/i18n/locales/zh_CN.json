@@ -1257,6 +1257,7 @@
       "command_agent": "命令对应的 Agent",
       "loading_installation": "正在获取 Agent 安装信息…",
       "reuse_previous_selection": "沿用上一个版本的节点选择",
+      "batch_command": "使用新版 komari-host，一次确认此节点的这些任务",
       "service_name": "Agent 的 systemd 服务名",
       "setup_help": "先确认节点已安装 Rescue helper，再通过 SSH 执行沙箱配置命令。",
       "copy_failed": "无法访问剪贴板，请选中命令手动复制。",

@@ -1257,6 +1257,7 @@
       "command_agent": "Agent for these commands",
       "loading_installation": "Loading Agent installation details…",
       "reuse_previous_selection": "Reuse the previous package’s node selection",
+      "batch_command": "Authorize these tasks in one SSH session with the updated komari-host",
       "service_name": "Agent systemd service name",
       "setup_help": "Verify the Rescue helper installation on the node, then run the sandbox setup command over SSH.",
       "copy_failed": "Clipboard unavailable. Select and copy the command.",

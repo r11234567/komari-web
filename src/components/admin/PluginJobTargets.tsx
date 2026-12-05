@@ -97,6 +97,9 @@ export function PluginJobTargets({ short }: { short: string }) {
       command: `sudo komari-host authorize-plugin-job --manifest ${manifest} --plugin ${short} --sha256 ${snapshot.packageSha256} --task ${task.task} --version ${task.version}`,
     }))
     : [];
+  const batchCommand = commands.length > 1 && snapshot && manifest
+    ? `sudo komari-host authorize-plugin-job --manifest ${manifest} --plugin ${short} --sha256 ${snapshot.packageSha256} ${commands.map(({ task }) => `--task-ref ${task}`).join(" ")}`
+    : undefined;
 
   const taskStatus = (availability: Availability, approved: boolean) => {
     switch (availability) {
@@ -224,6 +227,13 @@ export function PluginJobTargets({ short }: { short: string }) {
                 }))} placeholder="komari-agent" />
               </label>}
               {needsSetup && <Text size="2">{t("plugin.agent_targets.setup_help", "Verify the Rescue helper installation on the node, then run the sandbox setup command over SSH.")}</Text>}
+              {batchCommand && <details>
+                <summary>{t("plugin.agent_targets.batch_command", "Authorize these tasks in one SSH session with the updated komari-host")}</summary>
+                <Code size="1" style={{ overflowWrap: "anywhere", userSelect: "all" }}>{batchCommand}</Code>
+                <Button size="1" variant="soft" onClick={() => void navigator.clipboard.writeText(batchCommand)
+                  .then(() => toast.success(t("rescue.copied")))
+                  .catch(() => toast.error(t("plugin.agent_targets.copy_failed")))}>{t("common.copy")}</Button>
+              </details>}
               {[...(needsSetup && manifest ? [{ task: "setup-plugin-sandbox", command: `sudo komari-host setup-plugin-sandbox --manifest ${manifest}` }] : []), ...commands].map(({ task, command }) => <Flex direction="column" align="start" gap="1" key={task}>
                 <Code size="1" style={{ overflowWrap: "anywhere", userSelect: "all" }}>{command}</Code>
                 <Button size="1" variant="soft" aria-label={`${t("common.copy")} ${task}`} onClick={async () => {
