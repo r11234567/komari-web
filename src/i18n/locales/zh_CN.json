@@ -1239,6 +1239,11 @@
     "page_renewal_retry": "插件页面暂时无法连接面板，表单仍在。恢复连接后可以再次保存。",
     "page_retry_connection": "重新连接",
     "sandbox_docker_guide": "Docker Compose 和沙箱配置",
+    "permission_overview": {
+      "review_needed": "需要审批安装包",
+      "review_package": "审批安装包",
+      "manage_data": "管理数据权限"
+    },
     "upgrade_review_required": "以下插件在升级时已停用，需要重新审批：{{plugins}}。",
     "egress": {
       "title": "私网访问",

@@ -1239,6 +1239,11 @@
     "page_renewal_retry": "The plugin page could not reach the panel. Your form is still open. Reconnect and try saving again.",
     "page_retry_connection": "Reconnect",
     "sandbox_docker_guide": "Docker Compose and sandbox setup",
+    "permission_overview": {
+      "review_needed": "Package approval required",
+      "review_package": "Review package",
+      "manage_data": "Manage data access"
+    },
     "upgrade_review_required": "These plugins were stopped during the upgrade and need a new approval: {{plugins}}.",
     "egress": {
       "title": "Private network",

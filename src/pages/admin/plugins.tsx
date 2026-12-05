@@ -34,9 +34,11 @@ import PluginPrivateNetwork from "@/components/admin/PluginPrivateNetwork";
 import UploadDialog from "@/components/UploadDialog";
 import { createChunkUploadTask, type ChunkUploadTask } from "@/lib/chunkUpload";
 import { useAdminNavigation } from "@/contexts/AdminNavigationContext";
+import { connectClients } from "@/api/connect/client";
 import { deleteAdminPlugin, getAdminPluginLogs, listAdminPlugins, setAdminPluginEnabled } from "@/api/connect/admin";
 import { resolveI18nText, type I18nText } from "@/utils/i18nText";
 import type { PluginInfo } from "@/types/plugin";
+import type { PluginPackage } from "@komari/proto/komari/plugin/v1/plugin_pb";
 import SensitiveActionDialog, { type SensitiveAction } from "@/components/SensitiveActionDialog";
 
 // 插件是否声明了可编辑配置项（忽略 title 分组项）。
@@ -60,6 +62,7 @@ export default function PluginsPage() {
 
   const [plugins, setPlugins] = useState<PluginInfo[]>([]);
   const [packageRevision, setPackageRevision] = useState(0);
+  const [installedPackages, setInstalledPackages] = useState<Map<string, PluginPackage>>();
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [slideDirection, setSlideDirection] = useState(1);
@@ -121,6 +124,23 @@ export default function PluginsPage() {
     });
     return () => controller.abort(new DOMException("Page unmounted", "AbortError"));
   }, [loadList, loadSandbox]);
+
+  useEffect(() => {
+    if (packageRevision === 0) return;
+    const controller = new AbortController();
+    void connectClients.plugin.listPluginPackages({}, { signal: controller.signal, timeoutMs: 8000 })
+      .then(({ packages }) => {
+        if (controller.signal.aborted) return;
+        const installed = new Map<string, PluginPackage>();
+        for (const review of packages) {
+          if (review.plugin && review.digest === review.currentDigest) installed.set(review.plugin.shortName, review);
+        }
+        setInstalledPackages(installed);
+      }).catch(() => {
+        if (!controller.signal.aborted) setInstalledPackages(undefined);
+      });
+    return () => controller.abort();
+  }, [packageRevision]);
 
   const uploadPlugin = async (file: File) => {
     if (!file.name.endsWith(".zip")) {
@@ -310,95 +330,114 @@ export default function PluginsPage() {
               </Callout.Root>
             ) : (
               <Flex direction="column" gap="3" className="km-plugins-list">
-                {filteredPlugins.map((plugin) => (
-                  <Card key={plugin.short} className="km-plugin-card w-full">
-                    <Flex direction="column" gap="2">
-                      <Flex align="center" justify="between" gap="4">
-                        <Flex align="center" gap="3" className="min-w-0">
-                          <PluginIcon plugin={plugin} size={20} className="h-5 w-5 shrink-0" />
-                          <Flex direction="column" gap="1" className="min-w-0">
-                            <Flex align="center" gap="2" wrap="wrap">
-                              <Text weight="bold">
-                                {displayText(plugin.name) || plugin.short}
-                              </Text>
-                              <Badge color={plugin.running ? "green" : plugin.last_error ? "red" : "gray"}>
-                                {t(`plugin.${pluginStatus(plugin)}`)}
-                              </Badge>
-                              <Text size="2" color="gray">
-                                v{plugin.version}
-                                {displayText(plugin.author)
-                                  ? ` · ${displayText(plugin.author)}`
-                                  : ""}
-                              </Text>
+                {filteredPlugins.map((plugin) => {
+                  const review = installedPackages?.get(plugin.short);
+                  const reviewRequired = review && review.status !== "approved";
+                  const access = review?.status === "approved" ? review.legacyDataAccess : undefined;
+                  return (
+                    <Card key={plugin.short} className="km-plugin-card w-full">
+                      <Flex direction="column" gap="2">
+                        <Flex align="center" justify="between" gap="4">
+                          <Flex align="center" gap="3" className="min-w-0">
+                            <PluginIcon plugin={plugin} size={20} className="h-5 w-5 shrink-0" />
+                            <Flex direction="column" gap="1" className="min-w-0">
+                              <Flex align="center" gap="2" wrap="wrap">
+                                <Text weight="bold">
+                                  {displayText(plugin.name) || plugin.short}
+                                </Text>
+                                <Badge color={plugin.running ? "green" : plugin.last_error ? "red" : "gray"}>
+                                  {t(`plugin.${pluginStatus(plugin)}`)}
+                                </Badge>
+                                <Text size="2" color="gray">
+                                  v{plugin.version}
+                                  {displayText(plugin.author)
+                                    ? ` · ${displayText(plugin.author)}`
+                                    : ""}
+                                </Text>
+                              </Flex>
+                              {displayText(plugin.description) && (
+                                <Text size="2" color="gray" className="truncate">
+                                  {displayText(plugin.description)}
+                                </Text>
+                              )}
                             </Flex>
-                            {displayText(plugin.description) && (
-                              <Text size="2" color="gray" className="truncate">
-                                {displayText(plugin.description)}
-                              </Text>
-                            )}
                           </Flex>
-                        </Flex>
-                        <Flex align="center" gap="3" className="shrink-0">
-                          {hasConfiguration(plugin) && (
+                          <Flex align="center" gap="3" className="shrink-0">
+                            {hasConfiguration(plugin) && (
+                              <Button
+                                size="1"
+                                variant="soft"
+                                onClick={() => setConfigPlugin(plugin)}
+                              >
+                                <Settings2 size={14} />
+                                {t("plugin.config", "Configuration")}
+                              </Button>
+                            )}
+                            {plugin.supports_agent_jobs && (
+                              <PluginJobTargets short={plugin.short} />
+                            )}
+                            <PluginPrivateNetwork short={plugin.short} />
                             <Button
                               size="1"
                               variant="soft"
-                              onClick={() => setConfigPlugin(plugin)}
+                              onClick={() => openLogs(plugin)}
                             >
-                              <Settings2 size={14} />
-                              {t("plugin.config", "Configuration")}
+                              <FileText size={14} />
+                              {t("logs.title", "Logs")}
                             </Button>
-                          )}
-                          {plugin.supports_agent_jobs && (
-                            <PluginJobTargets short={plugin.short} />
-                          )}
-                          <PluginPrivateNetwork short={plugin.short} />
-                          <Button
-                            size="1"
-                            variant="soft"
-                            onClick={() => openLogs(plugin)}
-                          >
-                            <FileText size={14} />
-                            {t("logs.title", "Logs")}
-                          </Button>
-                          <Button
-                            size="1"
-                            variant="ghost"
-                            color="red"
-                            onClick={() => setPluginToDelete(plugin)}
-                            title={t("plugin.delete", "Delete plugin")}
-                            aria-label={t("plugin.delete", "Delete plugin")}
-                          >
-                            <Trash2 size={14} />
-                          </Button>
-                          <Switch
-                            checked={plugin.enabled}
-                            disabled={toggling === plugin.short}
-                            onCheckedChange={(checked) => toggle(plugin, checked)}
-                            aria-label={
-                              plugin.enabled
-                                ? t("plugin.disable", "Disable plugin")
-                                : t("plugin.enable", "Enable plugin")
-                            }
-                            title={
-                              plugin.enabled
-                                ? t("plugin.disable", "Disable plugin")
-                                : t("plugin.enable", "Enable plugin")
-                            }
-                          />
+                            <Button
+                              size="1"
+                              variant="ghost"
+                              color="red"
+                              onClick={() => setPluginToDelete(plugin)}
+                              title={t("plugin.delete", "Delete plugin")}
+                              aria-label={t("plugin.delete", "Delete plugin")}
+                            >
+                              <Trash2 size={14} />
+                            </Button>
+                            <Switch
+                              checked={plugin.enabled}
+                              disabled={toggling === plugin.short}
+                              onCheckedChange={(checked) => toggle(plugin, checked)}
+                              aria-label={
+                                plugin.enabled
+                                  ? t("plugin.disable", "Disable plugin")
+                                  : t("plugin.enable", "Enable plugin")
+                              }
+                              title={
+                                plugin.enabled
+                                  ? t("plugin.disable", "Disable plugin")
+                                  : t("plugin.enable", "Enable plugin")
+                              }
+                            />
+                          </Flex>
                         </Flex>
+                        {(reviewRequired || access) && <Flex align="center" wrap="wrap" gap="2">
+                          {reviewRequired && <Badge color="orange">{t("plugin.permission_overview.review_needed", "Package approval required")}</Badge>}
+                          {access && <>
+                            <Badge color={access.privateMonitoring ? "green" : "gray"}>
+                              {t("plugin.package_review.data_access.privateMonitoring")} · {t(access.privateMonitoring ? "plugin.package_review.allowed" : "plugin.package_review.denied")}
+                            </Badge>
+                            <Badge color={access.publicAddresses ? "green" : "gray"}>
+                              {t("plugin.package_review.data_access.publicAddresses")} · {t(access.publicAddresses ? "plugin.package_review.allowed" : "plugin.package_review.denied")}
+                            </Badge>
+                          </>}
+                          <Button size="1" variant="soft" onClick={() => setPendingApproval(plugin)}>
+                            {t(reviewRequired ? "plugin.permission_overview.review_package" : "plugin.permission_overview.manage_data")}
+                          </Button>
+                        </Flex>}
+                        {plugin.last_error && (
+                          <Callout.Root color="red" size="1">
+                            <Callout.Text>
+                              {t("plugin.last_error", "Last error")}:{" "}
+                              {plugin.last_error}
+                            </Callout.Text>
+                          </Callout.Root>
+                        )}
                       </Flex>
-                      {plugin.last_error && (
-                        <Callout.Root color="red" size="1">
-                          <Callout.Text>
-                            {t("plugin.last_error", "Last error")}:{" "}
-                            {plugin.last_error}
-                          </Callout.Text>
-                        </Callout.Root>
-                      )}
-                    </Flex>
-                  </Card>
-                ))}
+                    </Card>
+                  );
+                })}
               </Flex>
             )}
 

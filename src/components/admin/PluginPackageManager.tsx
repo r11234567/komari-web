@@ -8,11 +8,11 @@ import { pluginPackageSource, pluginPackageTargets, pluginPermissionChanges } fr
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
-interface Props { short?: string; compact?: boolean; refreshKey?: number; onChanged: () => void | Promise<void> }
+interface Props { short?: string; compact?: boolean; refreshKey?: number; onChanged: () => void | Promise<void>; onDataAccessChanged?: () => void | Promise<void> }
 const accessFields = ["privateMonitoring", "publicAddresses"] as const;
 type AccessField = typeof accessFields[number];
 
-export default function PluginPackageManager({ short, compact = false, refreshKey = 0, onChanged }: Props) {
+export default function PluginPackageManager({ short, compact = false, refreshKey = 0, onChanged, onDataAccessChanged = onChanged }: Props) {
   const { t, i18n } = useTranslation();
   const [reviews, setReviews] = useState<PluginPackage[]>([]);
   const [accessDrafts, setAccessDrafts] = useState<Record<string, LegacyPluginDataAccess>>({});
@@ -83,6 +83,7 @@ export default function PluginPackageManager({ short, compact = false, refreshKe
           return next;
         });
         await reload(signal);
+        await onDataAccessChanged();
         toast.success(t("plugin.package_review.data_access.updated", "Plugin data access updated"));
       }
     };
@@ -169,5 +170,5 @@ export default function PluginPackageManager({ short, compact = false, refreshKe
 
 export function PluginPackageApprovalDialog({ short, onClose, onChanged }: { short: string | null; onClose: () => void; onChanged: () => void | Promise<void> }) {
   const { t } = useTranslation();
-  return <Dialog.Root open={!!short} onOpenChange={open => { if (!open) onClose(); }}><Dialog.Content maxWidth="620px" size="3"><Dialog.Title>{t("plugin.package_review.title")}</Dialog.Title><Dialog.Description size="2">{t("plugin.package_review.description")}</Dialog.Description>{short && <PluginPackageManager short={short} onChanged={async () => { await onChanged(); onClose(); }} />}<Flex justify="end" mt="3"><Dialog.Close><Button size="2" variant="soft">{t("common.close")}</Button></Dialog.Close></Flex></Dialog.Content></Dialog.Root>;
+  return <Dialog.Root open={!!short} onOpenChange={open => { if (!open) onClose(); }}><Dialog.Content maxWidth="620px" size="3"><Dialog.Title>{t("plugin.package_review.title")}</Dialog.Title><Dialog.Description size="2">{t("plugin.package_review.description")}</Dialog.Description>{short && <PluginPackageManager short={short} onChanged={async () => { await onChanged(); onClose(); }} onDataAccessChanged={onChanged} />}<Flex justify="end" mt="3"><Dialog.Close><Button size="2" variant="soft">{t("common.close")}</Button></Dialog.Close></Flex></Dialog.Content></Dialog.Root>;
 }
