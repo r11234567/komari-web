@@ -1,13 +1,16 @@
 import { useEffect, useState } from "react";
 import { Code, ConnectError } from "@connectrpc/connect";
-import { Badge, Button, Dialog, Flex, ScrollArea, Text } from "@radix-ui/themes";
+import { Badge, Button, Checkbox, Dialog, Flex, ScrollArea, Text } from "@radix-ui/themes";
 import { Availability, type GetPluginJobTargetsResponse, type PluginJobTarget } from "@komari/proto/komari/pluginjob/v1/pluginjob_pb";
 import { useTranslation } from "react-i18next";
 import { connectClients } from "@/api/connect/client";
 import SensitiveActionDialog, { type SensitiveAction } from "@/components/SensitiveActionDialog";
+import PluginJobTargetPreparation, { PluginJobTargetStatus } from "./PluginJobTargetPreparation";
 
 const isReady = (target: PluginJobTarget) =>
   target.tasks.length > 0 && target.tasks.every(task => task.availability === Availability.READY && task.locallyApproved);
+
+const MAX_TARGETS = 128;
 
 export function PluginJobTargets({ short }: { short: string }) {
   const { t } = useTranslation();
@@ -19,6 +22,8 @@ export function PluginJobTargets({ short }: { short: string }) {
   const [saving, setSaving] = useState(false);
   const [revision, setRevision] = useState(0);
   const [approval, setApproval] = useState<SensitiveAction | null>(null);
+  const [draft, setDraft] = useState<{ scope: string; ids: string[] }>();
+  const [showPreparation, setShowPreparation] = useState(false);
 
   useEffect(() => {
     if (!open) return;
@@ -68,24 +73,42 @@ export function PluginJobTargets({ short }: { short: string }) {
 
   const enabled = snapshot?.targets.filter(target => target.selected) ?? [];
   const eligible = snapshot?.targets.filter(target => !target.selected && isReady(target)) ?? [];
+  const unavailable = snapshot?.targets.filter(target => !isReady(target)) ?? [];
+  const scope = snapshot ? `${short}:${snapshot.packageSha256}:${snapshot.revision}` : "";
+  const selected = draft && draft.scope === scope ? draft.ids : enabled.map(target => target.agentId);
+  const selectedIDs = new Set(selected);
+  const additions = eligible.filter(target => selectedIDs.has(target.agentId));
+  const agentIds = [...enabled.filter(target => selectedIDs.has(target.agentId)), ...additions].map(target => target.agentId).sort();
+  const changed = additions.length > 0 || enabled.some(target => !selectedIDs.has(target.agentId));
+  const selectionUnavailable = agentIds.length !== selectedIDs.size;
+  const busy = loading || saving || !!approval;
 
-  const taskReason = (availability: Availability) => {
-    switch (availability) {
-      case Availability.READY: return t("plugin.agent_targets.approval_required", "Local approval required");
-      case Availability.ROOT_REQUIRED: return t("plugin.agent_targets.root_required", "Linux root required");
-      case Availability.HOST_SETUP_REQUIRED: return t("plugin.agent_targets.host_setup_required", "Host setup required");
-      case Availability.SANDBOX_UNAVAILABLE: return t("plugin.agent_targets.sandbox_unavailable", "Sandbox unavailable");
-      case Availability.TASK_UNSUPPORTED: return t("plugin.agent_targets.task_unsupported", "Task unsupported by this Agent");
-      default: return t("plugin.agent_targets.offline", "Offline or unsupported");
-    }
+  const toggle = (id: string, checked: boolean) => {
+    setDraft(current => {
+      const ids = current?.scope === scope ? current.ids : enabled.map(target => target.agentId);
+      return { scope, ids: checked ? [...new Set([...ids, id])] : ids.filter(selectedId => selectedId !== id) };
+    });
   };
 
-  const update = async (node: PluginJobTarget, enable: boolean) => {
-    if (!snapshot || saving) return;
+  const renderTarget = (node: PluginJobTarget) => {
+    const checked = selectedIDs.has(node.agentId);
+    return <Flex key={node.agentId} asChild align="start" gap="2">
+      <label>
+        <Checkbox checked={checked} disabled={busy || (!checked && agentIds.length >= MAX_TARGETS)}
+          onCheckedChange={value => toggle(node.agentId, value === true)} />
+        <Flex direction="column" gap="1">
+          <Text size="2">{node.name || node.agentId}</Text>
+          {node.selected && (isReady(node)
+            ? <Badge color="green">{t("plugin.agent_targets.active", "Active")}</Badge>
+            : <Text size="1" color="gray">{t("plugin.agent_targets.paused", "Paused")} · <PluginJobTargetStatus target={node} /></Text>)}
+        </Flex>
+      </label>
+    </Flex>;
+  };
+
+  const save = async () => {
+    if (!snapshot || !changed || selectionUnavailable || busy) return;
     setError("");
-    const agentIds = [...enabled.map(target => target.agentId).filter(id => id !== node.agentId)];
-    if (enable) agentIds.push(node.agentId);
-    agentIds.sort();
     const execute = async (signal: AbortSignal, authorizationToken?: string) => {
       try {
         await connectClients.pluginJob.setPluginJobTargets({
@@ -95,15 +118,17 @@ export function PluginJobTargets({ short }: { short: string }) {
           expectedRevision: snapshot.revision,
           twoFactor: authorizationToken ? { authorizationToken } : undefined,
         }, { signal, timeoutMs: 15000 });
+        setDraft(undefined);
       } finally {
+        setLoading(true);
         setRevision(current => current + 1);
       }
     };
-    if (enable) {
+    if (additions.length > 0) {
       setApproval({
         action: "plugin-job:set-targets",
         targets: [short, snapshot.packageSha256, String(snapshot.revision), ...agentIds],
-        title: t("plugin.agent_targets.enable_node", "Enable node"),
+        title: t("plugin.agent_targets.authorize_selection", "Verify and save Agent selection"),
         execute: (token, signal) => execute(signal, token),
       });
       return;
@@ -121,6 +146,8 @@ export function PluginJobTargets({ short }: { short: string }) {
   return <>
     <Dialog.Root open={open} onOpenChange={(next) => {
       if (next) {
+        setDraft(undefined);
+        setShowPreparation(false);
         setSnapshot(null);
         setLoading(true);
         setError("");
@@ -134,43 +161,45 @@ export function PluginJobTargets({ short }: { short: string }) {
       <Dialog.Content maxWidth="600px">
         <Dialog.Title>{t("plugin.agent_targets.title", "Plugin Agent targets")}</Dialog.Title>
         <Dialog.Description size="2">
-          {t("plugin.agent_targets.description", "Enable one eligible node at a time. Enabled nodes pause when a required capability is lost.")}
+          {t("plugin.agent_targets.description", "Select the eligible nodes to enable, then verify once to save. Enabled nodes pause when a required capability is lost.")}
         </Dialog.Description>
         <Flex direction="column" gap="3" mt="4">
           {(error || readError) && <Text color="red" size="2" role="alert">{error || readError}</Text>}
-          {snapshot && <ScrollArea type="auto" style={{ maxHeight: "min(48vh, 380px)" }}>
-            <Flex direction="column" gap="3" py="1" pr="3">
-              <Text as="div" size="2" weight="bold">{t("plugin.agent_targets.eligible_nodes", "Available nodes")}</Text>
-              {eligible.length === 0 && <Text size="2" color="gray">{t("plugin.agent_targets.empty", "No eligible nodes to enable.")}</Text>}
-              {eligible.map(node => <Flex key={node.agentId} align="center" justify="between" gap="2">
-                <Text size="2">{node.name || node.agentId}</Text>
-                <Button size="1" variant="soft" disabled={loading || saving || !!approval}
-                  onClick={() => void update(node, true)}>{t("plugin.agent_targets.enable_node", "Enable node")}</Button>
-              </Flex>)}
-              <Text as="div" size="2" weight="bold">{t("plugin.agent_targets.enabled_nodes", "Enabled nodes")}</Text>
-              {enabled.length === 0 && <Text size="2" color="gray">{t("plugin.agent_targets.none_enabled", "No nodes enabled.")}</Text>}
-              {enabled.map(node => {
-                const ready = isReady(node);
-                const blocked = node.tasks.find(task => task.availability !== Availability.READY || !task.locallyApproved);
-                return <Flex key={node.agentId} align="center" justify="between" gap="2">
-                  <Flex direction="column" gap="1">
-                    <Text size="2">{node.name || node.agentId}</Text>
-                    {ready
-                      ? <Badge color="green">{t("plugin.agent_targets.active", "Active")}</Badge>
-                      : <Text size="1" color="gray">{t("plugin.agent_targets.paused", "Paused")} · {taskReason(blocked?.availability ?? node.availability)}</Text>}
-                  </Flex>
-                  <Button size="1" variant="soft" color="gray" disabled={loading || saving || !!approval}
-                    onClick={() => void update(node, false)}>{t("plugin.agent_targets.disable_node", "Disable node")}</Button>
-                </Flex>;
-              })}
-            </Flex>
-          </ScrollArea>}
+          {snapshot && selectionUnavailable && <Flex direction="column" gap="1" align="start">
+            <Text color="orange" size="2" role="status">
+              {t("plugin.agent_targets.selection_unavailable", "Some checked nodes are no longer available. Clear them to continue.")}
+            </Text>
+            <Button variant="soft" size="1" disabled={busy} onClick={() => setDraft({ scope, ids: agentIds })}>
+              {t("plugin.agent_targets.clear_unavailable", "Clear unavailable selections")}
+            </Button>
+          </Flex>}
+          {snapshot && <>
+            <Text size="1" color="gray" style={{ overflowWrap: "anywhere" }}>SHA-256 {snapshot.packageSha256}</Text>
+            <ScrollArea type="auto" style={{ maxHeight: "min(52vh, 440px)" }}>
+              <Flex direction="column" gap="3" py="1" pr="3">
+                <Text as="div" size="2" weight="bold">{t("plugin.agent_targets.eligible_nodes", "Available nodes")}</Text>
+                {eligible.length === 0 && <Text size="2" color="gray">{t("plugin.agent_targets.empty", "No eligible nodes to enable.")}</Text>}
+                {eligible.map(renderTarget)}
+                <Text as="div" size="2" weight="bold">{t("plugin.agent_targets.enabled_nodes", "Enabled nodes")}</Text>
+                {enabled.map(renderTarget)}
+                {enabled.length === 0 && <Text size="2" color="gray">{t("plugin.agent_targets.none_enabled", "No nodes enabled.")}</Text>}
+                {unavailable.length > 0 && <details open={showPreparation} onToggle={event => setShowPreparation(event.currentTarget.open)}>
+                  <summary>{t("plugin.agent_targets.preparation", "Unavailable nodes and setup instructions")} ({unavailable.length})</summary>
+                  {showPreparation && <PluginJobTargetPreparation key={snapshot.packageSha256} short={short}
+                    digest={snapshot.packageSha256} unavailable={unavailable} />}
+                </details>}
+              </Flex>
+            </ScrollArea>
+          </>}
           <Flex justify="between" gap="2">
             <Button variant="ghost" loading={loading} disabled={saving || !!approval} onClick={() => {
               setError("");
               setRevision(current => current + 1);
             }}>{t("common.refresh")}</Button>
-            <Dialog.Close><Button variant="soft" color="gray">{t("common.close", "Close")}</Button></Dialog.Close>
+            <Flex gap="2">
+              <Dialog.Close><Button variant="soft" color="gray">{t("common.close", "Close")}</Button></Dialog.Close>
+              <Button disabled={!changed || selectionUnavailable || busy} onClick={() => void save()}>{t("common.save", "Save")}</Button>
+            </Flex>
           </Flex>
         </Flex>
       </Dialog.Content>
