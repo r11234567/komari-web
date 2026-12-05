@@ -1,20 +1,27 @@
 import { useEffect, useState } from "react";
-import { Badge, Button, Checkbox, Code, Dialog, Flex, ScrollArea, Text, TextField } from "@radix-ui/themes";
+import { Badge, Button, Checkbox, Code, Dialog, Flex, ScrollArea, Select, Text, TextField } from "@radix-ui/themes";
 import { Availability, type GetPluginJobTargetsResponse } from "@komari/proto/komari/pluginjob/v1/pluginjob_pb";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { connectClients } from "@/api/connect/client";
 import SensitiveActionDialog, { type SensitiveAction } from "@/components/SensitiveActionDialog";
+import { quotePosixPath } from "@/utils/deploymentObservation";
+
+const needsSandboxSetup = (availability: Availability) =>
+  availability === Availability.HOST_SETUP_REQUIRED || availability === Availability.SANDBOX_UNAVAILABLE;
 
 export function PluginJobTargets({ short }: { short: string }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [snapshot, setSnapshot] = useState<GetPluginJobTargetsResponse | null>(null);
+  const [draft, setDraft] = useState<{ digest: string; agentIds: string[] }>();
   const [selected, setSelected] = useState<string[]>([]);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [refresh, setRefresh] = useState(0);
-  const [service, setService] = useState("");
+  const [commandAgent, setCommandAgent] = useState("");
+  const [manualServices, setManualServices] = useState<Record<string, string>>({});
+  const [reportedManifest, setReportedManifest] = useState<{ agentId: string; path?: string }>();
   const [approval, setApproval] = useState<SensitiveAction | null>(null);
 
   useEffect(() => {
@@ -37,20 +44,56 @@ export function PluginJobTargets({ short }: { short: string }) {
     return () => controller.abort();
   }, [open, short, refresh]);
 
+  const digest = snapshot?.packageSha256;
+  useEffect(() => {
+    if (!open || !digest) return;
+    const controller = new AbortController();
+    void fetch(`/api/admin/plugin-target-draft/${encodeURIComponent(short)}?digest=${encodeURIComponent(digest)}`, {
+      signal: controller.signal, cache: "no-store", redirect: "error",
+    }).then(async response => {
+      if (!response.ok) return;
+      const { agentIds } = await response.json() as { agentIds?: string[] };
+      if (!controller.signal.aborted) setDraft({ digest, agentIds: agentIds ?? [] });
+    }).catch(() => {});
+    return () => controller.abort();
+  }, [open, short, digest, refresh]);
+
   const previous = snapshot?.targets.filter((target) => target.selected).map((target) => target.agentId) ?? [];
+  const previousVersionTargets = draft?.digest === digest
+    ? snapshot?.targets.filter(target => draft?.agentIds.includes(target.agentId)).map(target => target.agentId) ?? []
+    : [];
   const changed = selected.length !== previous.length || selected.some((id) => !previous.includes(id));
-  const pendingTasks = new Map(snapshot?.targets
-    .filter((target) => selected.includes(target.agentId))
-    .flatMap((target) => target.tasks.filter((task) => task.availability === Availability.READY && !task.locallyApproved))
-    .map((task) => [`${task.task}@${task.version}`, task] as const));
+  const commandTargets = snapshot?.targets.filter(target => selected.includes(target.agentId) &&
+    (needsSandboxSetup(target.availability) || target.tasks.some(task =>
+      needsSandboxSetup(task.availability) || task.availability === Availability.READY && !task.locallyApproved))) ?? [];
+  const target = commandTargets.find(target => target.agentId === commandAgent) ?? commandTargets[0];
+  const targetId = target?.agentId;
+  useEffect(() => {
+    if (!open || !targetId) return;
+    const controller = new AbortController();
+    void connectClients.deployment.getDeployment({ agentId: targetId }, { signal: controller.signal, timeoutMs: 8_000 })
+      .then(({ installation }) => {
+        if (controller.signal.aborted) return;
+        const path = installation?.initSystem === "systemd" ? installation.serviceManifest : undefined;
+        const validPath = path && path.startsWith("/") && !path.startsWith("//") &&
+          path.length <= 512 && !path.split("/").some(part => part === "." || part === "..");
+        setReportedManifest({ agentId: targetId, path: validPath ? quotePosixPath(path) : undefined });
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setReportedManifest({ agentId: targetId });
+      });
+    return () => controller.abort();
+  }, [open, targetId]);
+  const observed = reportedManifest?.agentId === targetId ? reportedManifest : undefined;
+  const service = targetId ? manualServices[targetId] ?? "" : "";
   const validService = /^(?!-)[A-Za-z0-9_.-]{1,128}$/.test(service) && service !== "." && service !== "..";
-  const manifest = `/etc/komari/services/${validService ? service : "SERVICE_NAME"}.json`;
-  const needsSetup = snapshot?.targets.some((target) => selected.includes(target.agentId) &&
-    [target.availability, ...target.tasks.map((task) => task.availability)].some((availability) =>
-      availability === Availability.HOST_SETUP_REQUIRED || availability === Availability.SANDBOX_UNAVAILABLE));
-  const commands = snapshot && /^[a-f0-9]{64}$/.test(snapshot.packageSha256) && /^[A-Za-z0-9_-]{1,64}$/.test(short)
-    ? [...pendingTasks].filter(([, task]) => /^[A-Za-z0-9_.-]{1,96}$/.test(task.task) && task.version > 0).map(([key, task]) => ({
-      task: key,
+  const manifest = observed?.path ?? (validService ? `/etc/komari/services/${service}.json` : undefined);
+  const needsSetup = target && (needsSandboxSetup(target.availability) ||
+    target.tasks.some(task => needsSandboxSetup(task.availability)));
+  const commands = snapshot && target && manifest && /^[a-f0-9]{64}$/.test(snapshot.packageSha256) && /^[A-Za-z0-9_-]{1,64}$/.test(short)
+    ? target.tasks.filter(task => task.availability === Availability.READY && !task.locallyApproved &&
+      /^[A-Za-z0-9_.-]{1,96}$/.test(task.task) && task.version > 0).map(task => ({
+      task: `${task.task}@${task.version}`,
       command: `sudo komari-host authorize-plugin-job --manifest ${manifest} --plugin ${short} --sha256 ${snapshot.packageSha256} --task ${task.task} --version ${task.version}`,
     }))
     : [];
@@ -122,6 +165,11 @@ export function PluginJobTargets({ short }: { short: string }) {
             <Text size="1" color="gray" style={{ overflowWrap: "anywhere" }}>
               SHA-256 {snapshot.packageSha256}
             </Text>
+            {previous.length === 0 && previousVersionTargets.length > 0 && <Button size="1" variant="soft"
+              disabled={loading || !!approval}
+              onClick={() => setSelected(previousVersionTargets)}>
+              {t("plugin.agent_targets.reuse_previous_selection", "Reuse the previous package’s node selection")}
+            </Button>}
             <ScrollArea type="auto" style={{ maxHeight: "min(48vh, 380px)" }}>
               <Flex direction="column" gap="2" py="1" pr="3">
                 {snapshot.targets.map((target) => {
@@ -158,16 +206,27 @@ export function PluginJobTargets({ short }: { short: string }) {
                 {snapshot.targets.length === 0 && <Text size="2" color="gray">{t("plugin.agent_targets.empty", "No Agents are registered.")}</Text>}
               </Flex>
             </ScrollArea>
-            {(commands.length > 0 || needsSetup) && <Flex direction="column" gap="2">
+            {target && <Flex direction="column" gap="2">
               <Text size="2">{t("plugin.agent_targets.command_help")}</Text>
-              <label>
+              <Select.Root value={target.agentId} onValueChange={setCommandAgent}>
+                <Select.Trigger aria-label={t("plugin.agent_targets.command_agent", "Agent for these commands")} />
+                <Select.Content>
+                  {commandTargets.map(node => <Select.Item key={node.agentId} value={node.agentId}>
+                    {node.name ? `${node.name} · ${node.agentId}` : node.agentId}
+                  </Select.Item>)}
+                </Select.Content>
+              </Select.Root>
+              {!observed && <Text size="2" color="gray">{t("plugin.agent_targets.loading_installation", "Loading Agent installation details…")}</Text>}
+              {observed && !observed.path && <label>
                 <Text size="2">{t("plugin.agent_targets.service_name", "Agent systemd service name")}</Text>
-                <TextField.Root value={service} onChange={(event) => setService(event.target.value)} placeholder="komari-agent" />
-              </label>
+                <TextField.Root value={service} onChange={event => setManualServices(current => ({
+                  ...current, [target.agentId]: event.target.value,
+                }))} placeholder="komari-agent" />
+              </label>}
               {needsSetup && <Text size="2">{t("plugin.agent_targets.setup_help", "Verify the Rescue helper installation on the node, then run the sandbox setup command over SSH.")}</Text>}
-              {[...(needsSetup ? [{ task: "setup-plugin-sandbox", command: `sudo komari-host setup-plugin-sandbox --manifest ${manifest}` }] : []), ...commands].map(({ task, command }) => <Flex direction="column" align="start" gap="1" key={task}>
+              {[...(needsSetup && manifest ? [{ task: "setup-plugin-sandbox", command: `sudo komari-host setup-plugin-sandbox --manifest ${manifest}` }] : []), ...commands].map(({ task, command }) => <Flex direction="column" align="start" gap="1" key={task}>
                 <Code size="1" style={{ overflowWrap: "anywhere", userSelect: "all" }}>{command}</Code>
-                <Button size="1" variant="soft" disabled={!validService} aria-label={`${t("common.copy")} ${task}`} onClick={async () => {
+                <Button size="1" variant="soft" aria-label={`${t("common.copy")} ${task}`} onClick={async () => {
                   try {
                     await navigator.clipboard.writeText(command);
                     toast.success(t("rescue.copied"));

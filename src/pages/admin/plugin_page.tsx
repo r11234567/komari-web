@@ -11,7 +11,7 @@ export default function PluginPage() {
   const short = params.get("short");
   const file = params.get("file");
   const src = buildPluginPageSrc("/api/admin/plugin", short, file);
-  const { iframe, nonce } = useLegacyPluginPageBridge(short, file);
+  const { iframe, nonce, renewalFailed } = useLegacyPluginPageBridge(short, file);
   if (!src || !short || !file) {
     return (
       <Callout.Root>
@@ -21,6 +21,9 @@ export default function PluginPage() {
   }
   return (
     <Box className="km-page-admin-plugin h-full min-h-[calc(100vh-96px)]">
+      {renewalFailed && <Callout.Root color="orange" role="status">
+        <Callout.Text>{t("plugin.page_renewal_failed", "The plugin page session could not be renewed. Copy any unsaved changes before reloading this page.")}</Callout.Text>
+      </Callout.Root>}
       {nonce && (
         <iframe
           ref={iframe}

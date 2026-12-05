@@ -1,14 +1,40 @@
-import { Outlet } from "react-router-dom";
+import { Link, Outlet } from "react-router-dom";
 
 import AdminPanelBar from "../../components/admin/AdminPanelBar";
-import { AdminNavigationProvider } from "@/contexts/AdminNavigationContext";
+import { AdminNavigationProvider, useAdminNavigation } from "@/contexts/AdminNavigationContext";
 import RequireAdminSession from "@/components/RequireAdminSession";
 import { updateSettingsWithToast, useSettings } from "@/lib/api";
-import { Button, Dialog } from "@radix-ui/themes";
+import { Button, Callout, Dialog } from "@radix-ui/themes";
 import { useEffect, useState } from "react";
 import { getEula } from "@/utils/eula";
 import { normalizeLanguage, readStoredLanguage } from "@/utils/language";
 import { useTranslation } from "react-i18next";
+
+function PluginReviewNotice() {
+  const { t } = useTranslation();
+  const { refreshVersion } = useAdminNavigation();
+  const [plugins, setPlugins] = useState<string[]>([]);
+  useEffect(() => {
+    const controller = new AbortController();
+    void fetch("/api/admin/plugin-review/pending", { signal: controller.signal, cache: "no-store" })
+      .then(async response => {
+        if (!response.ok) return;
+        const result = await response.json() as { plugins?: unknown };
+        if (!controller.signal.aborted && Array.isArray(result.plugins)) {
+          setPlugins(result.plugins.filter((name): name is string => typeof name === "string"));
+        }
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [refreshVersion]);
+  if (!plugins.length) return null;
+  return <Callout.Root color="orange" role="status" m="3">
+    <Callout.Text>
+      {t("plugin.upgrade_review_required", "These plugins were stopped during the upgrade and need a new approval: {{plugins}}", { plugins: plugins.join(", ") })}
+      {" "}<Link to="/admin/plugins">{t("plugin.title", "Plugins")}</Link>
+    </Callout.Text>
+  </Callout.Root>;
+}
 
 const AdminContent = () => {
   const { t, i18n } = useTranslation();
@@ -63,7 +89,7 @@ const AdminContent = () => {
         </Dialog.Content>
       </Dialog.Root>
       <AdminNavigationProvider>
-        <AdminPanelBar content={<Outlet />} />
+        <AdminPanelBar content={<><PluginReviewNotice /><Outlet /></>} />
       </AdminNavigationProvider>
     </>
   );

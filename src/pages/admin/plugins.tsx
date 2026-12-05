@@ -30,6 +30,7 @@ import PluginConfigDialog from "@/components/admin/PluginConfigDialog";
 import PluginPackageManager, { PluginPackageApprovalDialog } from "@/components/admin/PluginPackageManager";
 import { PluginJobTargets } from "@/components/admin/PluginJobTargets";
 import PluginIcon from "@/components/admin/PluginIcon";
+import PluginPrivateNetwork from "@/components/admin/PluginPrivateNetwork";
 import UploadDialog from "@/components/UploadDialog";
 import { createChunkUploadTask, type ChunkUploadTask } from "@/lib/chunkUpload";
 import { useAdminNavigation } from "@/contexts/AdminNavigationContext";
@@ -73,6 +74,7 @@ export default function PluginsPage() {
     setStatusFilter(value);
   };
   const [loading, setLoading] = useState(true);
+  const [sandbox, setSandbox] = useState<{ ready: boolean; detail: string; legacyEgress?: boolean }>();
   const [uploading, setUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
   const uploadTaskRef = useRef<ChunkUploadTask | null>(null);
@@ -97,13 +99,28 @@ export default function PluginsPage() {
     }
   }, []);
 
+  const loadSandbox = useCallback(async (signal = AbortSignal.timeout(10_000)) => {
+    try {
+      const result = await fetch("/api/admin/plugin-sandbox/status", { signal, cache: "no-store" });
+      if (!result.ok) throw new Error(String(result.status));
+      const data = await result.json() as { ready?: unknown; detail?: unknown; legacyEgress?: unknown };
+      if (typeof data.ready !== "boolean" || typeof data.detail !== "string") throw new Error("Invalid sandbox status");
+      if (!signal.aborted) setSandbox({ ready: data.ready, detail: data.detail, legacyEgress: data.legacyEgress === true });
+    } catch {
+      if (!signal.aborted || signal.reason instanceof DOMException && signal.reason.name === "TimeoutError") {
+        setSandbox({ ready: false, detail: "" });
+      }
+    }
+  }, []);
+
   useEffect(() => {
     const controller = new AbortController();
+    void loadSandbox(AbortSignal.any([controller.signal, AbortSignal.timeout(10_000)]));
     loadList(controller.signal).finally(() => {
       if (!controller.signal.aborted) setLoading(false);
     });
     return () => controller.abort(new DOMException("Page unmounted", "AbortError"));
-  }, [loadList]);
+  }, [loadList, loadSandbox]);
 
   const uploadPlugin = async (file: File) => {
     if (!file.name.endsWith(".zip")) {
@@ -234,12 +251,23 @@ export default function PluginsPage() {
             <Upload size={14} />
             {t("plugin.upload", "Upload Plugin")}
           </Button>
-          <Button variant="soft" onClick={() => void loadList()}>
+          <Button variant="soft" onClick={() => { void loadList(); void loadSandbox(); }}>
             <RefreshCw size={14} />
             {t("common.refresh", "Refresh")}
           </Button>
         </Flex>
       </Flex>
+      {sandbox?.ready === false && <Callout.Root color="orange" role="status">
+        <Callout.Text>
+          {sandbox.detail
+            ? t("plugin.sandbox_unavailable", "Server-side plugins cannot start in the current deployment. Check Bubblewrap and the host or container security policy.")
+            : t("plugin.sandbox_status_unavailable", "Could not retrieve the plugin sandbox status.")}
+        </Callout.Text>
+        {sandbox.detail && <Callout.Text style={{ overflowWrap: "anywhere" }}>{sandbox.detail}</Callout.Text>}
+      </Callout.Root>}
+      {sandbox?.legacyEgress && <Callout.Root color="orange" role="status">
+        <Callout.Text>{t("plugin.legacy_egress", "The old global private-network switch has been retired. Approve the destinations each plugin needs.")}</Callout.Text>
+      </Callout.Root>}
       <TextField.Root value={search} onChange={(event) => setSearch(event.target.value)} placeholder={t("plugin.market_search", "Search plugins...")}>
         <TextField.Slot><Search size={14} /></TextField.Slot>
       </TextField.Root>
@@ -319,6 +347,7 @@ export default function PluginsPage() {
                           {plugin.supports_agent_jobs && (
                             <PluginJobTargets short={plugin.short} />
                           )}
+                          <PluginPrivateNetwork short={plugin.short} />
                           <Button
                             size="1"
                             variant="soft"
