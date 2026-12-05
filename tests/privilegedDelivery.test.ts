@@ -34,6 +34,8 @@ test("rescue installation is pending until independently observed, without chang
   assert.equal(needsRescueInstall(state), true);
   assert.equal(state.desired.privileged.requiredPrivilegeMode, 2);
   assert.equal(needsRescueInstall({ ...state, observation: undefined }), true);
+  assert.equal(needsRescueInstall({ ...state, rescueInstalled: true }), false);
+  assert.equal(needsRescueInstall({ ...state, rescueInstalled: false, observation: { helperInstalled: true } } as any), true);
   assert.equal(needsRescueInstall({ ...state, observation: { helperInstalled: true } } as any), false);
   assert.equal(needsRescueInstall({ desired: { privileged: { rescueHelperEnabled: false } } } as any), false);
 });

@@ -192,7 +192,8 @@ export function PrivilegedDeliveryPanel({ agentId, history = false, operatingSys
         <Text size="2">主机操作：{hostPhases[state.hostOperation.phase]}；操作 ID：{state.hostOperation.operationId}</Text>
         {state.hostOperation.error && <Text size="2" color="red">{state.hostOperation.error}</Text>}
       </Flex>}
-      {state.observation?.helperInstalled && <Text size="2">最近一次 daemon 确认的救援组件：已安装；运行 {state.observation.helperRunning ? "是" : "否"}；授权 {state.observation.helperAuthorized ? "是" : "否"}；租约就绪 {state.observation.helperLeaseReady ? "是" : "否"}</Text>}
+      {state.rescueInstalled === true && !state.observation?.helperInstalled && <Text size="2">节点已安装救援组件。等待 Agent 确认当前运行和授权状态。</Text>}
+      {state.rescueInstalled !== false && state.observation?.helperInstalled && <Text size="2">最近一次 daemon 确认的救援组件：已安装；运行 {state.observation.helperRunning ? "是" : "否"}；授权 {state.observation.helperAuthorized ? "是" : "否"}；租约就绪 {state.observation.helperLeaseReady ? "是" : "否"}</Text>}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-card p-3">
         <div className="flex min-w-0 items-start gap-2">
           <ShieldCheck size={18} className="mt-0.5 shrink-0 text-muted-foreground" aria-hidden="true" />
