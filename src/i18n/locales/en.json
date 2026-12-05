@@ -345,7 +345,8 @@
       "add": "Add passkey",
       "show": "Show passkeys",
       "empty": "No passkeys registered",
-      "unavailable": "Passkeys are unavailable at this address. Open the HTTPS admin address and check the server’s KOMARI_PASSKEY_ORIGIN and KOMARI_PASSKEY_RP_ID settings.",
+      "unavailable": "Passkeys are unavailable at this address. Open the HTTPS address you use to sign in to the admin panel.",
+      "first_setup": "Adding your first passkey saves this HTTPS address for passkey sign-in.",
       "added": "Passkey added",
       "deleted": "Passkey deleted"
     },

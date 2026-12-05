@@ -203,13 +203,10 @@ function SyncedPasskeySetting() {
         <Switch
           aria-label={label}
           checked={settings.passkey_allow_synced === true}
-          disabled={loading || !!action.request || !settings.passkey_native_available}
+          disabled={loading || !!action.request}
           onCheckedChange={(value) => action.save("passkey_allow_synced", value, label)}
         />
       </SettingCard.Action>
-      {!loading && !settings.passkey_native_available && (
-        <Text size="2" color="gray">{t("settings.reverse_proxy.passkey_unavailable", "Passkey 当前不可用。请用面板 HTTPS 地址完成一次绑定认证，或检查现有 RP ID 配置。")}</Text>
-      )}
       <SensitiveActionDialog request={action.request} onClose={action.close} />
     </SettingCard>
   );

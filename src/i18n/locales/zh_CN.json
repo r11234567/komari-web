@@ -345,7 +345,8 @@
       "add": "添加通行密钥",
       "show": "查看通行密钥",
       "empty": "尚未注册通行密钥",
-      "unavailable": "当前地址无法使用通行密钥。请打开 HTTPS 管理地址，并检查服务端的 KOMARI_PASSKEY_ORIGIN 和 KOMARI_PASSKEY_RP_ID 配置。",
+      "unavailable": "当前地址无法使用通行密钥。请打开平时用于登录管理面板的 HTTPS 地址。",
+      "first_setup": "添加第一把通行密钥后，面板会保存当前 HTTPS 地址，用于通行密钥登录。",
       "added": "已添加通行密钥",
       "deleted": "已删除通行密钥"
     },
