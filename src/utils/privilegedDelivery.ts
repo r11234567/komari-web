@@ -21,9 +21,12 @@ export function boundedRemoteSettings<T extends { remoteControlEnabled?: boolean
     rootExecutionAllowed: !!settings.remoteControlEnabled && !!settings.rootExecutionAllowed };
 }
 
-// An absent observation is unknown, never evidence that installation succeeded.
+export function rescueIsInstalled(state: GetNodeConfigStateResponse) {
+  return state.rescueInstalled ?? state.observation?.helperInstalled ?? false;
+}
+
 export function needsRescueInstall(state: GetNodeConfigStateResponse) {
-  return !!state.desired?.privileged?.rescueHelperEnabled && state.observation?.helperInstalled !== true;
+  return !!state.desired?.privileged?.rescueHelperEnabled && !rescueIsInstalled(state);
 }
 
 export function needsRootExecutionApproval(state: GetNodeConfigStateResponse) {
