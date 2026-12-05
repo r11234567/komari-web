@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { agentInstallCommand, agentInstallEndpoint } from "../src/utils/agentInstallCommand.ts";
+import pqInstaller from "../src/config/agent-pq-installer.json" with { type: "json" };
 import agentRelease from "../src/config/agent-release.json" with { type: "json" };
 import { quotePowerShellArg, quoteShellArg } from "../src/utils/shellQuote.ts";
 
@@ -45,4 +46,16 @@ test("copyable commands pin the installer and verify it before execution", () =>
   assert.match(linux, /sha256sum -c - && sudo bash/);
   assert.match(macos, /shasum -a 256 -c - && sudo bash/);
   assert.match(windows, /Get-FileHash.*throw 'Installer SHA-256 mismatch'.*\[scriptblock\]::Create/);
+});
+
+test("the authenticated binding command pins the PQ installer and passes the panel fingerprint", () => {
+  const fingerprint = "a1".repeat(32);
+  for (const platform of ["linux", "macos", "windows"] as const) {
+    const command = agentInstallCommand(platform, "https://panel.example", fingerprint);
+    assert.ok(command.includes(`komari-agent/${pqInstaller.sha}/install.`));
+    assert.ok(command.includes(platform === "windows" ? pqInstaller.windowsInstallerSHA256 : pqInstaller.unixInstallerSHA256));
+    assert.ok(command.includes(`--panel-fingerprint '${fingerprint}'`));
+    assert.doesNotMatch(command, /--install-version|--legacy/);
+  }
+  assert.throws(() => agentInstallCommand("linux", "https://panel.example", "a".repeat(63)), /fingerprint/);
 });

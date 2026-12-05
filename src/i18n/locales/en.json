@@ -345,7 +345,8 @@
       "add": "Add passkey",
       "show": "Show passkeys",
       "empty": "No passkeys registered",
-      "unavailable": "Passkeys are unavailable at this address. Open the HTTPS admin address and check the server’s KOMARI_PASSKEY_ORIGIN and KOMARI_PASSKEY_RP_ID settings.",
+      "unavailable": "Passkeys are unavailable at this address. Open the HTTPS address you use to sign in to the admin panel.",
+      "first_setup": "Adding your first passkey saves this HTTPS address for passkey sign-in.",
       "added": "Passkey added",
       "deleted": "Passkey deleted"
     },
@@ -2031,6 +2032,7 @@
       "title": "Dashboard configuration"
     },
     "reverse_proxy": {
+      "passkey_setup_confirm": "Confirm your current password to change the synced passkey setting before registering your first key.",
       "agent_cloudflare_proxy": "Cloudflare proxy for Agents",
       "agent_cloudflare_proxy_help": "Use gRPC for Agent terminal and file-operation streams. Enable gRPC in Cloudflare, then restart upgraded Agents to apply the setting.",
       "agent_cloudflare_proxy_docs": "Cloudflare deployment guide",
@@ -2278,7 +2280,7 @@
     "copy_unconfirmed": "Copy attempted; the browser could not verify the system clipboard. Paste to check."
   },
   "theme": {
-    "shared_origin_notice": "The built-in theme is active. To switch themes on this hostname, enable KOMARI_ALLOW_SHARED_ORIGIN_THEMES on the server.",
+    "shared_origin_notice": "The built-in theme is active. To switch themes on this hostname, enable shared-origin themes in Settings → Theme.",
     "shared_origin_enabled": "Installed themes can be activated on this hostname. Only activate themes you trust with access to the management origin.",
     "active": "Active",
     "author": "Author",

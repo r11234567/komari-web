@@ -345,7 +345,8 @@
       "add": "添加通行密钥",
       "show": "查看通行密钥",
       "empty": "尚未注册通行密钥",
-      "unavailable": "当前地址无法使用通行密钥。请打开 HTTPS 管理地址，并检查服务端的 KOMARI_PASSKEY_ORIGIN 和 KOMARI_PASSKEY_RP_ID 配置。",
+      "unavailable": "当前地址无法使用通行密钥。请打开平时用于登录管理面板的 HTTPS 地址。",
+      "first_setup": "添加第一把通行密钥后，面板会保存当前 HTTPS 地址，用于通行密钥登录。",
       "added": "已添加通行密钥",
       "deleted": "已删除通行密钥"
     },
@@ -2031,6 +2032,7 @@
       "width_third": "1/3"
     },
     "reverse_proxy": {
+      "passkey_setup_confirm": "输入当前密码，即可在添加第一把通行密钥前更改同步型通行密钥设置。",
       "agent_cloudflare_proxy": "Agent 经 Cloudflare 橙云",
       "agent_cloudflare_proxy_help": "Agent 的终端和文件操作双向流使用 gRPC。在 Cloudflare 启用 gRPC 后，重启已升级的 Agent 即可应用。",
       "agent_cloudflare_proxy_docs": "Cloudflare 部署说明",
@@ -2278,7 +2280,7 @@
     "copy_unconfirmed": "已尝试复制，但浏览器无法确认系统剪贴板内容，请粘贴检查。"
   },
   "theme": {
-    "shared_origin_notice": "当前使用内置主题。要在现有域名切换主题，可在服务器启用 KOMARI_ALLOW_SHARED_ORIGIN_THEMES。",
+    "shared_origin_notice": "当前使用内置主题。要在现有域名切换主题，请在设置 → 主题中允许同源主题。",
     "shared_origin_enabled": "已允许在现有域名切换主题。主题脚本与管理后台同源，请只启用你信任的主题。",
     "active": "当前使用",
     "author": "作者",
