@@ -9,6 +9,9 @@ type Account = {
   uuid: string;
   "2fa_enabled": boolean;
   trusted_2fa_enabled?: boolean;
+  passkey_setup_available?: boolean;
+  passkey_untrusted_proxy?: boolean;
+  passkey_synced_password_confirmation?: boolean;
 };
 
 // Context

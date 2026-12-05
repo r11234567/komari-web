@@ -7,6 +7,10 @@ import {
   SettingCardLabel,
 } from "@/components/admin/SettingCard";
 import { updateSettingsWithToast, useSettings } from "@/lib/api";
+import { useSensitiveSetting } from "@/hooks/useSensitiveSetting";
+import { useAccount } from "@/contexts/AccountContext";
+import { listAdminPlugins } from "@/api/connect/admin";
+import { resolveI18nText } from "@/utils/i18nText";
 import {
   CLOUDFLARED_STOP_CONFIRM_TEXT,
   getCloudflaredStatus,
@@ -33,8 +37,10 @@ import {
   Flex,
   IconButton,
   Switch,
+  Select,
   Tabs,
   Text,
+  TextArea,
   TextField,
 } from "@radix-ui/themes";
 import {
@@ -72,7 +78,12 @@ export default function GeneralConnectivitySettings() {
           )}
         </Text>
       </div>
+      <TrustedProxySetting />
+      <AgentTransportSetting />
+      <PasskeyOriginSetting />
+      <SyncedPasskeySetting />
       <AgentCloudflareProxySetting />
+      <ScriptPrivateNetworkSetting />
       <Tabs.Root
         value={activeTab}
         onValueChange={(value) => setActiveTab(value as ReverseProxyTab)}
@@ -100,6 +111,210 @@ export default function GeneralConnectivitySettings() {
         </Tabs.Content>
       </Tabs.Root>
     </Flex>
+  );
+}
+
+function ScriptPrivateNetworkSetting() {
+  const { i18n } = useTranslation();
+  const { settings, loading } = useSettings();
+  const action = useSensitiveSetting();
+  const [plugins, setPlugins] = React.useState<Awaited<ReturnType<typeof listAdminPlugins>>>([]);
+  const [pluginListFailed, setPluginListFailed] = React.useState(false);
+  const [source, setSource] = React.useState("javascript");
+  const key = source === "javascript" ? "js_sender_private_targets" : "plugin_private_targets";
+  const id = source === "javascript" ? source : source.slice("plugin:".length);
+  const saved = settings[key]?.[id] ?? "";
+  const configured = settings[key]?.[id] !== undefined;
+  const [targets, setTargets] = React.useState("");
+  const plugin = plugins.find((item) => source === `plugin:${item.short}`);
+  const enabled = plugin?.enabled || plugin?.running;
+
+  React.useEffect(() => {
+    const controller = new AbortController();
+    void listAdminPlugins(controller.signal).then((values) => {
+      if (!controller.signal.aborted) setPlugins(values);
+    }, () => {
+      if (!controller.signal.aborted) setPluginListFailed(true);
+    });
+    return () => controller.abort();
+  }, []);
+  React.useEffect(() => setTargets(saved), [source, saved]);
+
+  return (
+    <SettingCard title="脚本访问内网" description="按插件或 JavaScript 通知器授权。每行一个 IP:端口，例如 192.168.1.10:8443。清空并保存可撤销授权。">
+      <Select.Root value={source} onValueChange={setSource}>
+        <Select.Trigger aria-label="选择脚本" />
+        <Select.Content>
+          <Select.Item value="javascript">JavaScript 通知器</Select.Item>
+          {plugins.map((item) => <Select.Item key={item.short} value={`plugin:${item.short}`}>{resolveI18nText(item.name, i18n.language) || item.short}</Select.Item>)}
+        </Select.Content>
+      </Select.Root>
+      {pluginListFailed && <Text size="2" color="orange">无法加载插件列表。</Text>}
+      {enabled && <Text size="2" color="orange">请停用该插件后修改授权，再重新启用。</Text>}
+      <TextArea aria-label="允许访问的内网地址" value={targets} onChange={(event) => setTargets(event.target.value)} disabled={loading || enabled} />
+      <Button className="self-start" disabled={loading || enabled || !!action.request || (configured && targets.trim() === saved)} onClick={() => action.save(key, `${id}\n${targets.trim()}`, "修改脚本的内网访问权限")}>
+        保存内网授权
+      </Button>
+      <SensitiveActionDialog request={action.request} onClose={action.close} />
+    </SettingCard>
+  );
+}
+
+function TrustedProxySetting() {
+  const { settings, loading } = useSettings();
+  const action = useSensitiveSetting();
+  const saved = settings.trusted_proxy_peers ?? "";
+  const [peers, setPeers] = React.useState<string>();
+  const value = peers ?? saved;
+  return (
+    <div id="trusted-proxies">
+      <SettingCard title="受信任的反向代理" description="填写直接连接 Komari 的代理 IP 或 CIDR，以逗号分隔。留空恢复仅信任本机代理，填 none 可禁用代理信任。保存后重启 Komari。">
+        {settings.untrusted_https_proxy && (
+          <Text size="2" color="orange">当前代理 {settings.untrusted_https_proxy} 提供的 HTTPS 转发头已被忽略。请核对地址，仅将实际代理加入信任列表。</Text>
+        )}
+        {settings.trusted_proxy_locked && <Text size="2" color="gray">代理信任由启动参数或环境变量管理。</Text>}
+        <Text size="2" color="gray">运行中的信任列表 · {settings.trusted_proxy_addresses?.join(", ") || "无"}</Text>
+        {settings.trusted_proxy_restart_required && <Text size="2" color="orange">已保存新列表，重启 Komari 后生效。</Text>}
+        <Flex gap="2">
+          <TextField.Root className="flex-1" aria-label="受信任的代理地址" placeholder="127.0.0.1,::1,172.20.0.3" value={value}
+            disabled={loading || settings.trusted_proxy_locked} onChange={(event) => setPeers(event.target.value)} />
+          <Button disabled={loading || settings.trusted_proxy_locked || !!action.request || value.trim() === saved}
+            onClick={() => action.save("trusted_proxy_peers", value.trim(), "修改受信任的代理")}>保存</Button>
+        </Flex>
+        <SensitiveActionDialog request={action.request} onClose={() => { action.close(); setPeers(undefined); }} />
+      </SettingCard>
+    </div>
+  );
+}
+
+function OriginSetting({ setting, label, detail, locked }: {
+  setting: "agent_https_origin" | "passkey_https_origin";
+  label: string;
+  detail: string;
+  locked?: boolean;
+}) {
+  const { settings, loading } = useSettings();
+  const action = useSensitiveSetting();
+  const saved = settings[setting] ?? "";
+  const [origin, setOrigin] = React.useState<string>();
+  const value = origin ?? saved;
+  const disabled = loading || locked || !!action.request;
+  return (
+    <Flex direction="column" gap="2">
+      <Text size="2" color="gray">{detail}</Text>
+      {locked && <Text size="2" color="gray">此地址由服务器启动配置管理。</Text>}
+      <Flex gap="2" wrap="wrap">
+        <TextField.Root className="flex-1" type="url" aria-label={label} placeholder="https://panel.example.com" value={value}
+          disabled={disabled} onChange={(event) => setOrigin(event.target.value)} />
+        <Button disabled={disabled || !value.trim() || value.trim() === saved}
+          onClick={() => action.save(setting, value.trim(), label)}>保存</Button>
+        <Button variant="soft" disabled={disabled || !saved} onClick={() => action.save(setting, "", "恢复自动检测")}>恢复自动检测</Button>
+      </Flex>
+      <SensitiveActionDialog request={action.request} onClose={() => { action.close(); setOrigin(undefined); }} />
+    </Flex>
+  );
+}
+
+function PasskeyOriginSetting() {
+  const { settings } = useSettings();
+  return (
+    <SettingCard title="Passkey HTTPS 地址">
+      <OriginSetting setting="passkey_https_origin" label="修改 Passkey HTTPS 地址" locked={settings.passkey_https_origin_locked}
+        detail="更换域名时请先确认备用登录方式可用。新域名若超出原 RP ID 的范围，请在新地址重新登记 Passkey。原有凭据会保留。" />
+    </SettingCard>
+  );
+}
+
+function AgentTransportSetting() {
+  const { t } = useTranslation();
+  const { settings, loading } = useSettings();
+  const action = useSensitiveSetting();
+  const label = t("settings.reverse_proxy.agent_legacy_transport", "兼容传统 Agent");
+  const count = settings.agent_legacy_count;
+  return (
+    <SettingCard
+      title={label}
+      description={t("settings.reverse_proxy.agent_legacy_transport_help", "后量子传输默认开启。关闭兼容后，尚未迁移的传统 Agent 将断开。")}
+    >
+      <SettingCard.Action>
+        <Switch
+          aria-label={label}
+          checked={settings.agent_legacy_transport === true}
+          disabled={loading || !!action.request}
+          onCheckedChange={(value) => action.save("agent_legacy_transport", value, label)}
+        />
+      </SettingCard.Action>
+      {typeof count === "number" && count > 0 && (
+        <Text size="2" color="orange">{t("settings.reverse_proxy.agent_legacy_count", "尚未迁移的节点数")} · {count}</Text>
+      )}
+      <OriginSetting setting="agent_https_origin" label="修改 Agent HTTPS 地址" locked={settings.agent_https_origin_locked}
+        detail="未设地址时，首次打开并授权 /bind 会记录当前 HTTPS 地址。修改地址前请安排存量节点迁移到新域名。" />
+      <SensitiveActionDialog request={action.request} onClose={action.close} />
+    </SettingCard>
+  );
+}
+
+function SyncedPasskeySetting() {
+  const { t } = useTranslation();
+  const { settings, loading } = useSettings();
+  const { account } = useAccount();
+  const action = useSensitiveSetting();
+  const [pendingValue, setPendingValue] = React.useState<boolean>();
+  const [password, setPassword] = React.useState("");
+  const [saving, setSaving] = React.useState(false);
+  const label = t("settings.reverse_proxy.passkey_allow_synced", "允许同步型 Passkey");
+
+  async function confirmSetup(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (pendingValue === undefined || !password || saving) return;
+    setSaving(true);
+    try {
+      await updateSettingsWithToast({ passkey_allow_synced: pendingValue }, t, { passkeySetupPassword: password });
+      setPendingValue(undefined);
+    } catch {
+      // The settings helper displays the verification error.
+    } finally {
+      setPassword("");
+      setSaving(false);
+    }
+  }
+
+  return (
+    <SettingCard
+      title={label}
+      description={t("settings.reverse_proxy.passkey_allow_synced_help", "允许同步型 Passkey 用于此面板。更改前请确认仍有可用的登录方式。")}
+    >
+      <SettingCard.Action>
+        <Switch
+          aria-label={label}
+          checked={settings.passkey_allow_synced === true}
+          disabled={loading || !!action.request || pendingValue !== undefined}
+          onCheckedChange={(value) => {
+            if (account?.passkey_synced_password_confirmation) {
+              setPendingValue(value);
+              return;
+            }
+            action.save("passkey_allow_synced", value, label);
+          }}
+        />
+      </SettingCard.Action>
+      <SensitiveActionDialog request={action.request} onClose={action.close} />
+      <Dialog.Root open={pendingValue !== undefined} onOpenChange={(open) => { if (!open && !saving) { setPendingValue(undefined); setPassword(""); } }}>
+        <Dialog.Content maxWidth="440px">
+          <Dialog.Title>{label}</Dialog.Title>
+          <Dialog.Description>{t("settings.reverse_proxy.passkey_setup_confirm", "Confirm your current password to change the synced passkey setting before registering your first key.")}</Dialog.Description>
+          <form onSubmit={(event) => void confirmSetup(event)}>
+            <Flex direction="column" gap="3" mt="3">
+              <TextField.Root type="password" autoComplete="current-password" aria-label={t("login.password")} value={password} onChange={(event) => setPassword(event.target.value)} disabled={saving} />
+              <Flex gap="2" justify="end">
+                <Button type="button" variant="soft" onClick={() => { setPendingValue(undefined); setPassword(""); }} disabled={saving}>{t("common.cancel")}</Button>
+                <Button type="submit" disabled={!password || saving}>{t("common.confirm", "Confirm")}</Button>
+              </Flex>
+            </Flex>
+          </form>
+        </Dialog.Content>
+      </Dialog.Root>
+    </SettingCard>
   );
 }
 
@@ -141,6 +356,12 @@ function AgentCloudflareProxySetting() {
       >
         {t("settings.reverse_proxy.agent_cloudflare_proxy_docs")}
       </a>
+      {settings.trusted_proxy_addresses && (
+        <Text size="2" color="gray">受信反向代理 · {settings.trusted_proxy_addresses.join(", ") || "无"}</Text>
+      )}
+      {!loading && (
+        <Text size="2" color="gray">旧版 WebSocket 远控 · {settings.legacy_remote_compat ? "已启用" : "已关闭"}</Text>
+      )}
     </SettingCard>
   );
 }

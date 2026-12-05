@@ -26,6 +26,22 @@ export interface SettingsResponse {
   public_origin?: string;
   panel_origin?: string;
   agent_cloudflare_proxy?: boolean;
+  agent_legacy_transport?: boolean;
+  agent_legacy_count?: number;
+  agent_https_origin?: string;
+  agent_https_origin_locked?: boolean;
+  passkey_https_origin?: string;
+  passkey_https_origin_locked?: boolean;
+  untrusted_https_proxy?: string;
+  trusted_proxy_peers?: string;
+  trusted_proxy_locked?: boolean;
+  trusted_proxy_restart_required?: boolean;
+  passkey_allow_synced?: boolean;
+  passkey_native_available?: boolean;
+  plugin_private_targets?: Record<string, string>;
+  js_sender_private_targets?: Record<string, string>;
+  trusted_proxy_addresses?: string[];
+  legacy_remote_compat?: boolean;
   CreatedAt: string;
   UpdatedAt: string;
   [key: string]: any;
@@ -75,16 +91,18 @@ export async function getSettings(): Promise<SettingsResponse> {
  */
 export async function updateSettings(
   settings: Partial<SettingsResponse>,
-  proof?: { token: string; signal: AbortSignal },
+  proof?: { token: string; signal: AbortSignal } | { passkeySetupPassword: string; signal?: AbortSignal },
 ): Promise<void> {
   const response = await fetch("/api/admin/settings", {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      ...(proof && { [credentialHeader]: proof.token }),
+      ...(proof && "token" in proof && { [credentialHeader]: proof.token }),
     },
     signal: proof?.signal,
-    body: JSON.stringify(settings),
+    body: JSON.stringify(proof && "passkeySetupPassword" in proof
+      ? { ...settings, passkey_setup_password: proof.passkeySetupPassword }
+      : settings),
   });
 
   if (!response.ok) {
@@ -109,7 +127,7 @@ export async function updateSettings(
 export async function updateSettingsWithToast(
   settings: Partial<SettingsResponse>,
   t: (key: string) => string,
-  proof?: { token: string; signal: AbortSignal },
+  proof?: Parameters<typeof updateSettings>[1],
 ): Promise<void> {
   try {
     await updateSettings(settings, proof);

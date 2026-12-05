@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Button, Flex, Heading, Text, TextField } from "@radix-ui/themes";
+import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { CredentialPurpose } from "@komari/proto/komari/credential/v1/credential_pb";
 import type { PasskeySummary } from "@komari/proto/komari/credential/v1/passkey_pb";
@@ -20,30 +21,37 @@ function formatPasskeyTimestamp(ts?: { seconds: bigint }): string {
 
 export default function NativePasskeys() {
   const { t } = useTranslation();
-  const { refresh } = useAccount();
-  const enabled = usePasskeyStatus();
+  const { account, refresh } = useAccount();
+  const [registeredHere, setRegisteredHere] = useState(false);
+  const enabled = usePasskeyStatus(registeredHere ? true : undefined);
+  const canRegister = enabled === true || account?.passkey_setup_available === true;
   const [rows, setRows] = useState<PasskeySummary[]>([]);
   const [listed, setListed] = useState(false);
   const [name, setName] = useState("");
   const [password, setPassword] = useState("");
-  const [bootstrap, setBootstrap] = useState(false);
+  const [bootstrap, setBootstrap] = useState<boolean>();
   const [action, setAction] = useState<Action | null>(null);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const active = useRef<AbortController | null>(null);
   useEffect(() => {
-    if (!enabled) return;
+    if (!canRegister) return;
     const controller = new AbortController();
     connectClients.credential.getCredentialContacts({}, { signal: controller.signal })
       .then(r => { if (!controller.signal.aborted) setBootstrap(r.passwordBootstrapAllowed); })
       .catch(() => {});
     return () => { controller.abort(); active.current?.abort(); };
-  }, [enabled]);
-  if (enabled === undefined) return null;
-  if (!enabled) {
+  }, [canRegister]);
+  if (enabled === undefined && !canRegister) return null;
+  if (!canRegister) {
     return <Flex direction="column" gap="2">
       <Heading size="4">{t("account.passkey.title", "Passkeys")}</Heading>
       <Text size="2" color="gray">{t("account.passkey.unavailable")}</Text>
+      {account?.passkey_untrusted_proxy && (
+        <Text size="2" color="orange">
+          Komari 未信任当前 HTTPS 反代。请在 <Link className="underline" to="/admin/settings/general#trusted-proxies">设置 → 网络接入</Link> 配置直连代理地址并重启。
+        </Text>
+      )}
     </Flex>;
   }
 
@@ -54,6 +62,7 @@ export default function NativePasskeys() {
       setRows(result.passkeys); setListed(true);
     } else if (op.kind === "register") {
       const key = await registerPasskey(op.name, token, password, signal);
+      setRegisteredHere(true);
       setBootstrap(false); setName(""); setPassword("");
       setRows(old => [...old, key]); setMessage(t("account.passkey.added", "Passkey added"));
       await refresh();
@@ -82,8 +91,9 @@ export default function NativePasskeys() {
     {message && <Text role="status">{message}</Text>}
     <TextField.Root aria-label={t("account.passkey.name", "Passkey name")} placeholder={t("account.passkey.name", "Passkey name")} maxLength={80} value={name} disabled={!!action || busy} onChange={e => setName(e.target.value)} />
     {bootstrap && <TextField.Root type="password" autoComplete="current-password" aria-label={t("login.password")} placeholder={t("login.password")} value={password} onChange={e => setPassword(e.target.value)} />}
-    <Flex gap="2"><Button type="button" disabled={!name.trim() || busy || !!action || (bootstrap && !password)} onClick={() => void startRegistration()}>{t("account.passkey.add", "Add passkey")}</Button>
-      <Button type="button" variant="soft" disabled={bootstrap || !!action || busy} onClick={() => { setMessage(""); setAction({ kind: "list" }); }}>{t("account.passkey.show", "Show passkeys")}</Button></Flex>
+    {!enabled && account?.passkey_setup_available && <Text size="2" color="gray">{t("account.passkey.first_setup")}</Text>}
+    <Flex gap="2"><Button type="button" disabled={bootstrap === undefined || !name.trim() || busy || !!action || (bootstrap && !password)} onClick={() => void startRegistration()}>{t("account.passkey.add", "Add passkey")}</Button>
+      {enabled && <Button type="button" variant="soft" disabled={bootstrap !== false || !!action || busy} onClick={() => { setMessage(""); setAction({ kind: "list" }); }}>{t("account.passkey.show", "Show passkeys")}</Button>}</Flex>
     {listed && !rows.length && <Text>{t("account.passkey.empty", "No passkeys registered")}</Text>}
     {rows.map(k => {
       const created = formatPasskeyTimestamp(k.createdAt);
