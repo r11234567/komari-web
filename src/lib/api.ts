@@ -29,6 +29,13 @@ export interface SettingsResponse {
   agent_legacy_transport?: boolean;
   agent_legacy_count?: number;
   agent_https_origin?: string;
+  agent_https_origin_locked?: boolean;
+  passkey_https_origin?: string;
+  passkey_https_origin_locked?: boolean;
+  untrusted_https_proxy?: string;
+  trusted_proxy_peers?: string;
+  trusted_proxy_locked?: boolean;
+  trusted_proxy_restart_required?: boolean;
   passkey_allow_synced?: boolean;
   passkey_native_available?: boolean;
   plugin_private_targets?: Record<string, string>;

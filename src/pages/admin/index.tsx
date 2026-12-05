@@ -1,6 +1,6 @@
 import { NodeTable } from "./NodeTable";
 import { useState } from "react";
-import { agentInstallCommand, agentInstallEndpoint, type InstallPlatform } from "@/utils/agentInstallCommand";
+import { Link } from "react-router-dom";
 import {
     NodeDetailsProvider,
     useNodeDetails
@@ -9,18 +9,14 @@ import {
     Flex,
     TextField,
     Button, Text,
-    Dialog, SegmentedControl,
-    Callout
+    Dialog
 } from "@radix-ui/themes";
 import {
-    Copy,
     CornerRightUp,
-    Info, Plus, UserPlus
+    Plus, UserPlus
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { toast } from "sonner";
 import Loading from "@/components/loading";
-import { useSettings } from "@/lib/api";
 
 
 const NodeDetailsPage = () => {
@@ -33,7 +29,6 @@ const NodeDetailsPage = () => {
 
 const Layout = () => {
   const { nodeDetail, isLoading, error } = useNodeDetails();
-  const { settings, loading: settingsLoading } = useSettings();
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedNodes, setSelectedNodes] = useState<string[]>([]);
   const filteredNodes = Array.isArray(nodeDetail)
@@ -55,8 +50,6 @@ const Layout = () => {
         searchTerm={searchTerm}
         setSearchTerm={setSearchTerm}
         selectedNodes={selectedNodes}
-        settings={settings}
-        settingsLoading={settingsLoading}
       />
 
       {isEmpty ? (
@@ -105,86 +98,14 @@ const EmptyNodesGuide = () => {
   );
 };
 
-const AgentInstallScripts = ({ settings }: { settings: any }) => {
-  const { t } = useTranslation();
-  const [platform, setPlatform] = useState<InstallPlatform>("linux");
-  const origin = typeof window === "undefined" ? "" : window.location.origin;
-  const endpoint = agentInstallEndpoint(String(settings?.script_domain || ""), origin);
-  const command = endpoint ? agentInstallCommand(platform, endpoint) : null;
-
-  const copyToClipboard = async () => {
-    if (!command) return;
-    try {
-      await navigator.clipboard.writeText(command);
-      toast.success(t("copy_success", "已复制到剪贴板"));
-    } catch {
-      toast.error("复制失败，请手动选择复制");
-    }
-  };
-
-  return (
-    <Flex direction="column" gap="3" mt="2">
-      <Text size="2" color="gray">
-        在目标服务器上运行对应的安装命令，探针将自动配置连接并以最小特权账号运行。
-      </Text>
-
-      <SegmentedControl.Root
-        value={platform}
-        onValueChange={(val) => setPlatform(val as InstallPlatform)}
-      >
-        <SegmentedControl.Item value="linux">Linux</SegmentedControl.Item>
-        <SegmentedControl.Item value="macos">macOS</SegmentedControl.Item>
-        <SegmentedControl.Item value="windows">Windows</SegmentedControl.Item>
-      </SegmentedControl.Root>
-
-      <Flex direction="column" gap="1">
-        <Text size="1" weight="medium" color="gray">
-          {platform === "windows" ? "管理员 PowerShell 一键安装命令" : "一键安全安装命令"}
-        </Text>
-        <div
-          style={{
-            fontFamily: "monospace",
-            fontSize: "12px",
-            background: "var(--gray-a3)",
-            padding: "10px 12px",
-            borderRadius: "6px",
-            wordBreak: "break-all",
-            whiteSpace: "pre-wrap",
-            lineHeight: 1.5,
-          }}
-        >
-          {command ?? t("settings.site.install_address_invalid")}
-        </div>
-      </Flex>
-
-      <Button variant="solid" disabled={!command} onClick={() => void copyToClipboard()}>
-        <Copy size={16} />
-        {t("common.copy", "复制安装命令")}
-      </Button>
-
-      <Callout.Root color="blue" size="1">
-        <Callout.Icon>
-          <Info size={14} />
-        </Callout.Icon>
-        <Callout.Text>
-          安装完成后，探针输出的一次性验证链接可在下方「添加机器向导」中进行授权绑定。
-        </Callout.Text>
-      </Callout.Root>
-    </Flex>
-  );
-};
-
 const Header = ({
   searchTerm,
   setSearchTerm,
   selectedNodes,
-  settings,
 }: {
   searchTerm: string;
   setSearchTerm: (term: string) => void;
   selectedNodes: string[];
-  settings: any;
-  settingsLoading: boolean;
 }) => {
   const { t } = useTranslation();
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -213,32 +134,10 @@ const Header = ({
           </Dialog.Trigger>
           <Dialog.Content style={{ maxWidth: "560px" }}>
             <Dialog.Title>{t("admin.nodeTable.addNode", "添加节点")}</Dialog.Title>
-            <AgentInstallScripts settings={settings} />
-            <Flex
-              mt="4"
-              pt="3"
-              style={{ borderTop: "1px solid var(--gray-a5)" }}
-              justify="between"
-              align="center"
-              wrap="wrap"
-              gap="2"
-            >
-              <Flex direction="column" gap="1">
-                <Text size="2" weight="medium">零信任设备授权入网</Text>
-                <Text size="1" color="gray">
-                  已在机器生成 8 位验证码？前往向导完成绑定。
-                </Text>
-              </Flex>
-              <Button
-                variant="soft"
-                size="2"
-                onClick={() => {
-                  window.open("/bind", "_blank", "noopener,noreferrer");
-                  setDialogOpen(false);
-                }}
-              >
-                <UserPlus size={14} />
-                添加机器向导
+            <Dialog.Description>通过绑定向导复制含面板指纹的安装命令，并批准目标机的设备码。</Dialog.Description>
+            <Flex justify="end" mt="4">
+              <Button asChild>
+                <Link to="/bind"><UserPlus size={14} /> 打开绑定向导</Link>
               </Button>
             </Flex>
           </Dialog.Content>

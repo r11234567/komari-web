@@ -78,7 +78,9 @@ export default function GeneralConnectivitySettings() {
           )}
         </Text>
       </div>
+      <TrustedProxySetting />
       <AgentTransportSetting />
+      <PasskeyOriginSetting />
       <SyncedPasskeySetting />
       <AgentCloudflareProxySetting />
       <ScriptPrivateNetworkSetting />
@@ -158,6 +160,71 @@ function ScriptPrivateNetworkSetting() {
   );
 }
 
+function TrustedProxySetting() {
+  const { settings, loading } = useSettings();
+  const action = useSensitiveSetting();
+  const saved = settings.trusted_proxy_peers ?? "";
+  const [peers, setPeers] = React.useState<string>();
+  const value = peers ?? saved;
+  return (
+    <div id="trusted-proxies">
+      <SettingCard title="受信任的反向代理" description="填写直接连接 Komari 的代理 IP 或 CIDR，以逗号分隔。留空恢复仅信任本机代理，填 none 可禁用代理信任。保存后重启 Komari。">
+        {settings.untrusted_https_proxy && (
+          <Text size="2" color="orange">当前代理 {settings.untrusted_https_proxy} 提供的 HTTPS 转发头已被忽略。请核对地址，仅将实际代理加入信任列表。</Text>
+        )}
+        {settings.trusted_proxy_locked && <Text size="2" color="gray">代理信任由启动参数或环境变量管理。</Text>}
+        <Text size="2" color="gray">运行中的信任列表 · {settings.trusted_proxy_addresses?.join(", ") || "无"}</Text>
+        {settings.trusted_proxy_restart_required && <Text size="2" color="orange">已保存新列表，重启 Komari 后生效。</Text>}
+        <Flex gap="2">
+          <TextField.Root className="flex-1" aria-label="受信任的代理地址" placeholder="127.0.0.1,::1,172.20.0.3" value={value}
+            disabled={loading || settings.trusted_proxy_locked} onChange={(event) => setPeers(event.target.value)} />
+          <Button disabled={loading || settings.trusted_proxy_locked || !!action.request || value.trim() === saved}
+            onClick={() => action.save("trusted_proxy_peers", value.trim(), "修改受信任的代理")}>保存</Button>
+        </Flex>
+        <SensitiveActionDialog request={action.request} onClose={() => { action.close(); setPeers(undefined); }} />
+      </SettingCard>
+    </div>
+  );
+}
+
+function OriginSetting({ setting, label, detail, locked }: {
+  setting: "agent_https_origin" | "passkey_https_origin";
+  label: string;
+  detail: string;
+  locked?: boolean;
+}) {
+  const { settings, loading } = useSettings();
+  const action = useSensitiveSetting();
+  const saved = settings[setting] ?? "";
+  const [origin, setOrigin] = React.useState<string>();
+  const value = origin ?? saved;
+  const disabled = loading || locked || !!action.request;
+  return (
+    <Flex direction="column" gap="2">
+      <Text size="2" color="gray">{detail}</Text>
+      {locked && <Text size="2" color="gray">此地址由服务器启动配置管理。</Text>}
+      <Flex gap="2" wrap="wrap">
+        <TextField.Root className="flex-1" type="url" aria-label={label} placeholder="https://panel.example.com" value={value}
+          disabled={disabled} onChange={(event) => setOrigin(event.target.value)} />
+        <Button disabled={disabled || !value.trim() || value.trim() === saved}
+          onClick={() => action.save(setting, value.trim(), label)}>保存</Button>
+        <Button variant="soft" disabled={disabled || !saved} onClick={() => action.save(setting, "", "恢复自动检测")}>恢复自动检测</Button>
+      </Flex>
+      <SensitiveActionDialog request={action.request} onClose={() => { action.close(); setOrigin(undefined); }} />
+    </Flex>
+  );
+}
+
+function PasskeyOriginSetting() {
+  const { settings } = useSettings();
+  return (
+    <SettingCard title="Passkey HTTPS 地址">
+      <OriginSetting setting="passkey_https_origin" label="修改 Passkey HTTPS 地址" locked={settings.passkey_https_origin_locked}
+        detail="更换域名时请先确认备用登录方式可用。新域名若超出原 RP ID 的范围，请在新地址重新登记 Passkey。原有凭据会保留。" />
+    </SettingCard>
+  );
+}
+
 function AgentTransportSetting() {
   const { t } = useTranslation();
   const { settings, loading } = useSettings();
@@ -180,11 +247,8 @@ function AgentTransportSetting() {
       {typeof count === "number" && count > 0 && (
         <Text size="2" color="orange">{t("settings.reverse_proxy.agent_legacy_count", "尚未迁移的节点数")} · {count}</Text>
       )}
-      {settings.agent_https_origin ? (
-        <Text size="2" color="gray">{t("settings.reverse_proxy.agent_https_origin", "Agent HTTPS 地址")} · {settings.agent_https_origin}</Text>
-      ) : !loading && (
-        <Text size="2" color="gray">{t("settings.reverse_proxy.agent_https_origin_missing", "首次登记时，请通过 Agent 使用的 HTTPS 地址打开并认证 /bind。")}</Text>
-      )}
+      <OriginSetting setting="agent_https_origin" label="修改 Agent HTTPS 地址" locked={settings.agent_https_origin_locked}
+        detail="未设地址时，首次打开并授权 /bind 会记录当前 HTTPS 地址。修改地址前请安排存量节点迁移到新域名。" />
       <SensitiveActionDialog request={action.request} onClose={action.close} />
     </SettingCard>
   );

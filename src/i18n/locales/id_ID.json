@@ -1903,7 +1903,7 @@
     "title_with_sessions": "Terminal - {{name}} ({{count}} sesi)"
   },
   "theme": {
-    "shared_origin_notice": "Tema bawaan sedang aktif. Untuk mengganti tema di nama host ini, aktifkan KOMARI_ALLOW_SHARED_ORIGIN_THEMES pada server.",
+    "shared_origin_notice": "Tema bawaan sedang aktif. Untuk mengganti tema di nama host ini, izinkan tema dengan origin yang sama di Pengaturan → Tema.",
     "shared_origin_enabled": "Tema yang terpasang dapat diaktifkan di nama host ini. Aktifkan hanya tema tepercaya karena skripnya menggunakan origin yang sama dengan panel admin.",
     "active": "Aktif",
     "author": "Penulis",

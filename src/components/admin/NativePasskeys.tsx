@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Button, Flex, Heading, Text, TextField } from "@radix-ui/themes";
+import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { CredentialPurpose } from "@komari/proto/komari/credential/v1/credential_pb";
 import type { PasskeySummary } from "@komari/proto/komari/credential/v1/passkey_pb";
@@ -46,6 +47,11 @@ export default function NativePasskeys() {
     return <Flex direction="column" gap="2">
       <Heading size="4">{t("account.passkey.title", "Passkeys")}</Heading>
       <Text size="2" color="gray">{t("account.passkey.unavailable")}</Text>
+      {account?.passkey_untrusted_proxy && (
+        <Text size="2" color="orange">
+          Komari 未信任当前 HTTPS 反代。请在 <Link className="underline" to="/admin/settings/general#trusted-proxies">设置 → 网络接入</Link> 配置直连代理地址并重启。
+        </Text>
+      )}
     </Flex>;
   }
 

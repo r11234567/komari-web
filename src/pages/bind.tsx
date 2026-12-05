@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Navigate, useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import {
   Badge,
   Button,
@@ -41,6 +41,7 @@ import {
 } from "@/utils/bindTicket";
 import { bindLoginPath } from "@/utils/loginRedirect";
 import { writeClipboardText } from "@/utils/clipboard";
+import { agentInstallCommand, agentInstallEndpoint, type InstallPlatform } from "@/utils/agentInstallCommand";
 
 const TICKET_FAILURE_REASONS = new Set([
   "bind_ticket_missing",
@@ -85,10 +86,13 @@ function signingAlgorithmName(algorithm: SignatureAlgorithm) {
   return "未知";
 }
 
-function PanelSigningKey({ signingKey }: { signingKey: PublicKey }) {
+function PanelSigningKey({ signingKey, installOrigin }: { signingKey: PublicKey; installOrigin?: string }) {
   const [fingerprint, setFingerprint] = React.useState<string | null>();
   const encoded = btoa(String.fromCharCode(...signingKey.value));
   const cryptoAvailable = Boolean(globalThis.crypto?.subtle);
+  const [platform, setPlatform] = React.useState<InstallPlatform>("linux");
+  const endpoint = installOrigin ? agentInstallEndpoint(installOrigin, "") : null;
+  const installCommand = endpoint && fingerprint ? agentInstallCommand(platform, endpoint, fingerprint) : null;
   React.useEffect(() => {
     let current = true;
     if (globalThis.crypto?.subtle) {
@@ -130,6 +134,27 @@ function PanelSigningKey({ signingKey }: { signingKey: PublicKey }) {
             </Button>
           )}
         </Flex>
+        {installCommand && (
+          <Flex direction="column" gap="2" mt="2">
+            <Flex gap="2" wrap="wrap">
+              <Select.Root value={platform} onValueChange={(value) => setPlatform(value as InstallPlatform)}>
+                <Select.Trigger aria-label="目标操作系统" />
+                <Select.Content>
+                  <Select.Item value="linux">Linux</Select.Item>
+                  <Select.Item value="macos">macOS</Select.Item>
+                  <Select.Item value="windows">Windows</Select.Item>
+                </Select.Content>
+              </Select.Root>
+              <Button onClick={() => void copy(installCommand)}>复制安装及登记命令</Button>
+            </Flex>
+            <Text size="2" color="gray">{platform === "windows" ? "在目标机的管理员 PowerShell 中运行。" : "在目标机终端运行。"} 随后在本页输入终端显示的设备码并批准。</Text>
+            {platform === "macos" && <Text size="2" color="gray">macOS 安装器会在终端显示登记及启动命令。</Text>}
+            <details>
+              <summary className="cursor-pointer text-sm">查看完整命令</summary>
+              <pre className="whitespace-pre-wrap break-all text-xs">{installCommand}</pre>
+            </details>
+          </Flex>
+        )}
         <details>
           <summary className="cursor-pointer text-sm">查看 Base64 公钥</summary>
           <code className="break-all text-xs">{encoded}</code>
@@ -165,6 +190,8 @@ const BindPageContent = ({ expiresAt }: BindPageContentProps) => {
   const [approvedAgent, setApprovedAgent] = React.useState("");
   const [panelKeys, setPanelKeys] = React.useState<PublicKey[]>();
   const [enrollmentPin, setEnrollmentPin] = React.useState<PublicKey>();
+  const [installOrigin, setInstallOrigin] = React.useState<string>();
+  const [installError, setInstallError] = React.useState("");
   const requestedAgentId = enrollment?.requestedAgentId ?? "";
   const requestedNode = candidates.find((candidate) => candidate.agentId === requestedAgentId);
   const requestedAlgorithm = enrollment?.agentKeyAlgorithm;
@@ -204,16 +231,24 @@ const BindPageContent = ({ expiresAt }: BindPageContentProps) => {
   React.useEffect(() => {
     const controller = new AbortController();
     void connectUnary({ signal: controller.signal }, (signal, timeoutMs) =>
-      connectClients.enrollment.getTrustBundle({}, { signal, timeoutMs }),
+      connectClients.enrollment.getTrustBundle({}, {
+        signal,
+        timeoutMs,
+        onHeader: (headers) => {
+          if (!controller.signal.aborted) setInstallOrigin(headers.get("X-Komari-Agent-Origin") ?? undefined);
+        },
+      }),
     ).then(({ signingKeys }) => {
       if (controller.signal.aborted) return;
       const now = Date.now();
       setEnrollmentPin(signingKeys.find((key) =>
         key.algorithm === SignatureAlgorithm.MLDSA65 && key.value.length === 1952 && key.keyId &&
         (!key.notBefore || timestampDate(key.notBefore).getTime() <= now) &&
-        (!key.notAfter || timestampDate(key.notAfter).getTime() > now),
+        !key.notAfter,
       ));
-    }, () => { if (!controller.signal.aborted) setEnrollmentPin(undefined); });
+    }, (error: unknown) => {
+      if (!controller.signal.aborted) setInstallError(describeBindError(error, "无法读取后量子登记配置").message);
+    });
     return () => controller.abort();
   }, []);
 
@@ -471,12 +506,17 @@ const BindPageContent = ({ expiresAt }: BindPageContentProps) => {
         </Flex>
       </Flex>
 
+      {installError && (
+        <Callout.Root color="amber" role="alert">
+          <Callout.Text>{installError} <Link className="underline" to="/admin/settings/general#trusted-proxies">网络接入设置</Link></Callout.Text>
+        </Callout.Root>
+      )}
       {enrollmentPin && (
         <Card>
           <Flex direction="column" gap="2" p="4">
             <Text size="3" weight="bold">后量子 Agent 登记</Text>
-            <Text size="2" color="gray">将 SHA-256 指纹粘贴到 Agent 终端，或作为 <code>--panel-fingerprint</code> 参数传入。Agent 会通过当前 HTTPS 地址获取公钥并核对指纹。</Text>
-            <PanelSigningKey signingKey={enrollmentPin} />
+            {!installOrigin && <Text size="2" color="orange">当前入口未提供同源安装地址。请在面板的 HTTPS 地址打开绑定页，或在网络接入中核对代理和 Agent 地址。</Text>}
+            <PanelSigningKey key={enrollmentPin.keyId} signingKey={enrollmentPin} installOrigin={installOrigin} />
           </Flex>
         </Card>
       )}
