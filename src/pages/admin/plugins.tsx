@@ -74,7 +74,7 @@ export default function PluginsPage() {
     setStatusFilter(value);
   };
   const [loading, setLoading] = useState(true);
-  const [sandbox, setSandbox] = useState<{ ready: boolean; detail: string; legacyEgress?: boolean }>();
+  const [sandbox, setSandbox] = useState<{ ready: boolean; detail: string; docker?: boolean; legacyEgress?: boolean }>();
   const [uploading, setUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
   const uploadTaskRef = useRef<ChunkUploadTask | null>(null);
@@ -103,9 +103,9 @@ export default function PluginsPage() {
     try {
       const result = await fetch("/api/admin/plugin-sandbox/status", { signal, cache: "no-store" });
       if (!result.ok) throw new Error(String(result.status));
-      const data = await result.json() as { ready?: unknown; detail?: unknown; legacyEgress?: unknown };
+      const data = await result.json() as { ready?: unknown; detail?: unknown; docker?: unknown; legacyEgress?: unknown };
       if (typeof data.ready !== "boolean" || typeof data.detail !== "string") throw new Error("Invalid sandbox status");
-      if (!signal.aborted) setSandbox({ ready: data.ready, detail: data.detail, legacyEgress: data.legacyEgress === true });
+      if (!signal.aborted) setSandbox({ ready: data.ready, detail: data.detail, docker: data.docker === true, legacyEgress: data.legacyEgress === true });
     } catch {
       if (!signal.aborted || signal.reason instanceof DOMException && signal.reason.name === "TimeoutError") {
         setSandbox({ ready: false, detail: "" });
@@ -264,6 +264,11 @@ export default function PluginsPage() {
             : t("plugin.sandbox_status_unavailable", "Could not retrieve the plugin sandbox status.")}
         </Callout.Text>
         {sandbox.detail && <Callout.Text style={{ overflowWrap: "anywhere" }}>{sandbox.detail}</Callout.Text>}
+        {sandbox.docker && <Callout.Text>
+          <a className="underline" href="https://github.com/r11234567/komari/tree/main/deploy/plugin-sandbox" target="_blank" rel="noopener noreferrer">
+            {t("plugin.sandbox_docker_guide", "Docker Compose and sandbox setup")}
+          </a>
+        </Callout.Text>}
       </Callout.Root>}
       {sandbox?.legacyEgress && <Callout.Root color="orange" role="status">
         <Callout.Text>{t("plugin.legacy_egress", "The old global private-network switch has been retired. Approve the destinations each plugin needs.")}</Callout.Text>

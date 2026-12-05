@@ -1238,6 +1238,7 @@
     "page_renewal_failed": "The plugin page session could not be renewed. Copy any unsaved changes before reloading this page.",
     "page_renewal_retry": "The plugin page could not reach the panel. Your form is still open. Reconnect and try saving again.",
     "page_retry_connection": "Reconnect",
+    "sandbox_docker_guide": "Docker Compose and sandbox setup",
     "upgrade_review_required": "These plugins were stopped during the upgrade and need a new approval: {{plugins}}.",
     "egress": {
       "title": "Private network",

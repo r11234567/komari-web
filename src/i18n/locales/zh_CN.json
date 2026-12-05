@@ -1238,6 +1238,7 @@
     "page_renewal_failed": "插件页面会话续期失败。请先复制未保存的内容，再刷新此页面。",
     "page_renewal_retry": "插件页面暂时无法连接面板，表单仍在。恢复连接后可以再次保存。",
     "page_retry_connection": "重新连接",
+    "sandbox_docker_guide": "Docker Compose 和沙箱配置",
     "upgrade_review_required": "以下插件在升级时已停用，需要重新审批：{{plugins}}。",
     "egress": {
       "title": "私网访问",
