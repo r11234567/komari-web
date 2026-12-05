@@ -9,8 +9,6 @@ import {
 import { updateSettingsWithToast, useSettings } from "@/lib/api";
 import { useSensitiveSetting } from "@/hooks/useSensitiveSetting";
 import { useAccount } from "@/contexts/AccountContext";
-import { listAdminPlugins } from "@/api/connect/admin";
-import { resolveI18nText } from "@/utils/i18nText";
 import {
   CLOUDFLARED_STOP_CONFIRM_TEXT,
   getCloudflaredStatus,
@@ -37,7 +35,6 @@ import {
   Flex,
   IconButton,
   Switch,
-  Select,
   Tabs,
   Text,
   TextArea,
@@ -57,6 +54,7 @@ import {
 } from "lucide-react";
 import React from "react";
 import { useTranslation } from "react-i18next";
+import { Link } from "react-router-dom";
 import { toast } from "sonner";
 
 type ReverseProxyTab = "https" | "cloudflare";
@@ -115,46 +113,20 @@ export default function GeneralConnectivitySettings() {
 }
 
 function ScriptPrivateNetworkSetting() {
-  const { i18n } = useTranslation();
+  const { t } = useTranslation();
   const { settings, loading } = useSettings();
   const action = useSensitiveSetting();
-  const [plugins, setPlugins] = React.useState<Awaited<ReturnType<typeof listAdminPlugins>>>([]);
-  const [pluginListFailed, setPluginListFailed] = React.useState(false);
-  const [source, setSource] = React.useState("javascript");
-  const key = source === "javascript" ? "js_sender_private_targets" : "plugin_private_targets";
-  const id = source === "javascript" ? source : source.slice("plugin:".length);
-  const saved = settings[key]?.[id] ?? "";
-  const configured = settings[key]?.[id] !== undefined;
-  const [targets, setTargets] = React.useState("");
-  const plugin = plugins.find((item) => source === `plugin:${item.short}`);
-  const enabled = plugin?.enabled || plugin?.running;
-
-  React.useEffect(() => {
-    const controller = new AbortController();
-    void listAdminPlugins(controller.signal).then((values) => {
-      if (!controller.signal.aborted) setPlugins(values);
-    }, () => {
-      if (!controller.signal.aborted) setPluginListFailed(true);
-    });
-    return () => controller.abort();
-  }, []);
-  React.useEffect(() => setTargets(saved), [source, saved]);
+  const saved = settings.js_sender_private_targets?.javascript;
+  const [draft, setDraft] = React.useState<string>();
+  const targets = draft ?? saved ?? "";
 
   return (
-    <SettingCard title="脚本访问内网" description="按插件或 JavaScript 通知器授权。每行一个 IP:端口，例如 192.168.1.10:8443。清空并保存可撤销授权。">
-      <Select.Root value={source} onValueChange={setSource}>
-        <Select.Trigger aria-label="选择脚本" />
-        <Select.Content>
-          <Select.Item value="javascript">JavaScript 通知器</Select.Item>
-          {plugins.map((item) => <Select.Item key={item.short} value={`plugin:${item.short}`}>{resolveI18nText(item.name, i18n.language) || item.short}</Select.Item>)}
-        </Select.Content>
-      </Select.Root>
-      {pluginListFailed && <Text size="2" color="orange">无法加载插件列表。</Text>}
-      {enabled && <Text size="2" color="orange">请停用该插件后修改授权，再重新启用。</Text>}
-      <TextArea aria-label="允许访问的内网地址" value={targets} onChange={(event) => setTargets(event.target.value)} disabled={loading || enabled} />
-      <Button className="self-start" disabled={loading || enabled || !!action.request || (configured && targets.trim() === saved)} onClick={() => action.save(key, `${id}\n${targets.trim()}`, "修改脚本的内网访问权限")}>
+    <SettingCard title="JavaScript 通知器访问内网" description="每行一个 IP:端口，例如 192.168.1.10:8443。清空并保存可撤销授权。">
+      <TextArea aria-label="允许访问的内网地址" value={targets} onChange={(event) => setDraft(event.target.value)} disabled={loading} />
+      <Button className="self-start" disabled={loading || !!action.request || targets.trim() === saved} onClick={() => action.save("js_sender_private_targets", `javascript\n${targets.trim()}`, "修改 JavaScript 通知器的内网访问权限")}>
         保存内网授权
       </Button>
+      <Link to="/admin/plugins" className="self-start text-sm">{t("plugin.egress.title", "Private network")} · {t("plugin.title", "Plugins")}</Link>
       <SensitiveActionDialog request={action.request} onClose={action.close} />
     </SettingCard>
   );

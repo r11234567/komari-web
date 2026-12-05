@@ -1,17 +1,21 @@
 import { useCallback, useEffect, useState } from "react";
-import { Badge, Button, Card, Dialog, Flex, Text } from "@radix-ui/themes";
-import type { PluginPackage } from "@komari/proto/komari/plugin/v1/plugin_pb";
+import { Badge, Button, Card, Dialog, Flex, Switch, Text } from "@radix-ui/themes";
+import type { LegacyPluginDataAccess, PluginPackage } from "@komari/proto/komari/plugin/v1/plugin_pb";
 import { connectClients } from "@/api/connect/client";
 import SensitiveActionDialog, { type SensitiveAction } from "@/components/SensitiveActionDialog";
 import ConfirmActionDialog, { type ConfirmAction } from "@/components/ConfirmActionDialog";
 import { pluginPackageSource, pluginPackageTargets, pluginPermissionChanges } from "@/utils/pluginPackagePolicy";
 import { useTranslation } from "react-i18next";
+import { toast } from "sonner";
 
-interface Props { short?: string; compact?: boolean; refreshKey?: number; onChanged: () => void | Promise<void> }
+interface Props { short?: string; compact?: boolean; refreshKey?: number; onChanged: () => void | Promise<void>; onDataAccessChanged?: () => void | Promise<void> }
+const accessFields = ["privateMonitoring", "publicAddresses"] as const;
+type AccessField = typeof accessFields[number];
 
-export default function PluginPackageManager({ short, compact = false, refreshKey = 0, onChanged }: Props) {
+export default function PluginPackageManager({ short, compact = false, refreshKey = 0, onChanged, onDataAccessChanged = onChanged }: Props) {
   const { t, i18n } = useTranslation();
   const [reviews, setReviews] = useState<PluginPackage[]>([]);
+  const [accessDrafts, setAccessDrafts] = useState<Record<string, LegacyPluginDataAccess>>({});
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [action, setAction] = useState<SensitiveAction | null>(null);
@@ -50,6 +54,55 @@ export default function PluginPackageManager({ short, compact = false, refreshKe
       title: t("plugin.package_review.authorize_title", { name: input.shortName, version: review.plugin!.version }),
       execute: (authorizationToken, signal) => execute(signal, authorizationToken) });
   };
+  const editDataAccess = (review: PluginPackage, field: AccessField, value: boolean) => {
+    const current = review.legacyDataAccess;
+    if (!current) return;
+    setAccessDrafts(drafts => {
+      const prior = drafts[review.digest];
+      const base = prior?.revision === current.revision ? prior : current;
+      return { ...drafts, [review.digest]: { ...base, [field]: value } };
+    });
+  };
+  const saveDataAccess = (review: PluginPackage, access: LegacyPluginDataAccess) => {
+    if (!review.legacyDataAccess || !review.plugin) return;
+    const { shortName } = review.plugin;
+    if (access.revision !== review.legacyDataAccess.revision) return;
+    const changes = accessFields.filter(field => access[field] !== review.legacyDataAccess![field]);
+    if (!changes.length) return;
+    const granted = changes.filter(field => access[field]);
+    const describe = (fields: AccessField[]) => fields.map(field => t(`plugin.package_review.data_access.${field}`)).join(" · ");
+    const execute = async (signal: AbortSignal, authorizationToken?: string) => {
+      await connectClients.plugin.setLegacyPluginDataAccess({
+        shortName, digest: review.digest, access,
+        twoFactor: authorizationToken ? { authorizationToken } : undefined,
+      }, { signal });
+      if (!signal.aborted) {
+        setAccessDrafts(drafts => {
+          const next = { ...drafts };
+          delete next[review.digest];
+          return next;
+        });
+        await reload(signal);
+        await onDataAccessChanged();
+        toast.success(t("plugin.package_review.data_access.updated", "Plugin data access updated"));
+      }
+    };
+    if (granted.length) {
+      setAction({
+        action: "plugin-data:set-access",
+        targets: [shortName, review.digest, String(access.revision), String(access.privateMonitoring), String(access.publicAddresses)],
+        title: t("plugin.package_review.data_access.authorize", { name: shortName, capability: describe(granted) }),
+        execute: (token, signal) => execute(signal, token),
+      });
+      return;
+    }
+    setConfirmation({
+      title: t("plugin.package_review.data_access.revoke", { name: shortName, capability: describe(changes) }),
+      description: t("plugin.package_review.data_access.package_scope"),
+      label: t("plugin.package_review.revoke"),
+      execute: (signal) => execute(signal),
+    });
+  };
   const visible = reviews.filter(review => review.plugin && (!short || review.plugin.shortName === short));
   const content = <Flex direction="column" gap="2">
     <Flex justify="end"><Button size="1" variant="ghost" disabled={busy} onClick={() => void reload()}>{t("common.refresh")}</Button></Flex>
@@ -60,6 +113,9 @@ export default function PluginPackageManager({ short, compact = false, refreshKe
         const current = reviews.find(item => item.plugin?.shortName === review.plugin!.shortName && item.digest === review.currentDigest);
         const changes = pluginPermissionChanges(current?.plugin?.permissions, review.plugin?.permissions);
         const source = pluginPackageSource(review.source);
+        const draft = accessDrafts[review.digest];
+        const activeDraft = draft?.revision === review.legacyDataAccess?.revision ? draft : undefined;
+        const access = activeDraft ?? review.legacyDataAccess;
         const statusKey = ["pending", "ready", "approved", "retained", "installed", "revoked"].includes(review.status) ? review.status : "unknown";
         const date = (seconds: bigint) => new Date(Number(seconds) * 1000).toLocaleString(i18n.resolvedLanguage);
         return <Card key={review.digest} size="1"><Flex direction="column" gap="2">
@@ -85,6 +141,22 @@ export default function PluginPackageManager({ short, compact = false, refreshKe
             })}
             <Text size="1" color="gray">{t("plugin.package_review.defaults")}</Text>
           </Flex></details>
+          {access && <Flex direction="column" gap="2">
+            <Text size="1" color="gray">{t("plugin.package_review.data_access.package_scope")}</Text>
+            {accessFields.map(field => (
+              <Flex key={field} asChild align="center" gap="2">
+                <label>
+                  <Switch size="1" checked={access[field]} disabled={busy}
+                    onCheckedChange={checked => editDataAccess(review, field, checked)} />
+                  <Text size="2">{t(`plugin.package_review.data_access.${field}`)}</Text>
+                </label>
+              </Flex>
+            ))}
+            <Flex>
+              <Button size="1" variant="soft" disabled={busy || !activeDraft || !accessFields.some(field => access[field] !== review.legacyDataAccess?.[field])}
+                onClick={() => saveDataAccess(review, access)}>{t("common.save")}</Button>
+            </Flex>
+          </Flex>}
         </Flex></Card>;
       })}
     </Flex>
@@ -98,5 +170,5 @@ export default function PluginPackageManager({ short, compact = false, refreshKe
 
 export function PluginPackageApprovalDialog({ short, onClose, onChanged }: { short: string | null; onClose: () => void; onChanged: () => void | Promise<void> }) {
   const { t } = useTranslation();
-  return <Dialog.Root open={!!short} onOpenChange={open => { if (!open) onClose(); }}><Dialog.Content maxWidth="620px" size="3"><Dialog.Title>{t("plugin.package_review.title")}</Dialog.Title><Dialog.Description size="2">{t("plugin.package_review.description")}</Dialog.Description>{short && <PluginPackageManager short={short} onChanged={async () => { await onChanged(); onClose(); }} />}<Flex justify="end" mt="3"><Dialog.Close><Button size="2" variant="soft">{t("common.close")}</Button></Dialog.Close></Flex></Dialog.Content></Dialog.Root>;
+  return <Dialog.Root open={!!short} onOpenChange={open => { if (!open) onClose(); }}><Dialog.Content maxWidth="620px" size="3"><Dialog.Title>{t("plugin.package_review.title")}</Dialog.Title><Dialog.Description size="2">{t("plugin.package_review.description")}</Dialog.Description>{short && <PluginPackageManager short={short} onChanged={async () => { await onChanged(); onClose(); }} onDataAccessChanged={onChanged} />}<Flex justify="end" mt="3"><Dialog.Close><Button size="2" variant="soft">{t("common.close")}</Button></Dialog.Close></Flex></Dialog.Content></Dialog.Root>;
 }
