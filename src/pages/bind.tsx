@@ -119,6 +119,13 @@ function PanelSigningKey({ signingKey }: { signingKey: PublicKey }) {
         <Flex gap="2" wrap="wrap">
           <Button size="1" variant="soft" onClick={() => void copy(signingKey.keyId)}>复制密钥 ID</Button>
           <Button size="1" variant="soft" onClick={() => void copy(encoded)}>复制公钥</Button>
+          {signingKey.algorithm === SignatureAlgorithm.MLDSA65 && (
+            <Button asChild size="1" variant="soft">
+              <a href={`data:text/plain;charset=utf-8,${encodeURIComponent(encoded + "\n")}`} download="panel-pq.pub">
+                下载 panel-pq.pub
+              </a>
+            </Button>
+          )}
         </Flex>
         <details>
           <summary className="cursor-pointer text-sm">查看 Base64 公钥</summary>
@@ -154,6 +161,7 @@ const BindPageContent = ({ expiresAt }: BindPageContentProps) => {
   const [approving, setApproving] = React.useState(false);
   const [approvedAgent, setApprovedAgent] = React.useState("");
   const [panelKeys, setPanelKeys] = React.useState<PublicKey[]>();
+  const [enrollmentPin, setEnrollmentPin] = React.useState<PublicKey>();
   const requestedAgentId = enrollment?.requestedAgentId ?? "";
   const requestedNode = candidates.find((candidate) => candidate.agentId === requestedAgentId);
   const requestedAlgorithm = enrollment?.agentKeyAlgorithm;
@@ -189,6 +197,22 @@ const BindPageContent = ({ expiresAt }: BindPageContentProps) => {
     const interval = setInterval(updateCountdown, 1000);
     return () => clearInterval(interval);
   }, [approvedAgent, expiresAt, location.hash, location.pathname, location.search, navigate]);
+
+  React.useEffect(() => {
+    const controller = new AbortController();
+    void connectUnary({ signal: controller.signal }, (signal, timeoutMs) =>
+      connectClients.enrollment.getTrustBundle({}, { signal, timeoutMs }),
+    ).then(({ signingKeys }) => {
+      if (controller.signal.aborted) return;
+      const now = Date.now();
+      setEnrollmentPin(signingKeys.find((key) =>
+        key.algorithm === SignatureAlgorithm.MLDSA65 && key.value.length === 1952 && key.keyId &&
+        (!key.notBefore || timestampDate(key.notBefore).getTime() <= now) &&
+        (!key.notAfter || timestampDate(key.notAfter).getTime() > now),
+      ));
+    }, () => { if (!controller.signal.aborted) setEnrollmentPin(undefined); });
+    return () => controller.abort();
+  }, []);
 
   React.useEffect(() => {
     if (!approvedAgent) return;
@@ -443,6 +467,16 @@ const BindPageContent = ({ expiresAt }: BindPageContentProps) => {
           </Button>
         </Flex>
       </Flex>
+
+      {enrollmentPin && (
+        <Card>
+          <Flex direction="column" gap="2" p="4">
+            <Text size="3" weight="bold">后量子 Agent 登记</Text>
+            <Text size="2" color="gray">登记前请通过独立可信渠道核对指纹，将公钥文件放到节点上，并设置 <code>KOMARI_AGENT_PQ_PIN_FILE</code>。</Text>
+            <PanelSigningKey signingKey={enrollmentPin} />
+          </Flex>
+        </Card>
+      )}
 
       {/* ── code lookup ── */}
       <Card>
