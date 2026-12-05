@@ -6,6 +6,7 @@ import SensitiveActionDialog, { type SensitiveAction } from "@/components/Sensit
 import ConfirmActionDialog, { type ConfirmAction } from "@/components/ConfirmActionDialog";
 import { pluginPackageSource, pluginPackageTargets, pluginPermissionChanges } from "@/utils/pluginPackagePolicy";
 import { useTranslation } from "react-i18next";
+import { toast } from "sonner";
 
 interface Props { short?: string; compact?: boolean; refreshKey?: number; onChanged: () => void | Promise<void> }
 
@@ -59,7 +60,10 @@ export default function PluginPackageManager({ short, compact = false, refreshKe
         shortName, digest: review.digest, access,
         twoFactor: authorizationToken ? { authorizationToken } : undefined,
       }, { signal });
-      if (!signal.aborted) await reload(signal);
+      if (!signal.aborted) {
+        await reload(signal);
+        toast.success(t("plugin.package_review.data_access.updated", "Plugin data access updated"));
+      }
     };
     const label = t(`plugin.package_review.data_access.${field}`);
     if (enabled) {

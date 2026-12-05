@@ -1238,7 +1238,9 @@
       "description": "Select each Agent this plugin may use. Each Agent also requires local approval for this package and an active sandbox.",
       "approved": "Locally approved",
       "approval_required": "Local approval required",
-      "command_help": "Run each applicable command over direct SSH on the selected Agent. For a custom service, replace the default manifest path.",
+      "command_help": "Enter the service name for the selected Agent, then run the applicable commands over direct SSH.",
+      "service_name": "Agent systemd service name",
+      "setup_help": "Verify the Rescue helper installation on the node, then run the sandbox setup command over SSH.",
       "copy_failed": "Clipboard unavailable. Select and copy the command.",
       "task_unsupported": "Task unsupported by this Agent",
       "root_required": "Linux root required",
@@ -1255,7 +1257,8 @@
         "publicAddresses": "Read full public node addresses",
         "package_scope": "These permissions apply to this package SHA-256. Both are required to read full public addresses on a private site.",
         "authorize": "Allow {{name}} to use “{{capability}}”",
-        "revoke": "Revoke “{{capability}}” for {{name}}"
+        "revoke": "Revoke “{{capability}}” for {{name}}",
+        "updated": "Plugin data access updated"
       },
       "updated": "Plugin updated",
       "apply_update": "Apply update",

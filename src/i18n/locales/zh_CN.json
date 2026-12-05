@@ -1238,7 +1238,9 @@
       "description": "逐个选择插件可以使用的 Agent。每台 Agent 都需要为当前插件包完成本机授权，并具有可运行的沙箱。",
       "approved": "已本机授权",
       "approval_required": "需要本机授权",
-      "command_help": "用直连 SSH 登录所选 Agent，再执行对应命令。自定义服务请替换默认清单路径。",
+      "command_help": "输入所选 Agent 的服务名，再用直连 SSH 登录该节点并执行对应命令。",
+      "service_name": "Agent 的 systemd 服务名",
+      "setup_help": "先确认节点已安装 Rescue helper，再通过 SSH 执行沙箱配置命令。",
       "copy_failed": "无法访问剪贴板，请选中命令手动复制。",
       "task_unsupported": "此 Agent 不支持该任务",
       "root_required": "需要 Linux root Agent",
@@ -1255,7 +1257,8 @@
         "publicAddresses": "读取节点的完整公网地址",
         "package_scope": "授权仅适用于此包的 SHA-256。在私密站点读取完整公网地址需要同时开启两项授权。",
         "authorize": "允许 {{name}}「{{capability}}」",
-        "revoke": "撤销 {{name}} 的「{{capability}}」权限"
+        "revoke": "撤销 {{name}} 的「{{capability}}」权限",
+        "updated": "插件数据权限已更新"
       },
       "updated": "插件已更新",
       "apply_update": "应用更新",

@@ -24,8 +24,11 @@ export function useLegacyPluginPageBridge(short: string | null, file: string | n
       const message = event.data;
       if (port || event.origin !== "null" || event.source !== iframe.current?.contentWindow ||
           message?.type !== "komari:v1-page-ready" || message.nonce !== nonce ||
-          typeof message.generation !== "string" || !/^[1-9][0-9]{0,19}$/.test(message.generation) ||
-          typeof message.token !== "string" || !/^[0-9]{10}\.[A-Z2-7]{26}\.[A-Za-z0-9_-]{43}$/.test(message.token)) return;
+          typeof message.generation !== "string" || !/^[1-9][0-9]{0,19}$/.test(message.generation)) return;
+      if (typeof message.token !== "string" || !/^[A-Za-z0-9._~-]{1,256}$/.test(message.token)) {
+        console.warn("Plugin page bridge rejected an invalid session token");
+        return;
+      }
       const channel = new MessageChannel();
       port = channel.port1;
       port.onmessage = async ({ data }) => {

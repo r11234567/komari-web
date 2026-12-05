@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Badge, Button, Checkbox, Code, Dialog, Flex, ScrollArea, Text } from "@radix-ui/themes";
+import { Badge, Button, Checkbox, Code, Dialog, Flex, ScrollArea, Text, TextField } from "@radix-ui/themes";
 import { Availability, type GetPluginJobTargetsResponse } from "@komari/proto/komari/pluginjob/v1/pluginjob_pb";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
@@ -14,6 +14,7 @@ export function PluginJobTargets({ short }: { short: string }) {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [refresh, setRefresh] = useState(0);
+  const [service, setService] = useState("");
   const [approval, setApproval] = useState<SensitiveAction | null>(null);
 
   useEffect(() => {
@@ -42,10 +43,15 @@ export function PluginJobTargets({ short }: { short: string }) {
     .filter((target) => selected.includes(target.agentId))
     .flatMap((target) => target.tasks.filter((task) => task.availability === Availability.READY && !task.locallyApproved))
     .map((task) => [`${task.task}@${task.version}`, task] as const));
+  const validService = /^(?!-)[A-Za-z0-9_.-]{1,128}$/.test(service) && service !== "." && service !== "..";
+  const manifest = `/etc/komari/services/${validService ? service : "SERVICE_NAME"}.json`;
+  const needsSetup = snapshot?.targets.some((target) => selected.includes(target.agentId) &&
+    [target.availability, ...target.tasks.map((task) => task.availability)].some((availability) =>
+      availability === Availability.HOST_SETUP_REQUIRED || availability === Availability.SANDBOX_UNAVAILABLE));
   const commands = snapshot && /^[a-f0-9]{64}$/.test(snapshot.packageSha256) && /^[A-Za-z0-9_-]{1,64}$/.test(short)
     ? [...pendingTasks].filter(([, task]) => /^[A-Za-z0-9_.-]{1,96}$/.test(task.task) && task.version > 0).map(([key, task]) => ({
       task: key,
-      command: `sudo komari-host authorize-plugin-job --manifest /etc/komari/services/komari-agent.json --plugin ${short} --sha256 ${snapshot.packageSha256} --task ${task.task} --version ${task.version}`,
+      command: `sudo komari-host authorize-plugin-job --manifest ${manifest} --plugin ${short} --sha256 ${snapshot.packageSha256} --task ${task.task} --version ${task.version}`,
     }))
     : [];
 
@@ -152,11 +158,16 @@ export function PluginJobTargets({ short }: { short: string }) {
                 {snapshot.targets.length === 0 && <Text size="2" color="gray">{t("plugin.agent_targets.empty", "No Agents are registered.")}</Text>}
               </Flex>
             </ScrollArea>
-            {commands.length > 0 && <Flex direction="column" gap="2">
+            {(commands.length > 0 || needsSetup) && <Flex direction="column" gap="2">
               <Text size="2">{t("plugin.agent_targets.command_help")}</Text>
-              {commands.map(({ task, command }) => <Flex direction="column" align="start" gap="1" key={task}>
+              <label>
+                <Text size="2">{t("plugin.agent_targets.service_name", "Agent systemd service name")}</Text>
+                <TextField.Root value={service} onChange={(event) => setService(event.target.value)} placeholder="komari-agent" />
+              </label>
+              {needsSetup && <Text size="2">{t("plugin.agent_targets.setup_help", "Verify the Rescue helper installation on the node, then run the sandbox setup command over SSH.")}</Text>}
+              {[...(needsSetup ? [{ task: "setup-plugin-sandbox", command: `sudo komari-host setup-plugin-sandbox --manifest ${manifest}` }] : []), ...commands].map(({ task, command }) => <Flex direction="column" align="start" gap="1" key={task}>
                 <Code size="1" style={{ overflowWrap: "anywhere", userSelect: "all" }}>{command}</Code>
-                <Button size="1" variant="soft" aria-label={`${t("common.copy")} ${task}`} onClick={async () => {
+                <Button size="1" variant="soft" disabled={!validService} aria-label={`${t("common.copy")} ${task}`} onClick={async () => {
                   try {
                     await navigator.clipboard.writeText(command);
                     toast.success(t("rescue.copied"));
