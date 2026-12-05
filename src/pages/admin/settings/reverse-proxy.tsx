@@ -7,6 +7,9 @@ import {
   SettingCardLabel,
 } from "@/components/admin/SettingCard";
 import { updateSettingsWithToast, useSettings } from "@/lib/api";
+import { useSensitiveSetting } from "@/hooks/useSensitiveSetting";
+import { listAdminPlugins } from "@/api/connect/admin";
+import { resolveI18nText } from "@/utils/i18nText";
 import {
   CLOUDFLARED_STOP_CONFIRM_TEXT,
   getCloudflaredStatus,
@@ -33,8 +36,10 @@ import {
   Flex,
   IconButton,
   Switch,
+  Select,
   Tabs,
   Text,
+  TextArea,
   TextField,
 } from "@radix-ui/themes";
 import {
@@ -72,7 +77,10 @@ export default function GeneralConnectivitySettings() {
           )}
         </Text>
       </div>
+      <AgentTransportSetting />
+      <SyncedPasskeySetting />
       <AgentCloudflareProxySetting />
+      <ScriptPrivateNetworkSetting />
       <Tabs.Root
         value={activeTab}
         onValueChange={(value) => setActiveTab(value as ReverseProxyTab)}
@@ -100,6 +108,110 @@ export default function GeneralConnectivitySettings() {
         </Tabs.Content>
       </Tabs.Root>
     </Flex>
+  );
+}
+
+function ScriptPrivateNetworkSetting() {
+  const { i18n } = useTranslation();
+  const { settings, loading } = useSettings();
+  const action = useSensitiveSetting();
+  const [plugins, setPlugins] = React.useState<Awaited<ReturnType<typeof listAdminPlugins>>>([]);
+  const [pluginListFailed, setPluginListFailed] = React.useState(false);
+  const [source, setSource] = React.useState("javascript");
+  const key = source === "javascript" ? "js_sender_private_targets" : "plugin_private_targets";
+  const id = source === "javascript" ? source : source.slice("plugin:".length);
+  const saved = settings[key]?.[id] ?? "";
+  const configured = settings[key]?.[id] !== undefined;
+  const [targets, setTargets] = React.useState("");
+  const plugin = plugins.find((item) => source === `plugin:${item.short}`);
+  const enabled = plugin?.enabled || plugin?.running;
+
+  React.useEffect(() => {
+    const controller = new AbortController();
+    void listAdminPlugins(controller.signal).then((values) => {
+      if (!controller.signal.aborted) setPlugins(values);
+    }, () => {
+      if (!controller.signal.aborted) setPluginListFailed(true);
+    });
+    return () => controller.abort();
+  }, []);
+  React.useEffect(() => setTargets(saved), [source, saved]);
+
+  return (
+    <SettingCard title="脚本访问内网" description="按插件或 JavaScript 通知器授权。每行一个 IP:端口，例如 192.168.1.10:8443。清空并保存可撤销授权。">
+      <Select.Root value={source} onValueChange={setSource}>
+        <Select.Trigger aria-label="选择脚本" />
+        <Select.Content>
+          <Select.Item value="javascript">JavaScript 通知器</Select.Item>
+          {plugins.map((item) => <Select.Item key={item.short} value={`plugin:${item.short}`}>{resolveI18nText(item.name, i18n.language) || item.short}</Select.Item>)}
+        </Select.Content>
+      </Select.Root>
+      {pluginListFailed && <Text size="2" color="orange">无法加载插件列表。</Text>}
+      {enabled && <Text size="2" color="orange">请停用该插件后修改授权，再重新启用。</Text>}
+      <TextArea aria-label="允许访问的内网地址" value={targets} onChange={(event) => setTargets(event.target.value)} disabled={loading || enabled} />
+      <Button className="self-start" disabled={loading || enabled || !!action.request || (configured && targets.trim() === saved)} onClick={() => action.save(key, `${id}\n${targets.trim()}`, "修改脚本的内网访问权限")}>
+        保存内网授权
+      </Button>
+      <SensitiveActionDialog request={action.request} onClose={action.close} />
+    </SettingCard>
+  );
+}
+
+function AgentTransportSetting() {
+  const { t } = useTranslation();
+  const { settings, loading } = useSettings();
+  const action = useSensitiveSetting();
+  const label = t("settings.reverse_proxy.agent_legacy_transport", "兼容传统 Agent");
+  const count = settings.agent_legacy_count;
+  return (
+    <SettingCard
+      title={label}
+      description={t("settings.reverse_proxy.agent_legacy_transport_help", "后量子传输默认开启。关闭兼容后，尚未迁移的传统 Agent 将断开。")}
+    >
+      <SettingCard.Action>
+        <Switch
+          aria-label={label}
+          checked={settings.agent_legacy_transport === true}
+          disabled={loading || !!action.request}
+          onCheckedChange={(value) => action.save("agent_legacy_transport", value, label)}
+        />
+      </SettingCard.Action>
+      {typeof count === "number" && count > 0 && (
+        <Text size="2" color="orange">{t("settings.reverse_proxy.agent_legacy_count", "尚未迁移的节点数")} · {count}</Text>
+      )}
+      {settings.agent_https_origin ? (
+        <Text size="2" color="gray">{t("settings.reverse_proxy.agent_https_origin", "Agent HTTPS 地址")} · {settings.agent_https_origin}</Text>
+      ) : !loading && (
+        <Text size="2" color="gray">{t("settings.reverse_proxy.agent_https_origin_missing", "首次登记时，请通过 Agent 使用的 HTTPS 地址打开并认证 /bind。")}</Text>
+      )}
+      <SensitiveActionDialog request={action.request} onClose={action.close} />
+    </SettingCard>
+  );
+}
+
+function SyncedPasskeySetting() {
+  const { t } = useTranslation();
+  const { settings, loading } = useSettings();
+  const action = useSensitiveSetting();
+  const label = t("settings.reverse_proxy.passkey_allow_synced", "允许同步型 Passkey");
+  return (
+    <SettingCard
+      title={label}
+      description={t("settings.reverse_proxy.passkey_allow_synced_help", "允许同步型 Passkey 用于此面板。更改前请确认仍有可用的登录方式。")}
+    >
+      <SettingCard.Action>
+        <Switch
+          aria-label={label}
+          checked={settings.passkey_allow_synced === true}
+          disabled={loading || !!action.request || !settings.passkey_native_available}
+          onCheckedChange={(value) => action.save("passkey_allow_synced", value, label)}
+        />
+      </SettingCard.Action>
+      {!loading && !settings.passkey_native_available && (
+        <Text size="2" color="gray">{t("settings.reverse_proxy.passkey_unavailable", "Passkey 当前不可用。请用面板 HTTPS 地址完成一次绑定认证，或检查现有 RP ID 配置。")}</Text>
+      )}
+      <SensitiveActionDialog request={action.request} onClose={action.close} />
+    </SettingCard>
   );
 }
 
@@ -141,6 +253,12 @@ function AgentCloudflareProxySetting() {
       >
         {t("settings.reverse_proxy.agent_cloudflare_proxy_docs")}
       </a>
+      {settings.trusted_proxy_addresses && (
+        <Text size="2" color="gray">受信反向代理 · {settings.trusted_proxy_addresses.join(", ") || "无"}</Text>
+      )}
+      {!loading && (
+        <Text size="2" color="gray">旧版 WebSocket 远控 · {settings.legacy_remote_compat ? "已启用" : "已关闭"}</Text>
+      )}
     </SettingCard>
   );
 }

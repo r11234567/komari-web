@@ -26,6 +26,15 @@ export interface SettingsResponse {
   public_origin?: string;
   panel_origin?: string;
   agent_cloudflare_proxy?: boolean;
+  agent_legacy_transport?: boolean;
+  agent_legacy_count?: number;
+  agent_https_origin?: string;
+  passkey_allow_synced?: boolean;
+  passkey_native_available?: boolean;
+  plugin_private_targets?: Record<string, string>;
+  js_sender_private_targets?: Record<string, string>;
+  trusted_proxy_addresses?: string[];
+  legacy_remote_compat?: boolean;
   CreatedAt: string;
   UpdatedAt: string;
   [key: string]: any;

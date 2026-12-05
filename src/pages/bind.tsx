@@ -117,6 +117,9 @@ function PanelSigningKey({ signingKey }: { signingKey: PublicKey }) {
         <Text size="2">密钥 ID <code className="break-all">{signingKey.keyId}</code></Text>
         <Text size="2">SHA-256 指纹 <code className="break-all">{!cryptoAvailable || fingerprint === null ? "当前页面无法显示指纹" : fingerprint ?? "计算中…"}</code></Text>
         <Flex gap="2" wrap="wrap">
+          {fingerprint && (
+            <Button size="1" onClick={() => void copy(fingerprint)}>复制 SHA-256 指纹</Button>
+          )}
           <Button size="1" variant="soft" onClick={() => void copy(signingKey.keyId)}>复制密钥 ID</Button>
           <Button size="1" variant="soft" onClick={() => void copy(encoded)}>复制公钥</Button>
           {signingKey.algorithm === SignatureAlgorithm.MLDSA65 && (
@@ -424,7 +427,7 @@ const BindPageContent = ({ expiresAt }: BindPageContentProps) => {
           <Flex direction="column" gap="3" p="4">
             <Text size="4" weight="bold">机器绑定已批准</Text>
             <Text size="2">节点 <code>{approvedAgent}</code></Text>
-            <Text size="2" color="gray">若正在以 root 配置主机操作，请从已核验的面板复制下列公钥信息。</Text>
+            <Text size="2" color="gray">配置主机操作时可使用同一 SHA-256 指纹。</Text>
             {panelKeys === undefined ? <Text size="2" role="status">正在读取面板签名公钥…</Text> : panelKeys.length === 0 ? (
               <Text size="2" color="orange" role="status">暂时无法读取有效的面板签名公钥。绑定审批已完成。</Text>
             ) : panelKeys.map((key) => (
@@ -472,7 +475,7 @@ const BindPageContent = ({ expiresAt }: BindPageContentProps) => {
         <Card>
           <Flex direction="column" gap="2" p="4">
             <Text size="3" weight="bold">后量子 Agent 登记</Text>
-            <Text size="2" color="gray">登记前请通过独立可信渠道核对指纹，将公钥文件放到节点上，并设置 <code>KOMARI_AGENT_PQ_PIN_FILE</code>。</Text>
+            <Text size="2" color="gray">将 SHA-256 指纹粘贴到 Agent 终端，或作为 <code>--panel-fingerprint</code> 参数传入。Agent 会通过当前 HTTPS 地址获取公钥并核对指纹。</Text>
             <PanelSigningKey signingKey={enrollmentPin} />
           </Flex>
         </Card>

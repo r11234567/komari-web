@@ -1,5 +1,8 @@
 import { useTranslation } from "react-i18next";
 import ThemeOriginNotice from "@/components/admin/ThemeOriginNotice";
+import { SettingCard } from "@/components/admin/SettingCard";
+import SensitiveActionDialog from "@/components/SensitiveActionDialog";
+import { useSensitiveSetting } from "@/hooks/useSensitiveSetting";
 import {
   Text,
   Card,
@@ -12,6 +15,7 @@ import {
   TextField,
   Callout,
   Separator,
+  Switch,
 } from "@radix-ui/themes";
 import { useState, useEffect, useRef } from "react";
 import {
@@ -42,6 +46,25 @@ import {
   normalizeThemeManifest,
   THEME_CONFIGURATION_MANAGED,
 } from "@/utils/themeConfiguration";
+
+function SharedThemeSetting() {
+  const { settings, loading } = useSettings();
+  const action = useSensitiveSetting();
+  const label = "允许第三方主题与管理台同源";
+  return (
+    <SettingCard title={label} description="启用后，所选第三方主题的脚本可使用管理台来源的浏览器权限。仅对可信主题开启。">
+      <SettingCard.Action>
+        <Switch
+          aria-label={label}
+          checked={settings.shared_origin_themes_enabled === true}
+          disabled={loading || !!action.request}
+          onCheckedChange={(value) => action.save("shared_origin_themes_enabled", value, label)}
+        />
+      </SettingCard.Action>
+      <SensitiveActionDialog request={action.request} onClose={action.close} />
+    </SettingCard>
+  );
+}
 
 interface Theme {
   id: string;
@@ -418,6 +441,7 @@ const ThemePage = () => {
       </Flex>
 
       <ThemeOriginNotice split={isSplitPanelMode(settings)} shared={settings?.shared_origin_themes_enabled === true} />
+      {!isSplitPanelMode(settings) && <SharedThemeSetting />}
 
       {/* 主题卡片网格 */}
       {themes.length === 0 ? (
