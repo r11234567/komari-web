@@ -1263,7 +1263,14 @@
     "agent_targets": {
       "button": "Agent 目标",
       "title": "插件 Agent 目标",
-      "description": "逐个选择插件可以使用的 Agent。每台 Agent 都需要为当前插件包完成本机授权，并具有可运行的沙箱。",
+      "description": "逐台启用符合条件的节点。节点失去所需能力后会暂停。",
+      "eligible_nodes": "可启用节点",
+      "enabled_nodes": "已启用节点",
+      "enable_node": "启用节点",
+      "disable_node": "停用",
+      "none_enabled": "尚未启用任何节点。",
+      "active": "可运行",
+      "paused": "已暂停",
       "approved": "已本机授权",
       "approval_required": "需要本机授权",
       "command_help": "选择节点，再通过直连 SSH 到该节点执行对应命令。",
@@ -1280,7 +1287,7 @@
       "host_setup_required": "需要完成本机安装配置",
       "sandbox_unavailable": "沙箱不可用",
       "offline": "离线或版本不支持",
-      "empty": "暂无已注册的 Agent。"
+      "empty": "当前没有可启用的节点。"
     },
     "save_and_reload": "保存并重载",
     "saving_and_reloading": "保存并重载中...",
