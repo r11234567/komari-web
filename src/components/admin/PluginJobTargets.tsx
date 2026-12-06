@@ -25,7 +25,7 @@ export function PluginJobTargets({ short }: { short: string }) {
   const [draft, setDraft] = useState<{ scope: string; ids: string[] }>();
   const [priorDraftIds, setPriorDraftIds] = useState<string[]>([]);
   const [showPreparation, setShowPreparation] = useState(false);
-  const [focusedAgentId, setFocusedAgentId] = useState<string | undefined>(undefined);
+  const [expandedPausedId, setExpandedPausedId] = useState<string | null>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -98,8 +98,7 @@ export function PluginJobTargets({ short }: { short: string }) {
   const enabled = snapshot?.targets.filter(target => target.selected) ?? [];
   const eligible = snapshot?.targets.filter(target => !target.selected && isReady(target)) ?? [];
   const unavailableUnselected = snapshot?.targets.filter(target => !target.selected && !isReady(target)) ?? [];
-  const pausedSelected = enabled.filter(target => !isReady(target));
-  const preparationTargets = [...pausedSelected, ...unavailableUnselected];
+  const preparationTargets = unavailableUnselected;
   const scope = snapshot ? `${short}:${snapshot.packageSha256}:${snapshot.revision}` : "";
   const selected = draft && draft.scope === scope ? draft.ids : enabled.map(target => target.agentId);
   const selectedIDs = new Set(selected);
@@ -121,24 +120,36 @@ export function PluginJobTargets({ short }: { short: string }) {
 
   const renderTarget = (node: PluginJobTarget) => {
     const checked = selectedIDs.has(node.agentId);
-    return <Flex key={node.agentId} asChild align="start" gap="2">
-      <label>
-        <Checkbox checked={checked} disabled={busy || (!checked && agentIds.length >= MAX_TARGETS)}
-          onCheckedChange={value => toggle(node.agentId, value === true)} />
-        <Flex direction="column" gap="1">
-          <Text size="2">{node.name || node.agentId}</Text>
-          {node.selected && (isReady(node)
-            ? <Badge color="green">{t("plugin.agent_targets.active", "Active")}</Badge>
-            : <Flex align="center" gap="2" wrap="wrap">
-              <Text size="1" color="gray">{t("plugin.agent_targets.paused", "Paused")} · <PluginJobTargetStatus target={node} /></Text>
-              <Button type="button" size="1" variant="ghost" onClick={event => {
-                event.preventDefault();
-                setFocusedAgentId(node.agentId);
-                setShowPreparation(true);
-              }}>{t("plugin.agent_targets.show_commands", "Setup commands")}</Button>
-            </Flex>)}
-        </Flex>
-      </label>
+    const paused = node.selected && !isReady(node);
+    const pausedExpanded = paused && expandedPausedId === node.agentId;
+    return <Flex key={node.agentId} direction="column" gap="1">
+      <Flex asChild align="start" gap="2">
+        <label>
+          <Checkbox checked={checked} disabled={busy || (!checked && agentIds.length >= MAX_TARGETS)}
+            onCheckedChange={value => toggle(node.agentId, value === true)} />
+          <Flex direction="column" gap="1">
+            <Text size="2">{node.name || node.agentId}</Text>
+            {node.selected && (isReady(node)
+              ? <Badge color="green">{t("plugin.agent_targets.active", "Active")}</Badge>
+              : <Flex align="center" gap="2" wrap="wrap">
+                <Text size="1" color="gray">{t("plugin.agent_targets.paused", "Paused")} · <PluginJobTargetStatus target={node} /></Text>
+                <Button type="button" size="1" variant="ghost" onClick={event => {
+                  event.preventDefault();
+                  setExpandedPausedId(current => current === node.agentId ? null : node.agentId);
+                }}>{pausedExpanded
+                  ? t("plugin.agent_targets.hide_commands", "Hide commands")
+                  : t("plugin.agent_targets.show_commands", "Setup commands")}</Button>
+              </Flex>)}
+          </Flex>
+        </label>
+      </Flex>
+      {snapshot && pausedExpanded && <PluginJobTargetPreparation
+        key={`paused-${snapshot.packageSha256}-${node.agentId}`}
+        short={short}
+        digest={snapshot.packageSha256}
+        unavailable={[node]}
+        focusedAgentId={node.agentId}
+      />}
     </Flex>;
   };
 
@@ -184,7 +195,7 @@ export function PluginJobTargets({ short }: { short: string }) {
       if (next) {
         setDraft(undefined);
         setShowPreparation(false);
-        setFocusedAgentId(undefined);
+        setExpandedPausedId(null);
         setSnapshot(null);
         setLoading(true);
         setError("");
@@ -228,7 +239,7 @@ export function PluginJobTargets({ short }: { short: string }) {
                 {preparationTargets.length > 0 && <details open={showPreparation} onToggle={event => setShowPreparation(event.currentTarget.open)}>
                   <summary>{t("plugin.agent_targets.preparation", "Unavailable nodes and setup instructions")} ({preparationTargets.length})</summary>
                   {showPreparation && <PluginJobTargetPreparation key={snapshot.packageSha256} short={short}
-                    digest={snapshot.packageSha256} unavailable={preparationTargets} focusedAgentId={focusedAgentId} />}
+                    digest={snapshot.packageSha256} unavailable={preparationTargets} />}
                 </details>}
               </Flex>
             </ScrollArea>

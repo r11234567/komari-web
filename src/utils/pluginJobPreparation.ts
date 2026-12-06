@@ -47,7 +47,6 @@ export const isSandboxCommandFixable = (availability: Availability, sandboxDiagn
     return false;
   }
   switch (sandboxDiagnostic) {
-    case SandboxDiagnosticValue.USERNS_RESTRICTED:
     case SandboxDiagnosticValue.HOST_TOOL_OUTDATED:
     case SandboxDiagnosticValue.UNTRUSTED_PATH:
     case SandboxDiagnosticValue.NON_SYSTEMD:
@@ -109,10 +108,10 @@ export function buildOneShotPrepareCommand(
   } else {
     parts.push(tasksToPrepare.map(task => `--task-ref ${task.task}@${task.version}`).join(" "));
   }
-  if (target.tasks.some(needsMedia)) {
+  if (tasksToPrepare.some(task => needsMedia(task) || (task.task === "mediaUnlock.probe" && needsSandbox(task, target.sandboxDiagnostic)))) {
     parts.push("--media-preset all");
   }
-  if (target.tasks.some(needsIPQA)) {
+  if (tasksToPrepare.some(task => needsIPQA(task) || (task.task === "ipqa.readArchive" && needsSandbox(task, target.sandboxDiagnostic)))) {
     parts.push("--ipqa-source ~/.ipqa/data --ipqa-timer install");
   }
   return parts.join(" ");
