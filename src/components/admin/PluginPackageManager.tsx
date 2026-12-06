@@ -193,6 +193,25 @@ export default function PluginPackageManager({ short, digest, compact = false, r
               const value = (raw: string) => raw === "true" ? t("plugin.package_review.allowed") : raw === "false" ? t("plugin.package_review.denied") : raw;
               return <Text key={item.field} size="1" color={item.changed ? "orange" : "gray"}>{t(`plugin.package_review.capabilities.${item.field}`)}: {review.currentDigest && !current ? t("common.unknown") : value(item.before)} → {value(item.after)}</Text>;
             })}
+            {(review.plugin?.agentTasks?.length || review.plugin?.legacyAgentTasks?.length || review.plugin?.agentExports?.length) ? <Flex direction="column" gap="1">
+              {!!review.plugin?.agentTasks?.length && <Flex gap="1" wrap="wrap" align="center">
+                <Text size="1" color="gray">{t("plugin.package_review.agent_tasks", "Agent tasks")}:</Text>
+                {review.plugin.agentTasks.map(task => <Badge key={task} size="1" variant="soft">{task}</Badge>)}
+              </Flex>}
+              {!!review.plugin?.legacyAgentTasks?.length && <Flex gap="1" wrap="wrap" align="center">
+                <Text size="1" color="gray">{t("plugin.package_review.legacy_agent_tasks", "Legacy Agent tasks")}:</Text>
+                {review.plugin.legacyAgentTasks.map(task => <Badge key={task} size="1" color="orange" variant="soft">{task}</Badge>)}
+              </Flex>}
+              {!!review.plugin?.agentExports?.length && <Flex gap="1" wrap="wrap" align="center">
+                <Text size="1" color="gray">{t("plugin.package_review.agent_exports", "Agent exports")}:</Text>
+                {review.plugin.agentExports.map(name => <Badge key={name} size="1" variant="outline">{name}</Badge>)}
+              </Flex>}
+            </Flex> : null}
+            {review.plugin?.requiresSplitPublicOrigin && <Text size="1" color="orange">
+              {t("plugin.split_origin_required", "Some declared features require split public origin mode (KOMARI_PANEL_LISTEN): {{caps}}", {
+                caps: review.plugin.splitOriginCapabilities.join(", "),
+              })}
+            </Text>}
             <Text size="1" color="gray">{t("plugin.package_review.defaults")}</Text>
           </Flex></details>
           {access && (review.activationDataAccess || compact) && <Flex direction="column" gap="2">

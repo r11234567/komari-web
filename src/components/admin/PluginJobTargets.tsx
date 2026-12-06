@@ -23,7 +23,9 @@ export function PluginJobTargets({ short }: { short: string }) {
   const [revision, setRevision] = useState(0);
   const [approval, setApproval] = useState<SensitiveAction | null>(null);
   const [draft, setDraft] = useState<{ scope: string; ids: string[] }>();
+  const [priorDraftIds, setPriorDraftIds] = useState<string[]>([]);
   const [showPreparation, setShowPreparation] = useState(false);
+  const [focusedAgentId, setFocusedAgentId] = useState<string | undefined>(undefined);
 
   useEffect(() => {
     if (!open) return;
@@ -70,13 +72,41 @@ export function PluginJobTargets({ short }: { short: string }) {
     };
   }, [open, short, revision]);
 
+  const packageDigest = snapshot?.packageSha256 ?? "";
+  useEffect(() => {
+    if (!open || !packageDigest) {
+      setPriorDraftIds([]);
+      return;
+    }
+    const controller = new AbortController();
+    void fetch(`/api/admin/plugin-target-draft/${encodeURIComponent(short)}?digest=${encodeURIComponent(packageDigest)}`, {
+      credentials: "same-origin",
+      signal: controller.signal,
+    })
+      .then(async res => res.ok ? await res.json() as { agentIds?: unknown } : null)
+      .then(data => {
+        if (!controller.signal.aborted && Array.isArray(data?.agentIds)) {
+          setPriorDraftIds(data.agentIds.filter((id): id is string => typeof id === "string"));
+        }
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setPriorDraftIds([]);
+      });
+    return () => controller.abort();
+  }, [open, short, packageDigest]);
+
   const enabled = snapshot?.targets.filter(target => target.selected) ?? [];
   const eligible = snapshot?.targets.filter(target => !target.selected && isReady(target)) ?? [];
-  const unavailable = snapshot?.targets.filter(target => !isReady(target)) ?? [];
+  const unavailableUnselected = snapshot?.targets.filter(target => !target.selected && !isReady(target)) ?? [];
+  const pausedSelected = enabled.filter(target => !isReady(target));
+  const preparationTargets = [...pausedSelected, ...unavailableUnselected];
   const scope = snapshot ? `${short}:${snapshot.packageSha256}:${snapshot.revision}` : "";
   const selected = draft && draft.scope === scope ? draft.ids : enabled.map(target => target.agentId);
   const selectedIDs = new Set(selected);
   const additions = eligible.filter(target => selectedIDs.has(target.agentId));
+  const reusableEligibleIds = eligible
+    .filter(target => priorDraftIds.includes(target.agentId) && !selectedIDs.has(target.agentId))
+    .map(target => target.agentId);
   const agentIds = [...enabled.filter(target => selectedIDs.has(target.agentId)), ...additions].map(target => target.agentId).sort();
   const changed = additions.length > 0 || enabled.some(target => !selectedIDs.has(target.agentId));
   const selectionUnavailable = agentIds.length !== selectedIDs.size;
@@ -99,7 +129,14 @@ export function PluginJobTargets({ short }: { short: string }) {
           <Text size="2">{node.name || node.agentId}</Text>
           {node.selected && (isReady(node)
             ? <Badge color="green">{t("plugin.agent_targets.active", "Active")}</Badge>
-            : <Text size="1" color="gray">{t("plugin.agent_targets.paused", "Paused")} · <PluginJobTargetStatus target={node} /></Text>)}
+            : <Flex align="center" gap="2" wrap="wrap">
+              <Text size="1" color="gray">{t("plugin.agent_targets.paused", "Paused")} · <PluginJobTargetStatus target={node} /></Text>
+              <Button type="button" size="1" variant="ghost" onClick={event => {
+                event.preventDefault();
+                setFocusedAgentId(node.agentId);
+                setShowPreparation(true);
+              }}>{t("plugin.agent_targets.show_commands", "Setup commands")}</Button>
+            </Flex>)}
         </Flex>
       </label>
     </Flex>;
@@ -147,6 +184,7 @@ export function PluginJobTargets({ short }: { short: string }) {
       if (next) {
         setDraft(undefined);
         setShowPreparation(false);
+        setFocusedAgentId(undefined);
         setSnapshot(null);
         setLoading(true);
         setError("");
@@ -157,7 +195,7 @@ export function PluginJobTargets({ short }: { short: string }) {
       <Dialog.Trigger>
         <Button variant="soft">{t("plugin.agent_targets.button", "Agent targets")}</Button>
       </Dialog.Trigger>
-      <Dialog.Content maxWidth="600px" style={{ display: "flex", flexDirection: "column", maxHeight: "85vh" }}>
+      <Dialog.Content maxWidth="620px" style={{ display: "flex", flexDirection: "column", maxHeight: "85vh" }}>
         <Dialog.Title>{t("plugin.agent_targets.title", "Plugin Agent targets")}</Dialog.Title>
         <Dialog.Description size="2">
           {t("plugin.agent_targets.description", "Select the eligible nodes to enable, then verify once to save. Enabled nodes pause when a required capability is lost.")}
@@ -173,7 +211,12 @@ export function PluginJobTargets({ short }: { short: string }) {
             </Button>
           </Flex>}
           {snapshot && <>
-            <Text size="1" color="gray" style={{ overflowWrap: "anywhere", flexShrink: 0 }}>SHA-256 {snapshot.packageSha256}</Text>
+            <Flex align="center" justify="between" gap="2" wrap="wrap" style={{ flexShrink: 0 }}>
+              <Text size="1" color="gray" style={{ overflowWrap: "anywhere" }}>SHA-256 {snapshot.packageSha256}</Text>
+              {reusableEligibleIds.length > 0 && <Button size="1" variant="soft" disabled={busy} onClick={() => {
+                setDraft({ scope, ids: [...new Set([...selected, ...reusableEligibleIds])].slice(0, MAX_TARGETS) });
+              }}>{t("plugin.agent_targets.reuse_previous_selection", "Reuse the previous package’s node selection")}</Button>}
+            </Flex>
             <ScrollArea type="auto" style={{ flex: 1, minHeight: 0, maxHeight: "min(52vh, 440px)" }}>
               <Flex direction="column" gap="3" py="1" pr="3">
                 <Text as="div" size="2" weight="bold">{t("plugin.agent_targets.eligible_nodes", "Available nodes")}</Text>
@@ -182,10 +225,10 @@ export function PluginJobTargets({ short }: { short: string }) {
                 <Text as="div" size="2" weight="bold">{t("plugin.agent_targets.enabled_nodes", "Enabled nodes")}</Text>
                 {enabled.map(renderTarget)}
                 {enabled.length === 0 && <Text size="2" color="gray">{t("plugin.agent_targets.none_enabled", "No nodes enabled.")}</Text>}
-                {unavailable.length > 0 && <details open={showPreparation} onToggle={event => setShowPreparation(event.currentTarget.open)}>
-                  <summary>{t("plugin.agent_targets.preparation", "Unavailable nodes and setup instructions")} ({unavailable.length})</summary>
+                {preparationTargets.length > 0 && <details open={showPreparation} onToggle={event => setShowPreparation(event.currentTarget.open)}>
+                  <summary>{t("plugin.agent_targets.preparation", "Unavailable nodes and setup instructions")} ({preparationTargets.length})</summary>
                   {showPreparation && <PluginJobTargetPreparation key={snapshot.packageSha256} short={short}
-                    digest={snapshot.packageSha256} unavailable={unavailable} />}
+                    digest={snapshot.packageSha256} unavailable={preparationTargets} focusedAgentId={focusedAgentId} />}
                 </details>}
               </Flex>
             </ScrollArea>

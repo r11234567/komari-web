@@ -418,6 +418,15 @@ export default function PluginsPage() {
                         {reviewRequired && <Flex><Button size="1" variant="soft" color="orange" onClick={() => setPendingApproval({ short: plugin.short, digest: review.digest })}>
                           {t("plugin.permission_overview.review_needed", "Package approval required")}
                         </Button></Flex>}
+                        {plugin.requires_split_public_origin && (
+                          <Callout.Root color="amber" size="1">
+                            <Callout.Text>
+                              {t("plugin.split_origin_required", "Some declared features require split public origin mode (KOMARI_PANEL_LISTEN): {{caps}}", {
+                                caps: (plugin.split_origin_capabilities ?? []).join(", "),
+                              })}
+                            </Callout.Text>
+                          </Callout.Root>
+                        )}
                         {plugin.last_error && (
                           <Callout.Root color="red" size="1">
                             <Callout.Text>

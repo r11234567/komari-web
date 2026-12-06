@@ -5,6 +5,7 @@ import {
   AvailabilityValue,
   SandboxDiagnosticValue,
   TaskDiagnosticValue,
+  buildOneShotPrepareCommand,
   buildPreparationCommands,
   describeTaskStatus,
   hasPreparationCommands,
@@ -99,8 +100,12 @@ test("buildPreparationCommands includes --preset ai for mediaUnlock and sync-ipq
     buildPreparationCommands(mediaTarget, "'/etc/komari/services/komari-agent.json'", "unlock-test", digest),
     [{
       key: "install-media-unlock",
-      command: "sudo komari-host install-media-unlock --manifest '/etc/komari/services/komari-agent.json' --preset ai",
+      command: "sudo komari-host install-media-unlock --manifest '/etc/komari/services/komari-agent.json' --preset all",
     }],
+  );
+  assert.equal(
+    buildOneShotPrepareCommand(mediaTarget, "'/etc/komari/services/komari-agent.json'", "unlock-test", digest),
+    "sudo komari-host prepare-plugin --manifest '/etc/komari/services/komari-agent.json' --plugin unlock-test --sha256 " + digest + " --task mediaUnlock.probe --version 1 --media-preset all",
   );
 
   const ipqaTarget = {
@@ -119,6 +124,23 @@ test("buildPreparationCommands includes --preset ai for mediaUnlock and sync-ipq
       key: "sync-ipqa-export",
       command: "sudo komari-host sync-ipqa-export --manifest '/etc/komari/services/komari-agent.json' --source ~/.ipqa/data --timer install",
     }],
+  );
+  assert.equal(
+    buildOneShotPrepareCommand(ipqaTarget, "'/etc/komari/services/komari-agent.json'", "ipqa-alert-report", digest),
+    "sudo komari-host prepare-plugin --manifest '/etc/komari/services/komari-agent.json' --plugin ipqa-alert-report --sha256 " + digest + " --task ipqa.readArchive --version 1 --ipqa-source ~/.ipqa/data --ipqa-timer install",
+  );
+  assert.equal(
+    buildOneShotPrepareCommand({
+      agentId: "node-blocked",
+      sandboxDiagnostic: SandboxDiagnosticValue.USERNS_RESTRICTED,
+      tasks: [{
+        task: "cpuSteal.sample",
+        version: 1,
+        availability: AvailabilityValue.SANDBOX_UNAVAILABLE,
+        sandboxDiagnostic: SandboxDiagnosticValue.USERNS_RESTRICTED,
+      }],
+    } as PluginJobTarget, "'/etc/komari/services/komari-agent.json'", "cpu-steal", digest),
+    undefined,
   );
 
   assert.equal(
