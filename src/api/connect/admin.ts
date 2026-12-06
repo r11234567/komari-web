@@ -97,7 +97,7 @@ export const setAdminPluginEnabled = async (input: {
   short: string;
   enabled: boolean;
   signal: AbortSignal;
-  token: string;
+  token?: string;
 }) => connectUnary(
   { signal: input.signal },
   (signal, timeoutMs) => connectClients.plugin.setPluginEnabled({
@@ -105,7 +105,7 @@ export const setAdminPluginEnabled = async (input: {
     enabled: input.enabled,
     // Legacy flags cannot grant execution. Enabling opens package review/2FA.
     permissionsApproved: false,
-  }, { signal, timeoutMs, headers: { [credentialHeader]: input.token } }),
+  }, { signal, timeoutMs, headers: input.token ? { [credentialHeader]: input.token } : undefined }),
 );
 
 export const getAdminPluginLogs = async (short: string, signal: AbortSignal) => {

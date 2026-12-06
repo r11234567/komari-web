@@ -122,6 +122,12 @@ export async function updateSettings(
   }
 
   cachedSettings = { ...cachedSettings, ...settings };
+  // The settings endpoint accepts a prefixed string and stores an address map.
+  const senderTargets: unknown = settings.js_sender_private_targets;
+  const senderPrefix = "javascript\n";
+  if (typeof senderTargets === "string" && senderTargets.startsWith(senderPrefix)) {
+    cachedSettings.js_sender_private_targets = { javascript: senderTargets.slice(senderPrefix.length).trim() };
+  }
   notifySettingsListeners();
 }
 export async function updateSettingsWithToast(
