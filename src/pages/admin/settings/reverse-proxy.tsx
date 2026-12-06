@@ -126,21 +126,47 @@ function ScriptPrivateNetworkSetting() {
   const { t } = useTranslation();
   const { settings, loading } = useSettings();
   const action = useSensitiveSetting();
-  const saved = settings.js_sender_private_targets?.javascript;
+  const saved = settings.js_sender_private_targets?.javascript ?? "";
   const [draft, setDraft] = React.useState<string>();
-  const targets = draft ?? saved ?? "";
+  const targets = draft ?? saved;
+  const disabled = loading || !!action.request;
+  const fieldId = React.useId();
+  const title = t("settings.reverse_proxy.script_private_network_title", "JavaScript notifier access to private networks");
 
   return (
-    <SettingCard title="JavaScript 通知器访问内网" description="每行一个 IP:端口，例如 192.168.1.10:8443。清空并保存可撤销授权。">
-      <div className="w-full max-w-2xl space-y-2 pt-2">
-        <TextArea aria-label="允许访问的内网地址" value={targets} onChange={(event) => setDraft(event.target.value)} disabled={loading} />
-        <Flex gap="3" wrap="wrap" align="center">
-          <Button disabled={loading || !!action.request || targets.trim() === (saved ?? "")} onClick={() => action.save("js_sender_private_targets", `javascript\n${targets.trim()}`, "修改 JavaScript 通知器的内网访问权限")}>
-            保存内网授权
+    <SettingCard title={title}>
+      <Flex direction="column" gap="2" className="w-full max-w-2xl pt-1 pb-2">
+        <Text as="label" htmlFor={fieldId} size="2" weight="medium">
+          {t("settings.reverse_proxy.script_private_network_addresses", "Allowed addresses")}
+        </Text>
+        <TextArea
+          id={fieldId}
+          aria-describedby={`${fieldId}-help`}
+          className="w-full font-mono"
+          rows={3}
+          resize="vertical"
+          placeholder="192.168.1.10:8443"
+          spellCheck={false}
+          value={targets}
+          onChange={(event) => setDraft(event.target.value)}
+          disabled={disabled}
+        />
+        <Text id={`${fieldId}-help`} size="2" color="gray">
+          {t("settings.reverse_proxy.script_private_network_help", "Enter one IP address and port per line. Clear the list and save to revoke access.")}
+        </Text>
+        <Flex align="center" justify="between" wrap="wrap" gap="3" className="mt-2">
+          <Button
+            disabled={disabled || targets.trim() === saved}
+            onClick={() => action.save("js_sender_private_targets", `javascript\n${targets.trim()}`, title)}
+          >
+            <Save size={14} aria-hidden="true" />
+            {t("settings.reverse_proxy.script_private_network_save", "Save allowed addresses")}
           </Button>
-          <Link to="/admin/plugins" className="text-sm">{t("plugin.egress.title", "Private network")} · {t("plugin.title", "Plugins")}</Link>
+          <Link to="/admin/plugins" className="text-sm text-[var(--accent-11)] hover:underline">
+            {t("settings.reverse_proxy.plugin_private_network_link", "Manage plugin network access")}
+          </Link>
         </Flex>
-      </div>
+      </Flex>
       <SensitiveActionDialog request={action.request} onClose={action.close} />
     </SettingCard>
   );

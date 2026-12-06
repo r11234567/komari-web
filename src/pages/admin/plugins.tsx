@@ -82,7 +82,8 @@ export default function PluginsPage() {
   const [uploadProgress, setUploadProgress] = useState(0);
   const uploadTaskRef = useRef<ChunkUploadTask | null>(null);
   const [uploadDialogOpen, setUploadDialogOpen] = useState(false);
-  const [toggling, setToggling] = useState<string | null>(null);
+  const togglingRef = useRef(new Set<string>());
+  const [toggling, setToggling] = useState<ReadonlySet<string>>(new Set());
   const [pendingApproval, setPendingApproval] = useState<PluginInfo | null>(
     null,
   );
@@ -188,14 +189,24 @@ export default function PluginsPage() {
   };
 
   const [toggleAction, setToggleAction] = useState<SensitiveAction | null>(null);
-  const toggle = (plugin: PluginInfo, enabled: boolean) => setToggleAction({
-    action: "plugin:set-enabled",
-    targets: [plugin.short, String(enabled)],
-    title: resolveI18nText(plugin.name, language) || plugin.short,
-    execute: (token, signal) => applyToggle(plugin, enabled, token, signal),
-  });
-  const applyToggle = async (plugin: PluginInfo, enabled: boolean, token: string, signal: AbortSignal) => {
-    setToggling(plugin.short);
+  const toggle = (plugin: PluginInfo, enabled: boolean) => {
+    if (!enabled) {
+      void applyToggle(plugin, false, AbortSignal.timeout(15_000)).catch((error) => {
+        toast.error(error instanceof Error ? error.message : String(error));
+      });
+      return;
+    }
+    setToggleAction({
+      action: "plugin:set-enabled",
+      targets: [plugin.short, "true"],
+      title: resolveI18nText(plugin.name, language) || plugin.short,
+      execute: (token, signal) => applyToggle(plugin, true, signal, token),
+    });
+  };
+  const applyToggle = async (plugin: PluginInfo, enabled: boolean, signal: AbortSignal, token?: string) => {
+    if (togglingRef.current.has(plugin.short)) return;
+    togglingRef.current.add(plugin.short);
+    setToggling(new Set(togglingRef.current));
     try {
       const result = await setAdminPluginEnabled({
         short: plugin.short,
@@ -218,7 +229,8 @@ export default function PluginsPage() {
       await loadList(); // 启动失败自动禁用，刷新后行内显示 last_error
       throw error;
     } finally {
-      setToggling(null);
+      togglingRef.current.delete(plugin.short);
+      setToggling(new Set(togglingRef.current));
     }
   };
 
@@ -399,7 +411,7 @@ export default function PluginsPage() {
                             </Button>
                             <Switch
                               checked={plugin.enabled}
-                              disabled={toggling === plugin.short}
+                              disabled={toggling.has(plugin.short)}
                               onCheckedChange={(checked) => toggle(plugin, checked)}
                               aria-label={
                                 plugin.enabled

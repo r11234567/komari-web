@@ -1,5 +1,46 @@
 const { test, expect } = require('@playwright/test');
 
+for (const screen of ['plugin-config', 'plugin-config-dialog']) {
+  test(`${screen} formats legacy plugin notes as inert rich text`, async ({ page }) => {
+    await page.goto(`/tests/browser/fixtures/management.html?screen=${screen}`);
+    const note = page.locator('.km-config-textbox').first();
+    await expect(note.locator('b')).toHaveText('前置提示');
+    await expect(note.locator('b')).toBeVisible();
+    const documentation = note.getByRole('link', { name: '插件文档' });
+    await expect(documentation).toHaveAttribute('href', 'https://example.com/docs');
+    await expect(documentation).toHaveAttribute('rel', 'noopener noreferrer');
+    await expect(note.locator('a').filter({ hasText: '无效链接' })).not.toHaveAttribute('href');
+    await expect(note.locator('[style], input')).toHaveCount(0);
+    await expect(page.locator('.km-config-textbox').nth(1)).toHaveText('CPU < 90% 保持两行');
+    await expect(page.getByText('节点断连宽限期')).toBeVisible();
+  });
+}
+
+test('notifier addresses span the card and save only changed values', async ({ page }, testInfo) => {
+  await page.route('**/api/me', route => route.fulfill({ json: { logged_in: true } }));
+  await page.route('**/api/admin/settings', route => route.fulfill({ json: { data: {} } }));
+  await page.route('**/api/admin/settings/https', route => route.fulfill({ json: { data: {} } }));
+  await page.goto('/tests/browser/fixtures/management.html?screen=network-settings');
+  const card = page.locator('.km-setting-card').filter({ hasText: 'JavaScript 通知器访问内网' });
+  const addresses = card.getByRole('textbox', { name: '允许访问的地址' });
+  const save = card.getByRole('button', { name: '保存授权' });
+  await expect(addresses).toBeEnabled();
+  await expect(save).toBeDisabled();
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    const cardBox = await card.boundingBox();
+    const inputBox = await addresses.boundingBox();
+    expect(cardBox.width - inputBox.width).toBeLessThan(44);
+    expect(inputBox.height).toBeGreaterThan(65);
+    expect(inputBox.x + inputBox.width).toBeLessThanOrEqual(width);
+    await card.screenshot({ path: testInfo.outputPath(`notifier-${width}.png`) });
+  }
+  await addresses.fill('192.168.1.10:8443\n192.168.1.20:443');
+  await expect(save).toBeEnabled();
+  await save.click();
+  await expect(page.getByRole('dialog', { name: 'JavaScript 通知器访问内网' })).toBeVisible();
+});
+
 test('About shows the fork README, resolves relative links and keeps a direct fallback', async ({ page }) => {
   const raw = 'https://raw.githubusercontent.com/r11234567/komari/main/README.md';
   const github = 'https://github.com/r11234567/komari/blob/main/';
