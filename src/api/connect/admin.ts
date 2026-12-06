@@ -119,10 +119,10 @@ export const getAdminPluginLogs = async (short: string, signal: AbortSignal) => 
   return response.logs;
 };
 
-export const deleteAdminPlugin = (short: string, signal: AbortSignal) => connectUnary(
+export const deleteAdminPlugin = (short: string, keepConfigurationAndStorage: boolean, signal: AbortSignal) => connectUnary(
   { signal },
   (requestSignal, timeoutMs) => connectClients.plugin.deletePlugin(
-    { shortName: short },
+    { shortName: short, keepConfigurationAndStorage },
     { signal: requestSignal, timeoutMs },
   ),
 );

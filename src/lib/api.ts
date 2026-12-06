@@ -50,8 +50,6 @@ export interface SettingsResponse {
   trusted_proxy_restart_required?: boolean;
   passkey_allow_synced?: boolean;
   passkey_native_available?: boolean;
-  plugin_private_targets?: Record<string, string>;
-  js_sender_private_targets?: Record<string, string>;
   trusted_proxy_addresses?: string[];
   legacy_remote_compat?: boolean;
   CreatedAt: string;
@@ -134,12 +132,6 @@ export async function updateSettings(
   }
 
   cachedSettings = { ...cachedSettings, ...settings };
-  // The settings endpoint accepts a prefixed string and stores an address map.
-  const senderTargets: unknown = settings.js_sender_private_targets;
-  const senderPrefix = "javascript\n";
-  if (typeof senderTargets === "string" && senderTargets.startsWith(senderPrefix)) {
-    cachedSettings.js_sender_private_targets = { javascript: senderTargets.slice(senderPrefix.length).trim() };
-  }
   notifySettingsListeners();
 }
 export async function updateSettingsWithToast(

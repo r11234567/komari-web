@@ -1184,6 +1184,10 @@
     "market_uninstall_success": "插件已卸载",
     "market_warning": "插件市场中的第三方插件未经官方审查，可能包含有害代码，请仔细甄别后再安装。",
     "no_logs": "暂无日志",
+    "logs_follow": "跟随最新日志",
+    "logs_clear": "清空日志",
+    "logs_copied": "已复制日志",
+    "keep_data": "保留配置和数据，重装时继续使用",
     "no_plugins": "尚未安装插件",
     "or_click_to_browse": "或点击浏览文件",
     "page_missing_params": "缺少插件页面参数",
@@ -1236,7 +1240,6 @@
     "sandbox_unavailable": "当前部署无法启动服务端插件。请检查 Bubblewrap 和宿主机或容器的安全策略。",
     "sandbox_status_unavailable": "暂时无法获取插件沙箱状态。",
     "sandbox_checked_at": "上次检查时间 {{time}}",
-    "legacy_egress": "旧版私网全局开关已停用，请分别批准每个插件所需的目标。",
     "page_renewal_failed": "插件页面会话续期失败。请先复制未保存的内容，再刷新此页面。",
     "page_renewal_retry": "插件页面暂时无法连接面板，表单仍在。恢复连接后可以再次保存。",
     "page_retry_connection": "重新连接",
@@ -1247,20 +1250,6 @@
       "manage_data": "管理数据权限"
     },
     "upgrade_review_required": "以下插件在升级时已停用，需要重新审批：{{plugins}}。",
-    "egress": {
-      "title": "私网访问",
-      "help": "为当前插件包批准具体的 TCP 主机、端口和私网目标 IP。",
-      "destination_help": "为当前插件包批准 TCP 主机和端口，并指定目标 IP 或私网网段。",
-      "destination": "目标 IP 或私网网段",
-      "previous_destinations": "上一版插件包的出站目标",
-      "approve_selected": "批准所选目标",
-      "endpoint": "主机和端口",
-      "ip": "目标 IP",
-      "approve_package": "先审批已安装的插件包，再添加私网授权。",
-      "load_failed": "无法读取私网授权。",
-      "save_failed": "无法更新私网授权。",
-      "confirm": "允许 {{plugin}} 访问 {{endpoint}}"
-    },
     "agent_targets": {
       "button": "Agent 目标",
       "title": "插件 Agent 目标",
@@ -1301,7 +1290,7 @@
       "data_access": {
         "privateMonitoring": "读取私密站点的监控数据",
         "publicAddresses": "读取节点的完整公网地址",
-        "package_scope": "授权仅适用于此包的 SHA-256。在私密站点读取完整公网地址需要同时开启两项授权。",
+        "package_scope": "允许此插件读取下列数据。在私密站点读取完整公网地址需要同时开启两项。",
         "authorize": "允许 {{name}}「{{capability}}」",
         "revoke": "撤销 {{name}} 的「{{capability}}」权限",
         "updated": "插件数据权限已更新"
@@ -1329,6 +1318,11 @@
       "authorize_title": "授权 {{name}} {{version}}",
       "confirm_revoke": "撤销 {{name}} {{version}} 的授权？运行中的该版本会停止，再次启用需要重新授权。",
       "confirm_discard": "删除保留的 {{name}} {{version}} 插件包？当前安装的版本不受影响。",
+      "enable_after_approval": "审批后立即启用",
+      "select_old": "选择旧版本",
+      "clear_selection": "取消选择",
+      "discard_selected": "丢弃选中的版本",
+      "confirm_discard_selected": "删除选中的 {{count}} 个旧插件包？",
       "status": {
         "approved": "已授权",
         "pending": "待授权",
@@ -2039,11 +2033,6 @@
     "reverse_proxy": {
       "proxy_group": "反向代理",
       "agent_group": "Agent 接入",
-      "script_private_network_title": "JavaScript 通知器访问内网",
-      "script_private_network_addresses": "允许访问的地址",
-      "script_private_network_help": "每行填写一个 IP 地址和端口。清空列表并保存即可撤销授权。",
-      "script_private_network_save": "保存授权",
-      "plugin_private_network_link": "管理插件内网访问",
       "passkey_setup_confirm": "输入当前密码，即可在添加第一把通行密钥前更改同步型通行密钥设置。",
       "agent_cloudflare_proxy": "Agent 经 Cloudflare 橙云",
       "agent_cloudflare_proxy_help": "Agent 的终端和文件操作双向流使用 gRPC。在 Cloudflare 启用 gRPC 后，重启已升级的 Agent 即可应用。",

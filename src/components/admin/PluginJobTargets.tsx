@@ -56,7 +56,6 @@ export function PluginJobTargets({ short }: { short: string }) {
           fallback = true;
           retryMs = 0;
         } else if (fallback || code !== Code.DeadlineExceeded) {
-          setSnapshot(null);
           setReadError(cause instanceof Error ? cause.message : String(cause));
           setLoading(false);
         }
@@ -81,7 +80,7 @@ export function PluginJobTargets({ short }: { short: string }) {
   const agentIds = [...enabled.filter(target => selectedIDs.has(target.agentId)), ...additions].map(target => target.agentId).sort();
   const changed = additions.length > 0 || enabled.some(target => !selectedIDs.has(target.agentId));
   const selectionUnavailable = agentIds.length !== selectedIDs.size;
-  const busy = loading || saving || !!approval;
+  const busy = loading || saving || !!approval || !!readError;
 
   const toggle = (id: string, checked: boolean) => {
     setDraft(current => {

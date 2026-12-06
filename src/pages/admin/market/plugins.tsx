@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Code, ConnectError } from "@connectrpc/connect";
 import {
   Badge,
   Box,
@@ -129,7 +130,7 @@ export default function PluginMarketPage() {
   const { t, i18n } = useTranslation();
   const { refreshNavigation } = useAdminNavigation();
   const [configPlugin, setConfigPlugin] = useState<PluginInfo | null>(null);
-  const [pendingApproval, setPendingApproval] = useState<PluginInfo | null>(null);
+  const [pendingApproval, setPendingApproval] = useState<{ short: string; digest?: string } | null>(null);
   const [toggling, setToggling] = useState<Set<string>>(() => new Set());
   const togglingRef = useRef(new Set<string>());
   const language = i18n.resolvedLanguage || i18n.language || "";
@@ -161,6 +162,7 @@ export default function PluginMarketPage() {
   const [pluginToUninstall, setPluginToUninstall] =
     useState<MarketPlugin | null>(null);
   const [deletingPlugin, setDeletingPlugin] = useState<string | null>(null);
+  const [keepPluginData, setKeepPluginData] = useState(true);
   const [sourcesOpen, setSourcesOpen] = useState(false);
   const [editingID, setEditingID] = useState<string | null>(null);
   const [sourceForm, setSourceForm] = useState(emptySource());
@@ -243,7 +245,7 @@ export default function PluginMarketPage() {
     const key = `${plugin.source_id}:${plugin.short}`;
     setInstalling(key);
     try {
-      const payload = await request<PluginInfo & { requires_approval: boolean }>("/api/admin/plugin/market/install", {
+      const payload = await request<{ short: string; digest: string; requires_approval: boolean }>("/api/admin/plugin/market/install", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -266,9 +268,10 @@ export default function PluginMarketPage() {
   const uninstallPlugin = async (plugin: MarketPlugin) => {
     setDeletingPlugin(plugin.short);
     try {
-      await deleteAdminPlugin(plugin.short, AbortSignal.timeout(15_000));
+      await deleteAdminPlugin(plugin.short, keepPluginData, AbortSignal.timeout(15_000));
       refreshNavigation();
       toast.success(t("plugin.market_uninstall_success", "Plugin uninstalled"));
+      setPluginToUninstall(null);
       await loadCatalog();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : String(error));
@@ -362,11 +365,17 @@ export default function PluginMarketPage() {
       });
       return;
     }
-    setToggleAction({
-      action: "plugin:set-enabled",
-      targets: [plugin.short, "true"],
-      title: resolveI18nText(plugin.name, language) || plugin.short,
-      execute: (token, signal) => applyToggle(plugin, true, signal, token),
+    void applyToggle(plugin, true, AbortSignal.timeout(15_000)).catch((error: unknown) => {
+      if (ConnectError.from(error).code !== Code.PermissionDenied) {
+        toast.error(error instanceof Error ? error.message : String(error));
+        return;
+      }
+      setToggleAction({
+        action: "plugin:set-enabled",
+        targets: [plugin.short, "true"],
+        title: resolveI18nText(plugin.name, language) || plugin.short,
+        execute: (token, signal) => applyToggle(plugin, true, signal, token),
+      });
     });
   };
   const applyToggle = async (plugin: PluginInfo, enabled: boolean, signal: AbortSignal, token?: string) => {
@@ -607,7 +616,7 @@ export default function PluginMarketPage() {
                                 variant="soft"
                                 color="red"
                                 disabled={busy}
-                                onClick={() => setPluginToUninstall(plugin)}
+                                onClick={() => { setKeepPluginData(true); setPluginToUninstall(plugin); }}
                               >
                                 <Trash2 size={14} />
                                 {t("market.uninstall", "Uninstall")}
@@ -633,7 +642,7 @@ export default function PluginMarketPage() {
           onSaved={() => { refreshNavigation(); void loadCatalog(); }}
         />
       )}
-      <PluginPackageApprovalDialog short={pendingApproval?.short ?? null} onClose={() => setPendingApproval(null)} onChanged={async () => { refreshNavigation(); await loadCatalog(); }} />
+      <PluginPackageApprovalDialog short={pendingApproval?.short ?? null} digest={pendingApproval?.digest} onClose={() => setPendingApproval(null)} onChanged={async () => { refreshNavigation(); await loadCatalog(); }} />
       <SensitiveActionDialog request={toggleAction} onClose={() => setToggleAction(null)} />
 
 
@@ -765,7 +774,7 @@ export default function PluginMarketPage() {
       <Dialog.Root
         open={Boolean(pluginToUninstall)}
         onOpenChange={(open) => {
-          if (!open) setPluginToUninstall(null);
+          if (!open && !deletingPlugin) setPluginToUninstall(null);
         }}
       >
         <Dialog.Content maxWidth="420px">
@@ -777,9 +786,15 @@ export default function PluginMarketPage() {
                 : "",
             })}
           </Dialog.Description>
+          <Flex asChild align="center" gap="2" mt="3">
+            <label>
+              <Switch checked={keepPluginData} disabled={!!deletingPlugin} onCheckedChange={setKeepPluginData} />
+              <Text size="2">{t("plugin.keep_data", "Keep configuration and data for reinstalling")}</Text>
+            </label>
+          </Flex>
           <Flex justify="end" gap="2" mt="4">
             <Dialog.Close>
-              <Button variant="soft" color="gray">
+              <Button variant="soft" color="gray" disabled={!!deletingPlugin}>
                 {t("common.cancel", "Cancel")}
               </Button>
             </Dialog.Close>
@@ -788,11 +803,7 @@ export default function PluginMarketPage() {
               disabled={
                 !pluginToUninstall || deletingPlugin === pluginToUninstall.short
               }
-              onClick={async () => {
-                if (!pluginToUninstall) return;
-                await uninstallPlugin(pluginToUninstall);
-                setPluginToUninstall(null);
-              }}
+              onClick={() => { if (pluginToUninstall) void uninstallPlugin(pluginToUninstall); }}
             >
               {deletingPlugin && (
                 <RefreshCw size={15} className="animate-spin" />
