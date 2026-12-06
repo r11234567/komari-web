@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
-import { Button, Code, Flex, Select, Text, TextField } from "@radix-ui/themes";
+import { Badge, Button, Card, Code, Flex, Text, TextField } from "@radix-ui/themes";
 import { Availability, type SandboxDiagnostic, type TaskDiagnostic, type PluginJobTarget } from "@komari/proto/komari/pluginjob/v1/pluginjob_pb";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { connectClients } from "@/api/connect/client";
 import { quotePosixPath } from "@/utils/deploymentObservation";
 import {
+  buildOneShotPrepareCommand,
   buildPreparationCommands,
   describeTaskStatus,
   hasPreparationCommands,
@@ -47,7 +48,22 @@ export function PluginJobTargetStatus({ target }: { target: PluginJobTarget }) {
   />;
 }
 
-function PreparationCommands({ target, short, digest }: { target: PluginJobTarget; short: string; digest: string }) {
+function CopyableCommand({ label, command }: { label: string; command: string }) {
+  const { t } = useTranslation();
+  return <Flex direction="column" align="start" gap="1">
+    <Code size="1" style={{ overflowWrap: "anywhere", userSelect: "all" }}>{command}</Code>
+    <Button size="1" variant="soft" aria-label={`${t("common.copy")} ${label}`} onClick={async () => {
+      try {
+        await navigator.clipboard.writeText(command);
+        toast.success(t("rescue.copied"));
+      } catch {
+        toast.error(t("plugin.agent_targets.copy_failed"));
+      }
+    }}>{t("common.copy")}</Button>
+  </Flex>;
+}
+
+function NodePreparationCommands({ target, short, digest }: { target: PluginJobTarget; short: string; digest: string }) {
   const { t } = useTranslation();
   const [manifest, setManifest] = useState<string | null>();
   const [service, setService] = useState("");
@@ -74,65 +90,77 @@ function PreparationCommands({ target, short, digest }: { target: PluginJobTarge
     task.availability === Availability.SANDBOX_UNAVAILABLE && needsSandbox(task, target.sandboxDiagnostic));
   const media = tasks.some(needsMedia);
   const ipqa = tasks.some(needsIPQA);
+  const oneShot = buildOneShotPrepareCommand(target, path, short, digest);
   const commands = buildPreparationCommands(target, path, short, digest);
 
-  return <>
-    {manifest === undefined && <Text size="2" color="gray">{t("plugin.agent_targets.loading_installation", "Loading Agent installation details…")}</Text>}
+  return <Flex direction="column" gap="2" mt="2">
+    {manifest === undefined && <Text size="1" color="gray">{t("plugin.agent_targets.loading_installation", "Loading Agent installation details…")}</Text>}
     {manifest === null && <label>
-      <Text size="2">{t("plugin.agent_targets.service_name", "Agent systemd service name")}</Text>
-      <TextField.Root value={service} onChange={event => setService(event.target.value)} placeholder="komari-agent" />
+      <Text size="1">{t("plugin.agent_targets.service_name", "Agent systemd service name")}</Text>
+      <TextField.Root size="1" value={service} onChange={event => setService(event.target.value)} placeholder="komari-agent" />
     </label>}
-    {hostSetup && <Text size="2">{t("plugin.agent_targets.setup_help")}</Text>}
-    {sandboxBlocked && <Text size="2">{t("plugin.agent_targets.sandbox_help")}</Text>}
-    {media && <Text size="2">{t("plugin.agent_targets.media_unlock_setup")}</Text>}
-    {ipqa && <Text size="2">{t("plugin.agent_targets.ipqa_setup_help")}</Text>}
-    {commands.map(({ key, command }) => <Flex direction="column" align="start" gap="1" key={key}>
-      <Code size="1" style={{ overflowWrap: "anywhere", userSelect: "all" }}>{command}</Code>
-      <Button size="1" variant="soft" aria-label={`${t("common.copy")} ${key}`} onClick={async () => {
-        try {
-          await navigator.clipboard.writeText(command);
-          toast.success(t("rescue.copied"));
-        } catch {
-          toast.error(t("plugin.agent_targets.copy_failed"));
-        }
-      }}>{t("common.copy")}</Button>
+    {hostSetup && <Text size="1">{t("plugin.agent_targets.setup_help")}</Text>}
+    {sandboxBlocked && <Text size="1">{t("plugin.agent_targets.sandbox_help")}</Text>}
+    {media && <Text size="1">{t("plugin.agent_targets.media_unlock_setup")}</Text>}
+    {ipqa && <Text size="1">{t("plugin.agent_targets.ipqa_setup_help")}</Text>}
+    {oneShot && <Flex direction="column" gap="1">
+      <Text size="1" weight="medium">{t("plugin.agent_targets.one_shot_command", "One-shot setup and authorization command (SSH)")}</Text>
+      <CopyableCommand label={`prepare-plugin-${target.agentId}`} command={oneShot} />
+    </Flex>}
+    {commands.length > 0 && (oneShot ? <details>
+      <summary><Text size="1" color="gray">{t("plugin.agent_targets.step_commands", "Or run step-by-step commands")}</Text></summary>
+      <Flex direction="column" gap="2" mt="1">
+        {commands.map(({ key, command }) => <CopyableCommand key={key} label={key} command={command} />)}
+      </Flex>
+    </details> : <Flex direction="column" gap="2">
+      {commands.map(({ key, command }) => <CopyableCommand key={key} label={key} command={command} />)}
     </Flex>)}
-  </>;
+  </Flex>;
 }
 
-export default function PluginJobTargetPreparation({ unavailable, short, digest }: {
-  unavailable: PluginJobTarget[]; short: string; digest: string;
+export default function PluginJobTargetPreparation({ unavailable, short, digest, focusedAgentId }: {
+  unavailable: PluginJobTarget[]; short: string; digest: string; focusedAgentId?: string;
 }) {
   const { t } = useTranslation();
-  const [commandAgent, setCommandAgent] = useState("");
-  const commandTargets = unavailable.filter(hasPreparationCommands);
-  const target = commandTargets.find(node => node.agentId === commandAgent) ?? commandTargets[0];
-  return <Flex direction="column" gap="3" mt="2">
-    {unavailable.map(node => <Flex key={node.agentId} direction="column" gap="1">
-      <Text size="2" weight="medium">
-        {node.name || node.agentId}{node.selected ? ` (${t("plugin.agent_targets.paused", "Paused")})` : ""}
-      </Text>
-      {unavailableTasks(node).map(task => <Text size="1" color="gray" key={`${task.task}@${task.version}`}>
-        {task.task} · <TaskReason
-          availability={task.availability}
-          diagnostic={task.diagnostic}
-          sandboxDiagnostic={task.sandboxDiagnostic || node.sandboxDiagnostic}
-          diagnosticDetail={task.diagnosticDetail}
-          sandboxDiagnosticDetail={task.sandboxDiagnosticDetail || node.sandboxDiagnosticDetail}
-          missingExports={task.missingExports}
-        />
-      </Text>)}
-      {node.tasks.length === 0 && <Text size="1" color="gray"><PluginJobTargetStatus target={node} /></Text>}
-    </Flex>)}
-    {target && <>
-      <Text size="2">{t("plugin.agent_targets.command_help")}</Text>
-      <Select.Root value={target.agentId} onValueChange={setCommandAgent}>
-        <Select.Trigger aria-label={t("plugin.agent_targets.command_agent", "Agent for these commands")} />
-        <Select.Content>
-          {commandTargets.map(node => <Select.Item key={node.agentId} value={node.agentId}>{node.name || node.agentId}</Select.Item>)}
-        </Select.Content>
-      </Select.Root>
-      <PreparationCommands key={target.agentId} target={target} short={short} digest={digest} />
-    </>}
+  const [expandedAgent, setExpandedAgent] = useState<string>(focusedAgentId ?? "");
+
+  useEffect(() => {
+    if (focusedAgentId) {
+      setExpandedAgent(focusedAgentId);
+    }
+  }, [focusedAgentId]);
+
+  return <Flex direction="column" gap="2" mt="2">
+    {unavailable.map(node => {
+      const canPrepare = hasPreparationCommands(node);
+      const isExpanded = canPrepare && expandedAgent === node.agentId;
+      return <Card key={node.agentId} size="1" variant="surface">
+        <Flex direction="column" gap="1">
+          <Flex align="center" justify="between" gap="2">
+            <Flex align="center" gap="2" wrap="wrap">
+              <Text size="2" weight="medium">{node.name || node.agentId}</Text>
+              {node.selected && <Badge size="1" color="orange">{t("plugin.agent_targets.paused", "Paused")}</Badge>}
+            </Flex>
+            {canPrepare && <Button size="1" variant="soft" onClick={() => setExpandedAgent(current => current === node.agentId ? "" : node.agentId)}>
+              {isExpanded
+                ? t("plugin.agent_targets.hide_commands", "Hide commands")
+                : t("plugin.agent_targets.show_commands", "Setup commands")}
+            </Button>}
+          </Flex>
+          {unavailableTasks(node).map(task => <Text size="1" color="gray" key={`${task.task}@${task.version}`}>
+            {task.task} · <TaskReason
+              availability={task.availability}
+              diagnostic={task.diagnostic}
+              sandboxDiagnostic={task.sandboxDiagnostic || node.sandboxDiagnostic}
+              diagnosticDetail={task.diagnosticDetail}
+              sandboxDiagnosticDetail={task.sandboxDiagnosticDetail || node.sandboxDiagnosticDetail}
+              missingExports={task.missingExports}
+            />
+          </Text>)}
+          {node.tasks.length === 0 && <Text size="1" color="gray"><PluginJobTargetStatus target={node} /></Text>}
+          {isExpanded && <NodePreparationCommands key={node.agentId} target={node} short={short} digest={digest} />}
+        </Flex>
+      </Card>;
+    })}
   </Flex>;
 }

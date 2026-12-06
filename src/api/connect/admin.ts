@@ -47,6 +47,11 @@ const configurationValue = (
 const pluginValue = (plugin: ProtoPlugin): PluginInfo => ({
   short: plugin.shortName,
   supports_agent_jobs: plugin.supportsAgentJobs,
+  agent_tasks: plugin.agentTasks,
+  agent_exports: plugin.agentExports,
+  legacy_agent_tasks: plugin.legacyAgentTasks,
+  requires_split_public_origin: plugin.requiresSplitPublicOrigin,
+  split_origin_capabilities: plugin.splitOriginCapabilities,
   name: textValue(plugin.name) ?? plugin.shortName,
   description: textValue(plugin.description),
   author: textValue(plugin.author),

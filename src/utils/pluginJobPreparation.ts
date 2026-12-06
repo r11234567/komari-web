@@ -47,7 +47,6 @@ export const isSandboxCommandFixable = (availability: Availability, sandboxDiagn
     return false;
   }
   switch (sandboxDiagnostic) {
-    case SandboxDiagnosticValue.USERNS_RESTRICTED:
     case SandboxDiagnosticValue.HOST_TOOL_OUTDATED:
     case SandboxDiagnosticValue.UNTRUSTED_PATH:
     case SandboxDiagnosticValue.NON_SYSTEMD:
@@ -80,6 +79,44 @@ export const hasPreparationCommands = (target: PluginJobTarget) =>
   target.tasks.some(task =>
     needsSandbox(task, target.sandboxDiagnostic) || needsMedia(task) || needsIPQA(task) || needsApproval(task));
 
+export function buildOneShotPrepareCommand(
+  target: PluginJobTarget,
+  path: string | undefined,
+  short: string,
+  digest: string,
+): string | undefined {
+  if (!target.supportsPreparePlugin || !path || !/^[a-f0-9]{64}$/.test(digest) || !/^[A-Za-z0-9_-]{1,64}$/.test(short)) {
+    return undefined;
+  }
+  const unfixableSandbox = target.tasks.some(task =>
+    (task.availability === AvailabilityValue.HOST_SETUP_REQUIRED || task.availability === AvailabilityValue.SANDBOX_UNAVAILABLE) &&
+    !needsSandbox(task, target.sandboxDiagnostic));
+  if (unfixableSandbox) {
+    return undefined;
+  }
+  const tasksToPrepare = target.tasks.filter(task =>
+    (needsSandbox(task, target.sandboxDiagnostic) || needsMedia(task) || needsIPQA(task) || needsApproval(task)) &&
+    /^[A-Za-z0-9_.-]{1,96}$/.test(task.task) && task.version > 0);
+  if (tasksToPrepare.length === 0) {
+    return undefined;
+  }
+  const parts = [
+    `sudo komari-host prepare-plugin --manifest ${path} --plugin ${short} --sha256 ${digest}`,
+  ];
+  if (tasksToPrepare.length === 1) {
+    parts.push(`--task ${tasksToPrepare[0].task} --version ${tasksToPrepare[0].version}`);
+  } else {
+    parts.push(tasksToPrepare.map(task => `--task-ref ${task.task}@${task.version}`).join(" "));
+  }
+  if (tasksToPrepare.some(task => needsMedia(task) || (task.task === "mediaUnlock.probe" && needsSandbox(task, target.sandboxDiagnostic)))) {
+    parts.push("--media-preset all");
+  }
+  if (tasksToPrepare.some(task => needsIPQA(task) || (task.task === "ipqa.readArchive" && needsSandbox(task, target.sandboxDiagnostic)))) {
+    parts.push("--ipqa-source ~/.ipqa/data --ipqa-timer install");
+  }
+  return parts.join(" ");
+}
+
 export function buildPreparationCommands(target: PluginJobTarget, path: string | undefined, short: string, digest: string) {
   if (!path) return [];
   const setup = target.tasks.some(task => needsSandbox(task, target.sandboxDiagnostic));
@@ -88,7 +125,7 @@ export function buildPreparationCommands(target: PluginJobTarget, path: string |
   const taskRefs = target.tasks.filter(task => needsApproval(task) && /^[A-Za-z0-9_.-]{1,96}$/.test(task.task) && task.version > 0);
   const commands: { key: string; command: string }[] = [];
   if (setup) commands.push({ key: "setup-plugin-sandbox", command: `sudo komari-host setup-plugin-sandbox --manifest ${path}` });
-  if (media) commands.push({ key: "install-media-unlock", command: `sudo komari-host install-media-unlock --manifest ${path} --preset ai` });
+  if (media) commands.push({ key: "install-media-unlock", command: `sudo komari-host install-media-unlock --manifest ${path} --preset all` });
   if (ipqa) commands.push({ key: "sync-ipqa-export", command: `sudo komari-host sync-ipqa-export --manifest ${path} --source ~/.ipqa/data --timer install` });
   if (taskRefs.length > 0 && /^[a-f0-9]{64}$/.test(digest) && /^[A-Za-z0-9_-]{1,64}$/.test(short)) {
     const base = `sudo komari-host authorize-plugin-job --manifest ${path} --plugin ${short} --sha256 ${digest}`;

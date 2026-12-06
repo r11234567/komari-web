@@ -45,6 +45,11 @@ export interface PluginPage {
 
 export interface PluginInfo {
   supports_agent_jobs?: boolean;
+  agent_tasks?: string[];
+  agent_exports?: string[];
+  legacy_agent_tasks?: string[];
+  requires_split_public_origin?: boolean;
+  split_origin_capabilities?: string[];
   short: string;
   name: I18nText;
   description?: I18nText;
