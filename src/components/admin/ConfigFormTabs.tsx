@@ -7,6 +7,7 @@ import {
   type ReactNode,
 } from "react";
 import { Box, Button, Flex, Heading, Tabs } from "@radix-ui/themes";
+import DOMPurify from "dompurify";
 import { useTranslation } from "react-i18next";
 import {
   SettingCard,
@@ -73,6 +74,43 @@ function serializeSelectionValue(type: "nodes" | "pingtasks", ids: string[]) {
 function truncateSelectedNames(value: string) {
   if (value.length <= MAX_SELECTED_NAMES_LENGTH) return value;
   return `${value.slice(0, MAX_SELECTED_NAMES_LENGTH - 3)}...`;
+}
+
+const textboxTags = [
+  "a", "b", "blockquote", "br", "code", "div", "em", "h1", "h2", "h3",
+  "h4", "h5", "h6", "hr", "i", "li", "ol", "p", "pre", "small", "span",
+  "strong", "ul",
+];
+const textboxMarkup = new RegExp(`<(?:${textboxTags.join("|")})(?=[\\s/>])`, "i");
+
+function ConfigTextbox({ text }: { text: string }) {
+  const html = useMemo(() => {
+    if (!textboxMarkup.test(text)) return null;
+    const content = DOMPurify.sanitize(text, {
+      ALLOWED_TAGS: textboxTags,
+      ALLOWED_ATTR: ["href"],
+      ALLOW_ARIA_ATTR: false,
+      ALLOW_DATA_ATTR: false,
+      ALLOWED_URI_REGEXP: /^https?:\/\//i,
+      RETURN_DOM: true,
+    });
+    if (!content) return "";
+    for (const link of content.querySelectorAll("a[href]")) {
+      link.setAttribute("target", "_blank");
+      link.setAttribute("rel", "noopener noreferrer");
+    }
+    return content.innerHTML;
+  }, [text]);
+
+  if (html === null) {
+    return <Box className="km-config-textbox whitespace-pre-wrap [overflow-wrap:anywhere]">{text}</Box>;
+  }
+  return (
+    <Box
+      className="km-config-textbox rounded-md border border-[var(--gray-a5)] bg-[var(--gray-a2)] px-4 py-3 text-sm leading-relaxed [overflow-wrap:anywhere] [&_a]:text-[var(--accent-11)] [&_a]:underline [&_ol]:list-decimal [&_ul]:list-disc [&_ol]:pl-5 [&_ul]:pl-5 [&_pre]:whitespace-pre-wrap [&_p+p]:mt-2"
+      dangerouslySetInnerHTML={{ __html: html }}
+    />
+  );
 }
 
 function ConfigSelectionField({
@@ -337,14 +375,7 @@ const ConfigFormTabs = ({
     const title = resolveText(item.name);
     const description = resolveText(item.help);
     if (item.type === "textbox") {
-      return (
-        <Box
-          key={`textbox-${index}`}
-          className="km-config-textbox whitespace-pre-wrap"
-        >
-          {title || ""}
-        </Box>
-      );
+      return <ConfigTextbox key={`textbox-${index}`} text={title || ""} />;
     }
 
     const key = item.key!;

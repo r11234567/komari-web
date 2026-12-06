@@ -356,15 +356,20 @@ export default function PluginMarketPage() {
 
   const [toggleAction, setToggleAction] = useState<SensitiveAction | null>(null);
   const togglePlugin = (plugin: PluginInfo) => {
-    const enabled = !plugin.enabled;
+    if (plugin.enabled) {
+      void applyToggle(plugin, false, AbortSignal.timeout(15_000)).catch((error) => {
+        toast.error(error instanceof Error ? error.message : String(error));
+      });
+      return;
+    }
     setToggleAction({
       action: "plugin:set-enabled",
-      targets: [plugin.short, String(enabled)],
+      targets: [plugin.short, "true"],
       title: resolveI18nText(plugin.name, language) || plugin.short,
-      execute: (token, signal) => applyToggle(plugin, enabled, token, signal),
+      execute: (token, signal) => applyToggle(plugin, true, signal, token),
     });
   };
-  const applyToggle = async (plugin: PluginInfo, enabled: boolean, token: string, signal: AbortSignal) => {
+  const applyToggle = async (plugin: PluginInfo, enabled: boolean, signal: AbortSignal, token?: string) => {
     if (togglingRef.current.has(plugin.short)) return;
     togglingRef.current.add(plugin.short);
     setToggling(new Set(togglingRef.current));
