@@ -157,12 +157,12 @@ export function PluginJobTargets({ short }: { short: string }) {
       <Dialog.Trigger>
         <Button variant="soft">{t("plugin.agent_targets.button", "Agent targets")}</Button>
       </Dialog.Trigger>
-      <Dialog.Content maxWidth="600px">
+      <Dialog.Content maxWidth="600px" style={{ display: "flex", flexDirection: "column", maxHeight: "85vh" }}>
         <Dialog.Title>{t("plugin.agent_targets.title", "Plugin Agent targets")}</Dialog.Title>
         <Dialog.Description size="2">
           {t("plugin.agent_targets.description", "Select the eligible nodes to enable, then verify once to save. Enabled nodes pause when a required capability is lost.")}
         </Dialog.Description>
-        <Flex direction="column" gap="3" mt="4">
+        <Flex direction="column" gap="3" mt="4" style={{ flex: 1, minHeight: 0 }}>
           {(error || readError) && <Text color="red" size="2" role="alert">{error || readError}</Text>}
           {snapshot && selectionUnavailable && <Flex direction="column" gap="1" align="start">
             <Text color="orange" size="2" role="status">
@@ -173,8 +173,8 @@ export function PluginJobTargets({ short }: { short: string }) {
             </Button>
           </Flex>}
           {snapshot && <>
-            <Text size="1" color="gray" style={{ overflowWrap: "anywhere" }}>SHA-256 {snapshot.packageSha256}</Text>
-            <ScrollArea type="auto" style={{ maxHeight: "min(52vh, 440px)" }}>
+            <Text size="1" color="gray" style={{ overflowWrap: "anywhere", flexShrink: 0 }}>SHA-256 {snapshot.packageSha256}</Text>
+            <ScrollArea type="auto" style={{ flex: 1, minHeight: 0, maxHeight: "min(52vh, 440px)" }}>
               <Flex direction="column" gap="3" py="1" pr="3">
                 <Text as="div" size="2" weight="bold">{t("plugin.agent_targets.eligible_nodes", "Available nodes")}</Text>
                 {eligible.length === 0 && <Text size="2" color="gray">{t("plugin.agent_targets.empty", "No eligible nodes to enable.")}</Text>}
@@ -190,7 +190,7 @@ export function PluginJobTargets({ short }: { short: string }) {
               </Flex>
             </ScrollArea>
           </>}
-          <Flex justify="between" gap="2">
+          <Flex justify="between" gap="2" style={{ flexShrink: 0 }}>
             <Button variant="ghost" loading={loading} disabled={saving || !!approval} onClick={() => {
               setError("");
               setRevision(current => current + 1);
