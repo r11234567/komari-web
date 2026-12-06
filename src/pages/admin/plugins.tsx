@@ -78,7 +78,7 @@ export default function PluginsPage() {
     setStatusFilter(value);
   };
   const [loading, setLoading] = useState(true);
-  const [sandbox, setSandbox] = useState<{ ready: boolean; detail: string; docker?: boolean; legacyEgress?: boolean; checkedAt?: string }>();
+  const [sandbox, setSandbox] = useState<{ ready: boolean; detail: string; docker?: boolean; checkedAt?: string }>();
   const [uploading, setUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
   const uploadTaskRef = useRef<ChunkUploadTask | null>(null);
@@ -107,10 +107,10 @@ export default function PluginsPage() {
     try {
       const result = await fetch(`/api/admin/plugin-sandbox/status${refresh ? "?refresh=1" : ""}`, { signal, cache: "no-store" });
       if (!result.ok) throw new Error(String(result.status));
-      const data = await result.json() as { ready?: unknown; detail?: unknown; docker?: unknown; legacyEgress?: unknown; checkedAt?: unknown };
+      const data = await result.json() as { ready?: unknown; detail?: unknown; docker?: unknown; checkedAt?: unknown };
       if (typeof data.ready !== "boolean" || typeof data.detail !== "string") throw new Error("Invalid sandbox status");
       if (!signal.aborted) setSandbox({ ready: data.ready, detail: data.detail, docker: data.docker === true,
-        legacyEgress: data.legacyEgress === true, checkedAt: typeof data.checkedAt === "string" ? data.checkedAt : undefined });
+        checkedAt: typeof data.checkedAt === "string" ? data.checkedAt : undefined });
     } catch {
       if (!signal.aborted || signal.reason instanceof DOMException && signal.reason.name === "TimeoutError") {
         setSandbox({ ready: false, detail: "" });
