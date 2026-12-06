@@ -130,7 +130,7 @@ export default function PluginMarketPage() {
   const { t, i18n } = useTranslation();
   const { refreshNavigation } = useAdminNavigation();
   const [configPlugin, setConfigPlugin] = useState<PluginInfo | null>(null);
-  const [pendingApproval, setPendingApproval] = useState<PluginInfo | null>(null);
+  const [pendingApproval, setPendingApproval] = useState<{ short: string; digest?: string } | null>(null);
   const [toggling, setToggling] = useState<Set<string>>(() => new Set());
   const togglingRef = useRef(new Set<string>());
   const language = i18n.resolvedLanguage || i18n.language || "";
@@ -245,7 +245,7 @@ export default function PluginMarketPage() {
     const key = `${plugin.source_id}:${plugin.short}`;
     setInstalling(key);
     try {
-      const payload = await request<PluginInfo & { requires_approval: boolean }>("/api/admin/plugin/market/install", {
+      const payload = await request<{ short: string; digest: string; requires_approval: boolean }>("/api/admin/plugin/market/install", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -642,7 +642,7 @@ export default function PluginMarketPage() {
           onSaved={() => { refreshNavigation(); void loadCatalog(); }}
         />
       )}
-      <PluginPackageApprovalDialog short={pendingApproval?.short ?? null} onClose={() => setPendingApproval(null)} onChanged={async () => { refreshNavigation(); await loadCatalog(); }} />
+      <PluginPackageApprovalDialog short={pendingApproval?.short ?? null} digest={pendingApproval?.digest} onClose={() => setPendingApproval(null)} onChanged={async () => { refreshNavigation(); await loadCatalog(); }} />
       <SensitiveActionDialog request={toggleAction} onClose={() => setToggleAction(null)} />
 
 

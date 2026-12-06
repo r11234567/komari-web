@@ -8,11 +8,11 @@ import { pluginPackageSource, pluginPackageTargets, pluginPermissionChanges } fr
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
-interface Props { short?: string; compact?: boolean; refreshKey?: number; onChanged: () => void | Promise<void>; onDataAccessChanged?: () => void | Promise<void> }
+interface Props { short?: string; digest?: string; compact?: boolean; refreshKey?: number; onChanged: () => void | Promise<void>; onDataAccessChanged?: () => void | Promise<void> }
 const accessFields = ["privateMonitoring", "publicAddresses"] as const;
 type AccessField = typeof accessFields[number];
 
-export default function PluginPackageManager({ short, compact = false, refreshKey = 0, onChanged, onDataAccessChanged = onChanged }: Props) {
+export default function PluginPackageManager({ short, digest, compact = false, refreshKey = 0, onChanged, onDataAccessChanged = onChanged }: Props) {
   const { t, i18n } = useTranslation();
   const [reviews, setReviews] = useState<PluginPackage[]>([]);
   const [accessDrafts, setAccessDrafts] = useState<Record<string, LegacyPluginDataAccess>>({});
@@ -125,7 +125,8 @@ export default function PluginPackageManager({ short, compact = false, refreshKe
       execute: (signal) => execute(signal),
     });
   };
-  const visible = reviews.filter(review => review.plugin && (!short || review.plugin.shortName === short));
+  const visible = reviews.filter(review => review.plugin && (!short || review.plugin.shortName === short) &&
+    (!digest || review.digest === digest));
   const removable = visible.filter(review => review.digest !== review.currentDigest &&
     (review.status === "retained" || review.status === "revoked" || review.status === "ready" && review.approvedAtUnix > 0n));
   const selectedDigests = removable.map(review => review.digest).filter(digest => selected.includes(digest));
@@ -233,7 +234,7 @@ export default function PluginPackageManager({ short, compact = false, refreshKe
   return <Dialog.Root open={open} onOpenChange={setOpen}><Dialog.Trigger><Button variant="soft" color={pending ? "orange" : undefined}>{t("plugin.package_review.history")}{pending > 0 && <Badge color="orange">{pending}</Badge>}</Button></Dialog.Trigger><Dialog.Content maxWidth="620px" size="3"><Dialog.Title>{t("plugin.package_review.title")}</Dialog.Title><Dialog.Description size="2">{t("plugin.package_review.description")}</Dialog.Description>{content}<Flex justify="end" mt="3"><Dialog.Close><Button size="2" variant="soft">{t("common.close")}</Button></Dialog.Close></Flex></Dialog.Content></Dialog.Root>;
 }
 
-export function PluginPackageApprovalDialog({ short, onClose, onChanged }: { short: string | null; onClose: () => void; onChanged: () => void | Promise<void> }) {
+export function PluginPackageApprovalDialog({ short, digest, onClose, onChanged }: { short: string | null; digest?: string; onClose: () => void; onChanged: () => void | Promise<void> }) {
   const { t } = useTranslation();
-  return <Dialog.Root open={!!short} onOpenChange={open => { if (!open) onClose(); }}><Dialog.Content maxWidth="620px" size="3"><Dialog.Title>{t("plugin.package_review.title")}</Dialog.Title><Dialog.Description size="2">{t("plugin.package_review.description")}</Dialog.Description>{short && <PluginPackageManager short={short} onChanged={async () => { await onChanged(); onClose(); }} onDataAccessChanged={onChanged} />}<Flex justify="end" mt="3"><Dialog.Close><Button size="2" variant="soft">{t("common.close")}</Button></Dialog.Close></Flex></Dialog.Content></Dialog.Root>;
+  return <Dialog.Root open={!!short} onOpenChange={open => { if (!open) onClose(); }}><Dialog.Content maxWidth="620px" size="3"><Dialog.Title>{t("plugin.package_review.title")}</Dialog.Title><Dialog.Description size="2">{t("plugin.package_review.description")}</Dialog.Description>{short && <PluginPackageManager short={short} digest={digest} onChanged={async () => { await onChanged(); onClose(); }} onDataAccessChanged={onChanged} />}<Flex justify="end" mt="3"><Dialog.Close><Button size="2" variant="soft">{t("common.close")}</Button></Dialog.Close></Flex></Dialog.Content></Dialog.Root>;
 }

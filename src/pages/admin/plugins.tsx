@@ -85,7 +85,7 @@ export default function PluginsPage() {
   const [uploadDialogOpen, setUploadDialogOpen] = useState(false);
   const togglingRef = useRef(new Set<string>());
   const [toggling, setToggling] = useState<ReadonlySet<string>>(new Set());
-  const [pendingApproval, setPendingApproval] = useState<PluginInfo | null>(
+  const [pendingApproval, setPendingApproval] = useState<{ short: string; digest?: string } | null>(
     null,
   );
   const [logPlugin, setLogPlugin] = useState<PluginInfo | null>(null);
@@ -159,7 +159,7 @@ export default function PluginsPage() {
     const task = createChunkUploadTask("/api/admin/upload");
     uploadTaskRef.current = task;
     try {
-      const result = await task.upload<PluginInfo & { requires_approval: boolean }>("plugin", file, setUploadProgress);
+      const result = await task.upload<{ short: string; digest: string; requires_approval: boolean }>("plugin", file, setUploadProgress);
       const needsApproval = result?.requires_approval !== false;
       if (result && needsApproval) setPendingApproval(result);
       toast.success(t(needsApproval ? "plugin.package_review.staged" : "plugin.package_review.updated"));
@@ -198,7 +198,7 @@ export default function PluginsPage() {
     }
     const review = installedPackages?.get(plugin.short);
     if (review && review.status !== "approved") {
-      setPendingApproval(plugin);
+      setPendingApproval({ short: plugin.short, digest: review.digest });
       return;
     }
     void applyToggle(plugin, true, AbortSignal.timeout(15_000)).catch((error: unknown) => {
@@ -415,7 +415,7 @@ export default function PluginsPage() {
                             />
                           </Flex>
                         </Flex>
-                        {reviewRequired && <Flex><Button size="1" variant="soft" color="orange" onClick={() => setPendingApproval(plugin)}>
+                        {reviewRequired && <Flex><Button size="1" variant="soft" color="orange" onClick={() => setPendingApproval({ short: plugin.short, digest: review.digest })}>
                           {t("plugin.permission_overview.review_needed", "Package approval required")}
                         </Button></Flex>}
                         {plugin.last_error && (
@@ -450,7 +450,7 @@ export default function PluginsPage() {
       )}
 
       {/* 权限确认弹窗 */}
-      <PluginPackageApprovalDialog short={pendingApproval?.short ?? null} onClose={() => setPendingApproval(null)} onChanged={async () => { refreshNavigation(); await loadList(); }} />
+      <PluginPackageApprovalDialog short={pendingApproval?.short ?? null} digest={pendingApproval?.digest} onClose={() => setPendingApproval(null)} onChanged={async () => { refreshNavigation(); await loadList(); }} />
       <SensitiveActionDialog request={toggleAction} onClose={() => setToggleAction(null)} />
 
       {logPlugin && <PluginLogsDialog key={logPlugin.short} short={logPlugin.short} onClose={() => setLogPlugin(null)} />}
