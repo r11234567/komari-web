@@ -31,6 +31,7 @@ import {
   Badge,
   Button,
   Callout,
+  Heading,
   Dialog,
   Flex,
   IconButton,
@@ -72,15 +73,24 @@ export default function GeneralConnectivitySettings() {
         <Text as="p" size="2" color="gray" className="mt-1">
           {t(
             "settings.reverse_proxy.page_description",
-            "管理内置 HTTPS 与 Cloudflare Tunnel 接入。",
+            "管理反向代理、Agent 和 Passkey 接入，以及内置 HTTPS 与 Cloudflare Tunnel。",
           )}
         </Text>
       </div>
-      <TrustedProxySetting />
-      <AgentTransportSetting />
-      <PasskeyOriginSetting />
-      <SyncedPasskeySetting />
-      <AgentCloudflareProxySetting />
+      <section className="grid min-w-0 gap-2" aria-labelledby="network-proxy">
+        <Heading id="network-proxy" as="h3" size="3">{t("settings.reverse_proxy.proxy_group", "Reverse proxy")}</Heading>
+        <TrustedProxySetting />
+      </section>
+      <section className="grid min-w-0 gap-2" aria-labelledby="network-agent">
+        <Heading id="network-agent" as="h3" size="3">{t("settings.reverse_proxy.agent_group", "Agent connectivity")}</Heading>
+        <AgentTransportSetting />
+        <AgentCloudflareProxySetting />
+      </section>
+      <section className="grid min-w-0 gap-2" aria-labelledby="network-passkey">
+        <Heading id="network-passkey" as="h3" size="3">Passkey</Heading>
+        <PasskeyOriginSetting />
+        <SyncedPasskeySetting />
+      </section>
       <ScriptPrivateNetworkSetting />
       <Tabs.Root
         value={activeTab}
@@ -122,11 +132,15 @@ function ScriptPrivateNetworkSetting() {
 
   return (
     <SettingCard title="JavaScript 通知器访问内网" description="每行一个 IP:端口，例如 192.168.1.10:8443。清空并保存可撤销授权。">
-      <TextArea aria-label="允许访问的内网地址" value={targets} onChange={(event) => setDraft(event.target.value)} disabled={loading} />
-      <Button className="self-start" disabled={loading || !!action.request || targets.trim() === saved} onClick={() => action.save("js_sender_private_targets", `javascript\n${targets.trim()}`, "修改 JavaScript 通知器的内网访问权限")}>
-        保存内网授权
-      </Button>
-      <Link to="/admin/plugins" className="self-start text-sm">{t("plugin.egress.title", "Private network")} · {t("plugin.title", "Plugins")}</Link>
+      <div className="w-full max-w-2xl space-y-2 pt-2">
+        <TextArea aria-label="允许访问的内网地址" value={targets} onChange={(event) => setDraft(event.target.value)} disabled={loading} />
+        <Flex gap="3" wrap="wrap" align="center">
+          <Button disabled={loading || !!action.request || targets.trim() === (saved ?? "")} onClick={() => action.save("js_sender_private_targets", `javascript\n${targets.trim()}`, "修改 JavaScript 通知器的内网访问权限")}>
+            保存内网授权
+          </Button>
+          <Link to="/admin/plugins" className="text-sm">{t("plugin.egress.title", "Private network")} · {t("plugin.title", "Plugins")}</Link>
+        </Flex>
+      </div>
       <SensitiveActionDialog request={action.request} onClose={action.close} />
     </SettingCard>
   );
@@ -141,18 +155,25 @@ function TrustedProxySetting() {
   return (
     <div id="trusted-proxies">
       <SettingCard title="受信任的反向代理" description="填写直接连接 Komari 的代理 IP 或 CIDR，以逗号分隔。留空恢复仅信任本机代理，填 none 可禁用代理信任。保存后重启 Komari。">
-        {settings.untrusted_https_proxy && (
-          <Text size="2" color="orange">当前代理 {settings.untrusted_https_proxy} 提供的 HTTPS 转发头已被忽略。请核对地址，仅将实际代理加入信任列表。</Text>
-        )}
-        {settings.trusted_proxy_locked && <Text size="2" color="gray">代理信任由启动参数或环境变量管理。</Text>}
-        <Text size="2" color="gray">运行中的信任列表 · {settings.trusted_proxy_addresses?.join(", ") || "无"}</Text>
-        {settings.trusted_proxy_restart_required && <Text size="2" color="orange">已保存新列表，重启 Komari 后生效。</Text>}
-        <Flex gap="2">
-          <TextField.Root className="flex-1" aria-label="受信任的代理地址" placeholder="127.0.0.1,::1,172.20.0.3" value={value}
-            disabled={loading || settings.trusted_proxy_locked} onChange={(event) => setPeers(event.target.value)} />
-          <Button disabled={loading || settings.trusted_proxy_locked || !!action.request || value.trim() === saved}
-            onClick={() => action.save("trusted_proxy_peers", value.trim(), "修改受信任的代理")}>保存</Button>
-        </Flex>
+        <div className="w-full min-w-0 space-y-2 pt-2">
+          {settings.untrusted_https_proxy && (
+            <Callout.Root color="orange" size="1">
+              <Callout.Text className="wrap-anywhere">当前代理 {settings.untrusted_https_proxy} 提供的 HTTPS 转发头已被忽略。请核对地址，仅将实际代理加入信任列表。</Callout.Text>
+            </Callout.Root>
+          )}
+          <Text as="p" size="2" color="gray" className="wrap-anywhere">
+            {settings.trusted_proxy_locked ? "由启动配置管理" : "当前生效"} · {settings.trusted_proxy_addresses?.join(", ") || "无"}
+          </Text>
+          {settings.trusted_proxy_restart_required && <Text as="p" size="2" color="orange">已保存新列表，重启 Komari 后生效。</Text>}
+          {!settings.trusted_proxy_locked && (
+            <Flex gap="2" wrap="wrap" className="max-w-2xl">
+              <TextField.Root className="w-full min-w-0 sm:flex-1" aria-label="受信任的代理地址" placeholder="127.0.0.1,::1,172.20.0.3" value={value}
+                disabled={loading} onChange={(event) => setPeers(event.target.value)} />
+              <Button disabled={loading || !!action.request || value.trim() === saved}
+                onClick={() => action.save("trusted_proxy_peers", value.trim(), "修改受信任的代理")}>保存</Button>
+            </Flex>
+          )}
+        </div>
         <SensitiveActionDialog request={action.request} onClose={() => { action.close(); setPeers(undefined); }} />
       </SettingCard>
     </div>
@@ -172,18 +193,21 @@ function OriginSetting({ setting, label, detail, locked }: {
   const value = origin ?? saved;
   const disabled = loading || locked || !!action.request;
   return (
-    <Flex direction="column" gap="2">
-      <Text size="2" color="gray">{detail}</Text>
-      {locked && <Text size="2" color="gray">此地址由服务器启动配置管理。</Text>}
-      <Flex gap="2" wrap="wrap">
-        <TextField.Root className="flex-1" type="url" aria-label={label} placeholder="https://panel.example.com" value={value}
-          disabled={disabled} onChange={(event) => setOrigin(event.target.value)} />
-        <Button disabled={disabled || !value.trim() || value.trim() === saved}
-          onClick={() => action.save(setting, value.trim(), label)}>保存</Button>
-        <Button variant="soft" disabled={disabled || !saved} onClick={() => action.save(setting, "", "恢复自动检测")}>恢复自动检测</Button>
-      </Flex>
+    <div className="w-full min-w-0 max-w-2xl space-y-2 pt-2">
+      <Text as="p" size="2" color="gray">{detail}</Text>
+      {locked ? (
+        <Text as="p" size="2" color="gray" className="wrap-anywhere">由启动配置管理 · {saved || "未设置"}</Text>
+      ) : (
+        <Flex gap="2" wrap="wrap">
+          <TextField.Root className="w-full min-w-0 sm:flex-1" type="url" aria-label={label} placeholder="https://panel.example.com" value={value}
+            disabled={disabled} onChange={(event) => setOrigin(event.target.value)} />
+          <Button disabled={disabled || !value.trim() || value.trim() === saved}
+            onClick={() => action.save(setting, value.trim(), label)}>保存</Button>
+          <Button variant="soft" disabled={disabled || !saved} onClick={() => action.save(setting, "", "恢复自动检测")}>恢复自动检测</Button>
+        </Flex>
+      )}
       <SensitiveActionDialog request={action.request} onClose={() => { action.close(); setOrigin(undefined); }} />
-    </Flex>
+    </div>
   );
 }
 
@@ -217,7 +241,7 @@ function AgentTransportSetting() {
         />
       </SettingCard.Action>
       {typeof count === "number" && count > 0 && (
-        <Text size="2" color="orange">{t("settings.reverse_proxy.agent_legacy_count", "尚未迁移的节点数")} · {count}</Text>
+        <Text as="p" size="2" color="orange" className="w-full pt-2">{t("settings.reverse_proxy.agent_legacy_count", "尚未迁移的节点数")} · {count}</Text>
       )}
       <OriginSetting setting="agent_https_origin" label="修改 Agent HTTPS 地址" locked={settings.agent_https_origin_locked}
         detail="未设地址时，首次打开并授权 /bind 会记录当前 HTTPS 地址。修改地址前请安排存量节点迁移到新域名。" />
@@ -320,20 +344,19 @@ function AgentCloudflareProxySetting() {
           onCheckedChange={(value) => void save(value)}
         />
       </SettingCard.Action>
-      <a
-        className="self-start text-sm text-[var(--accent-11)] underline"
-        href="https://github.com/r11234567/komari/blob/main/docs/guides/deployment/cloudflare.md"
-        target="_blank"
-        rel="noreferrer"
-      >
-        {t("settings.reverse_proxy.agent_cloudflare_proxy_docs")}
-      </a>
-      {settings.trusted_proxy_addresses && (
-        <Text size="2" color="gray">受信反向代理 · {settings.trusted_proxy_addresses.join(", ") || "无"}</Text>
-      )}
-      {!loading && (
-        <Text size="2" color="gray">旧版 WebSocket 远控 · {settings.legacy_remote_compat ? "已启用" : "已关闭"}</Text>
-      )}
+      <div className="flex w-full min-w-0 flex-wrap items-center gap-x-3 gap-y-1 pt-2">
+        <a
+          className="text-sm text-[var(--accent-11)] underline"
+          href="https://github.com/r11234567/komari/blob/main/docs/guides/deployment/cloudflare.md"
+          target="_blank"
+          rel="noreferrer"
+        >
+          {t("settings.reverse_proxy.agent_cloudflare_proxy_docs")}
+        </a>
+        {!loading && (
+          <Text size="2" color="gray">旧版 WebSocket 远控 · {settings.legacy_remote_compat ? "已启用" : "已关闭"}</Text>
+        )}
+      </div>
     </SettingCard>
   );
 }

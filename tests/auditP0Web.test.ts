@@ -235,5 +235,6 @@ test("P3A: Admin UI loads theme manifests and previews via /api/admin/theme, iso
   assert.match(themeMarketSource, /shared=\{settings\?\.shared_origin_themes_enabled === true\}/);
   assert.match(themeMarketSource, /disabled=\{!canActivate\(theme\)/);
   assert.match(themeMarketSource, /disabled=\{!canActivate\(selectedTheme\)/);
-  assert.match(originNotice, /KOMARI_PANEL_LISTEN/);
+  assert.match(themeSettingsSource, /<DashboardIsolationSetting \/>/);
+  assert.match(originNotice, /theme\.isolation\.theme_notice/);
 });

@@ -181,7 +181,7 @@ export const renderProviderInputs = ({
                 type={isNumber ? "number" : "text"}
                 showSaveButton={false}
                 autoComplete={isSecret ? "new-password" : undefined}
-                className={isSecret ? "select-none font-mono" : undefined}
+                className={isSecret ? "w-full select-none font-mono" : undefined}
                 style={isSecret ? { userSelect: "none" } : undefined}
                 onCopy={isSecret ? (e: React.ClipboardEvent) => {
                     e.preventDefault();

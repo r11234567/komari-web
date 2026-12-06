@@ -2037,6 +2037,8 @@
       "title": "Dashboard configuration"
     },
     "reverse_proxy": {
+      "proxy_group": "Reverse proxy",
+      "agent_group": "Agent connectivity",
       "passkey_setup_confirm": "Confirm your current password to change the synced passkey setting before registering your first key.",
       "agent_cloudflare_proxy": "Cloudflare proxy for Agents",
       "agent_cloudflare_proxy_help": "Use gRPC for Agent terminal and file-operation streams. Enable gRPC in Cloudflare, then restart upgraded Agents to apply the setting.",
@@ -2107,7 +2109,7 @@
       "title": "Reverse Proxy",
       "cloudflare_overview": "Runtime overview",
       "cloudflare_overview_description": "Review cloudflared, Tunnel, and token status and manage the connection.",
-      "page_description": "Manage built-in HTTPS and Cloudflare Tunnel access.",
+      "page_description": "Manage proxy, Agent and Passkey access, built-in HTTPS, and Cloudflare Tunnel.",
       "runtime_records": "Runtime records",
       "runtime_records_description": "Review recent status, errors, and cloudflared output.",
       "token_guide": "View token setup guide",
@@ -2285,6 +2287,23 @@
     "copy_unconfirmed": "Copy attempted; the browser could not verify the system clipboard. Paste to check."
   },
   "theme": {
+    "isolation": {
+      "title": "Separate public dashboard and admin panel",
+      "description": "Serve the dashboard and the admin panel on different hostnames so installed themes cannot access the admin origin.",
+      "active": "Separate listeners active",
+      "combined": "Shared listener",
+      "restart_required": "Restart required",
+      "startup_managed": "Managed by server startup settings",
+      "configure": "Configure separation",
+      "enable": "Separate dashboard and admin",
+      "proxy_help": "Configure the two HTTPS hostnames in your reverse proxy before restarting. Keep the current admin hostname if it is already in use by Agents or Passkeys.",
+      "public_origin": "Public dashboard origin",
+      "panel_origin": "Admin panel origin",
+      "panel_listener": "Admin listener",
+      "public_listener": "The public dashboard keeps the current listener at {{address}}.",
+      "disable_help": "Point the admin hostname back to the original listener before restarting. Any previously enabled shared-origin theme policy will apply again.",
+      "theme_notice": "Installed themes are served on the public dashboard origin."
+    },
     "shared_origin_notice": "The built-in theme is active. To switch themes on this hostname, enable shared-origin themes in Settings → Theme.",
     "shared_origin_enabled": "Installed themes can be activated on this hostname. Only activate themes you trust with access to the management origin.",
     "active": "Active",
