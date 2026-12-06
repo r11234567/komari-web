@@ -69,6 +69,7 @@ test("buildPreparationCommands hides setup-plugin-sandbox when unfixable by setu
   ]) {
     const fixableTarget = {
       agentId: "node-bwrap",
+      supportsPreparePlugin: true,
       sandboxDiagnostic: diag,
       tasks: [{
         task: "cpuSteal.sample",
@@ -89,6 +90,11 @@ test("buildPreparationCommands hides setup-plugin-sandbox when unfixable by setu
       buildOneShotPrepareCommand(fixableTarget, "'/etc/komari/services/komari-agent.json'", "cpu-steal", digest),
       "sudo komari-host prepare-plugin --manifest '/etc/komari/services/komari-agent.json' --plugin cpu-steal --sha256 " + digest + " --task cpuSteal.sample --version 1",
     );
+    const legacyTarget = { ...fixableTarget, supportsPreparePlugin: false } as PluginJobTarget;
+    assert.equal(
+      buildOneShotPrepareCommand(legacyTarget, "'/etc/komari/services/komari-agent.json'", "cpu-steal", digest),
+      undefined,
+    );
   }
 });
 
@@ -96,6 +102,7 @@ test("buildPreparationCommands includes --preset ai for mediaUnlock and sync-ipq
   const digest = "a".repeat(64);
   const mediaTarget = {
     agentId: "node-1",
+    supportsPreparePlugin: true,
     tasks: [{
       task: "mediaUnlock.probe",
       version: 1,
@@ -118,6 +125,7 @@ test("buildPreparationCommands includes --preset ai for mediaUnlock and sync-ipq
 
   const ipqaTarget = {
     agentId: "node-2",
+    supportsPreparePlugin: true,
     tasks: [{
       task: "ipqa.readArchive",
       version: 1,
@@ -140,6 +148,7 @@ test("buildPreparationCommands includes --preset ai for mediaUnlock and sync-ipq
   assert.equal(
     buildOneShotPrepareCommand({
       agentId: "node-fresh-bwrap",
+      supportsPreparePlugin: true,
       sandboxDiagnostic: SandboxDiagnosticValue.BWRAP_MISSING,
       tasks: [
         {

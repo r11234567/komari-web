@@ -1238,6 +1238,9 @@
     "market_blocked": "Blocked",
     "market_not_applicable": "Not applicable",
     "sandbox_unavailable": "Server-side plugins cannot start in the current deployment. Check Bubblewrap and the host or container security policy.",
+    "sandbox_diag_userns_apparmor": "Host AppArmor blocks unprivileged user namespaces for the embedded bwrap binary. Install distribution bubblewrap or configure an AppArmor userns profile.",
+    "sandbox_diag_userns": "Host kernel or container security policy blocks unprivileged user namespaces required by Bubblewrap.",
+    "sandbox_diag_bwrap_missing": "Bubblewrap (bwrap) executable was not found on the Panel host.",
     "sandbox_status_unavailable": "Could not retrieve the plugin sandbox status.",
     "sandbox_checked_at": "Last checked {{time}}",
     "page_renewal_failed": "The plugin page session could not be renewed. Copy any unsaved changes before reloading this page.",
@@ -1306,7 +1309,7 @@
     },
     "saving_and_reloading": "Saving and reloading...",
     "save_and_reload": "Save and reload",
-    "split_origin_required": "Some declared features require split public origin mode (KOMARI_PANEL_LISTEN): {{caps}}",
+    "split_origin_required": "Some declared features require split public origin mode (KOMARI_PANEL_LISTEN; read-only GET /api/plugin/<short>/* routes remain available on single port): {{caps}}",
     "package_review": {
       "data_access": {
         "privateMonitoring": "Read monitoring data on private sites",

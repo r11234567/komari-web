@@ -85,7 +85,7 @@ export function buildOneShotPrepareCommand(
   short: string,
   digest: string,
 ): string | undefined {
-  if (!path || !/^[a-f0-9]{64}$/.test(digest) || !/^[A-Za-z0-9_-]{1,64}$/.test(short)) {
+  if (!target.supportsPreparePlugin || !path || !/^[a-f0-9]{64}$/.test(digest) || !/^[A-Za-z0-9_-]{1,64}$/.test(short)) {
     return undefined;
   }
   const unfixableSandbox = target.tasks.some(task =>

@@ -78,7 +78,7 @@ export default function PluginsPage() {
     setStatusFilter(value);
   };
   const [loading, setLoading] = useState(true);
-  const [sandbox, setSandbox] = useState<{ ready: boolean; detail: string; docker?: boolean; checkedAt?: string }>();
+  const [sandbox, setSandbox] = useState<{ ready: boolean; detail: string; diagnostic?: string; docker?: boolean; checkedAt?: string }>();
   const [uploading, setUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
   const uploadTaskRef = useRef<ChunkUploadTask | null>(null);
@@ -107,10 +107,15 @@ export default function PluginsPage() {
     try {
       const result = await fetch(`/api/admin/plugin-sandbox/status${refresh ? "?refresh=1" : ""}`, { signal, cache: "no-store" });
       if (!result.ok) throw new Error(String(result.status));
-      const data = await result.json() as { ready?: unknown; detail?: unknown; docker?: unknown; checkedAt?: unknown };
+      const data = await result.json() as { ready?: unknown; detail?: unknown; diagnostic?: unknown; docker?: unknown; checkedAt?: unknown };
       if (typeof data.ready !== "boolean" || typeof data.detail !== "string") throw new Error("Invalid sandbox status");
-      if (!signal.aborted) setSandbox({ ready: data.ready, detail: data.detail, docker: data.docker === true,
-        checkedAt: typeof data.checkedAt === "string" ? data.checkedAt : undefined });
+      if (!signal.aborted) setSandbox({
+        ready: data.ready,
+        detail: data.detail,
+        diagnostic: typeof data.diagnostic === "string" && data.diagnostic ? data.diagnostic : undefined,
+        docker: data.docker === true,
+        checkedAt: typeof data.checkedAt === "string" ? data.checkedAt : undefined,
+      });
     } catch {
       if (!signal.aborted || signal.reason instanceof DOMException && signal.reason.name === "TimeoutError") {
         setSandbox({ ready: false, detail: "" });
@@ -286,9 +291,22 @@ export default function PluginsPage() {
       </Flex>
       {sandbox?.ready === false && <Callout.Root color="orange" role="status">
         <Callout.Text>
-          {sandbox.detail
-            ? t("plugin.sandbox_unavailable", "Server-side plugins cannot start in the current deployment. Check Bubblewrap and the host or container security policy.")
-            : t("plugin.sandbox_status_unavailable", "Could not retrieve the plugin sandbox status.")}
+          {(() => {
+            switch (sandbox.diagnostic) {
+              case "USERNS_APPARMOR_RESTRICTED":
+                return t("plugin.sandbox_diag_userns_apparmor", "Host AppArmor blocks unprivileged user namespaces for the embedded bwrap binary. Install distribution bubblewrap or configure an AppArmor userns profile.");
+              case "USERNS_RESTRICTED":
+                return t("plugin.sandbox_diag_userns", "Host kernel or container security policy blocks unprivileged user namespaces required by Bubblewrap.");
+              case "BWRAP_MISSING":
+                return t("plugin.sandbox_diag_bwrap_missing", "Bubblewrap (bwrap) executable was not found on the Panel host.");
+              case "SANDBOX_CHECK_FAILED":
+                return t("plugin.sandbox_unavailable", "Server-side plugins cannot start in the current deployment. Check Bubblewrap and the host or container security policy.");
+              default:
+                return sandbox.detail
+                  ? t("plugin.sandbox_unavailable", "Server-side plugins cannot start in the current deployment. Check Bubblewrap and the host or container security policy.")
+                  : t("plugin.sandbox_status_unavailable", "Could not retrieve the plugin sandbox status.");
+            }
+          })()}
         </Callout.Text>
         {sandbox.detail && <Callout.Text style={{ overflowWrap: "anywhere" }}>{sandbox.detail}</Callout.Text>}
         {sandbox.checkedAt && <Callout.Text>{t("plugin.sandbox_checked_at", "Last checked {{time}}", { time: new Date(sandbox.checkedAt).toLocaleTimeString() })}</Callout.Text>}

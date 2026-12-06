@@ -107,12 +107,14 @@ function NodePreparationCommands({ target, short, digest }: { target: PluginJobT
       <Text size="1" weight="medium">{t("plugin.agent_targets.one_shot_command", "One-shot setup and authorization command (SSH)")}</Text>
       <CopyableCommand label={`prepare-plugin-${target.agentId}`} command={oneShot} />
     </Flex>}
-    {commands.length > 0 && <details>
+    {commands.length > 0 && (oneShot ? <details>
       <summary><Text size="1" color="gray">{t("plugin.agent_targets.step_commands", "Or run step-by-step commands")}</Text></summary>
       <Flex direction="column" gap="2" mt="1">
         {commands.map(({ key, command }) => <CopyableCommand key={key} label={key} command={command} />)}
       </Flex>
-    </details>}
+    </details> : <Flex direction="column" gap="2">
+      {commands.map(({ key, command }) => <CopyableCommand key={key} label={key} command={command} />)}
+    </Flex>)}
   </Flex>;
 }
 

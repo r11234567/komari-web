@@ -1238,6 +1238,9 @@
     "market_blocked": "已拦截",
     "market_not_applicable": "不适用",
     "sandbox_unavailable": "当前部署无法启动服务端插件。请检查 Bubblewrap 和宿主机或容器的安全策略。",
+    "sandbox_diag_userns_apparmor": "宿主机 AppArmor 阻止了内置 bwrap 使用非特权 user namespace。请安装发行版 bubblewrap 或为 bwrap 添加 AppArmor userns 配置。",
+    "sandbox_diag_userns": "宿主机内核或容器安全策略限制了 Bubblewrap 所需的非特权 user namespace。",
+    "sandbox_diag_bwrap_missing": "Panel 宿主机未找到可用的 Bubblewrap (bwrap) 可执行文件。",
     "sandbox_status_unavailable": "暂时无法获取插件沙箱状态。",
     "sandbox_checked_at": "上次检查时间 {{time}}",
     "page_renewal_failed": "插件页面会话续期失败。请先复制未保存的内容，再刷新此页面。",
@@ -1306,7 +1309,7 @@
     },
     "save_and_reload": "保存并重载",
     "saving_and_reloading": "保存并重载中...",
-    "split_origin_required": "此插件声明了需独立公开域（KOMARI_PANEL_LISTEN）才会生效的能力：{{caps}}",
+    "split_origin_required": "此插件声明了需独立公开域（KOMARI_PANEL_LISTEN）才会生效的能力（仅 GET /api/plugin/<short>/* 只读路由在单端口模式下仍可用）：{{caps}}",
     "package_review": {
       "data_access": {
         "privateMonitoring": "读取私密站点的监控数据",
