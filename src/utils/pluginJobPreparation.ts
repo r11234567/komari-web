@@ -39,11 +39,26 @@ export const TaskDiagnosticValue = {
   BWRAP_UNSUPPORTED: 7,
   PLATFORM_UNSUPPORTED: 8,
   CHECK_FAILED: 9,
+  HOST_TOOL_OUTDATED: 10,
 } as const satisfies Record<string, TaskDiagnostic>;
 
-export const needsSandbox = (task: PluginJobTaskStatus) =>
-  task.availability === AvailabilityValue.HOST_SETUP_REQUIRED ||
-  task.availability === AvailabilityValue.SANDBOX_UNAVAILABLE;
+export const isSandboxCommandFixable = (availability: Availability, sandboxDiagnostic?: SandboxDiagnostic) => {
+  if (availability !== AvailabilityValue.HOST_SETUP_REQUIRED && availability !== AvailabilityValue.SANDBOX_UNAVAILABLE) {
+    return false;
+  }
+  switch (sandboxDiagnostic) {
+    case SandboxDiagnosticValue.USERNS_RESTRICTED:
+    case SandboxDiagnosticValue.HOST_TOOL_OUTDATED:
+    case SandboxDiagnosticValue.UNTRUSTED_PATH:
+    case SandboxDiagnosticValue.NON_SYSTEMD:
+      return false;
+    default:
+      return true;
+  }
+};
+
+export const needsSandbox = (task: PluginJobTaskStatus, targetSandboxDiagnostic?: SandboxDiagnostic) =>
+  isSandboxCommandFixable(task.availability, task.sandboxDiagnostic || targetSandboxDiagnostic);
 
 export const needsMedia = (task: PluginJobTaskStatus) =>
   task.task === "mediaUnlock.probe" && (
@@ -62,11 +77,12 @@ export const needsApproval = (task: PluginJobTaskStatus) =>
   task.availability === AvailabilityValue.READY && !task.locallyApproved;
 
 export const hasPreparationCommands = (target: PluginJobTarget) =>
-  target.tasks.some(task => needsSandbox(task) || needsMedia(task) || needsIPQA(task) || needsApproval(task));
+  target.tasks.some(task =>
+    needsSandbox(task, target.sandboxDiagnostic) || needsMedia(task) || needsIPQA(task) || needsApproval(task));
 
 export function buildPreparationCommands(target: PluginJobTarget, path: string | undefined, short: string, digest: string) {
   if (!path) return [];
-  const setup = target.tasks.some(needsSandbox);
+  const setup = target.tasks.some(task => needsSandbox(task, target.sandboxDiagnostic));
   const media = target.tasks.some(needsMedia);
   const ipqa = target.tasks.some(needsIPQA);
   const taskRefs = target.tasks.filter(task => needsApproval(task) && /^[A-Za-z0-9_.-]{1,96}$/.test(task.task) && task.version > 0);
@@ -82,6 +98,21 @@ export function buildPreparationCommands(target: PluginJobTarget, path: string |
     commands.push({ key: "authorize-plugin-job", command: `${base} ${scopes}` });
   }
   return commands;
+}
+
+export function selectDiagnosticDetail(
+  availability: Availability,
+  diagnostic?: TaskDiagnostic,
+  diagnosticDetail?: string,
+  sandboxDiagnosticDetail?: string,
+): string | undefined {
+  if (diagnostic && diagnostic !== TaskDiagnosticValue.READY) {
+    return diagnosticDetail || undefined;
+  }
+  if (availability === AvailabilityValue.SANDBOX_UNAVAILABLE || availability === AvailabilityValue.HOST_SETUP_REQUIRED) {
+    return sandboxDiagnosticDetail || diagnosticDetail || undefined;
+  }
+  return undefined;
 }
 
 export function describeTaskStatus(
@@ -104,6 +135,8 @@ export function describeTaskStatus(
       return { key: "plugin.agent_targets.task_platform_unsupported", fallback: "Linux Agent required" };
     case TaskDiagnosticValue.AGENT_TOO_OLD:
       return { key: "plugin.agent_targets.task_unsupported", fallback: "Task unsupported by this Agent" };
+    case TaskDiagnosticValue.HOST_TOOL_OUTDATED:
+      return { key: "plugin.agent_targets.task_host_tool_outdated", fallback: "komari-host helper is outdated for this task; upgrade Agent and helper" };
     case TaskDiagnosticValue.CHECK_FAILED:
       return { key: "plugin.agent_targets.task_check_failed", fallback: "Task readiness check failed (see Agent log)" };
   }

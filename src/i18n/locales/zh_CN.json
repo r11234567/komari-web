@@ -1286,6 +1286,7 @@
       "task_missing_ca_bundle": "节点缺少受信任的系统 CA 证书包",
       "task_bwrap_unsupported": "Bubblewrap 版本过旧（不支持 --ro-bind-fd）",
       "task_platform_unsupported": "仅支持 Linux Agent",
+      "task_host_tool_outdated": "komari-host 版本过旧、不支持此任务，请升级 Agent 与辅助工具",
       "task_check_failed": "任务就绪检查失败（请查看节点 Agent 日志）",
       "root_required": "需要 Linux root Agent",
       "host_setup_required": "需要完成本机安装配置",

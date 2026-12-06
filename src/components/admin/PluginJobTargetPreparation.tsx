@@ -11,23 +11,28 @@ import {
   hasPreparationCommands,
   needsIPQA,
   needsMedia,
+  needsSandbox,
+  selectDiagnosticDetail,
 } from "@/utils/pluginJobPreparation";
 
 const unavailableTasks = (target: PluginJobTarget) => target.tasks.filter(task =>
   task.availability !== Availability.READY || !task.locallyApproved);
 
-function TaskReason({ availability, diagnostic, sandboxDiagnostic, missingExports }: {
+function TaskReason({ availability, diagnostic, sandboxDiagnostic, diagnosticDetail, sandboxDiagnosticDetail, missingExports }: {
   availability: Availability;
   diagnostic?: TaskDiagnostic;
   sandboxDiagnostic?: SandboxDiagnostic;
+  diagnosticDetail?: string;
+  sandboxDiagnosticDetail?: string;
   missingExports?: string[];
 }) {
   const { t } = useTranslation();
   const { key, fallback } = describeTaskStatus(availability, diagnostic, sandboxDiagnostic);
-  if (key === "plugin.agent_targets.export_required") {
-    return t(key, fallback, { names: missingExports?.join(", ") });
-  }
-  return t(key, fallback);
+  const label = key === "plugin.agent_targets.export_required"
+    ? t(key, fallback, { names: missingExports?.join(", ") })
+    : t(key, fallback);
+  const detail = selectDiagnosticDetail(availability, diagnostic, diagnosticDetail, sandboxDiagnosticDetail);
+  return <>{label}{detail ? ` (${detail})` : ""}</>;
 }
 
 export function PluginJobTargetStatus({ target }: { target: PluginJobTarget }) {
@@ -36,6 +41,8 @@ export function PluginJobTargetStatus({ target }: { target: PluginJobTarget }) {
     availability={task?.availability ?? target.availability}
     diagnostic={task?.diagnostic}
     sandboxDiagnostic={task?.sandboxDiagnostic || target.sandboxDiagnostic}
+    diagnosticDetail={task?.diagnosticDetail}
+    sandboxDiagnosticDetail={task?.sandboxDiagnosticDetail || target.sandboxDiagnosticDetail}
     missingExports={task?.missingExports}
   />;
 }
@@ -61,8 +68,10 @@ function PreparationCommands({ target, short, digest }: { target: PluginJobTarge
 
   const validService = /^(?!-)[A-Za-z0-9_.-]{1,128}$/.test(service) && service !== "." && service !== "..";
   const path = manifest ?? (validService ? `/etc/komari/services/${service}.json` : undefined);
-  const hostSetup = tasks.some(task => task.availability === Availability.HOST_SETUP_REQUIRED);
-  const sandboxBlocked = tasks.some(task => task.availability === Availability.SANDBOX_UNAVAILABLE);
+  const hostSetup = tasks.some(task =>
+    task.availability === Availability.HOST_SETUP_REQUIRED && needsSandbox(task, target.sandboxDiagnostic));
+  const sandboxBlocked = tasks.some(task =>
+    task.availability === Availability.SANDBOX_UNAVAILABLE && needsSandbox(task, target.sandboxDiagnostic));
   const media = tasks.some(needsMedia);
   const ipqa = tasks.some(needsIPQA);
   const commands = buildPreparationCommands(target, path, short, digest);
@@ -108,6 +117,8 @@ export default function PluginJobTargetPreparation({ unavailable, short, digest 
           availability={task.availability}
           diagnostic={task.diagnostic}
           sandboxDiagnostic={task.sandboxDiagnostic || node.sandboxDiagnostic}
+          diagnosticDetail={task.diagnosticDetail}
+          sandboxDiagnosticDetail={task.sandboxDiagnosticDetail || node.sandboxDiagnosticDetail}
           missingExports={task.missingExports}
         />
       </Text>)}

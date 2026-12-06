@@ -1286,6 +1286,7 @@
       "task_missing_ca_bundle": "System CA certificate bundle not found",
       "task_bwrap_unsupported": "Bubblewrap is too old (--ro-bind-fd unsupported)",
       "task_platform_unsupported": "Linux Agent required",
+      "task_host_tool_outdated": "komari-host helper is outdated for this task; upgrade Agent and helper",
       "task_check_failed": "Task readiness check failed (see Agent log)",
       "root_required": "Linux root required",
       "host_setup_required": "Host setup required",

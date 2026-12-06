@@ -8,6 +8,7 @@ import {
   buildPreparationCommands,
   describeTaskStatus,
   hasPreparationCommands,
+  selectDiagnosticDetail,
 } from "../src/utils/pluginJobPreparation.ts";
 
 test("describeTaskStatus prioritizes structured task and sandbox diagnostics", () => {
@@ -20,6 +21,10 @@ test("describeTaskStatus prioritizes structured task and sandbox diagnostics", (
     "plugin.agent_targets.task_missing_export",
   );
   assert.equal(
+    describeTaskStatus(AvailabilityValue.TASK_UNSUPPORTED, TaskDiagnosticValue.HOST_TOOL_OUTDATED).key,
+    "plugin.agent_targets.task_host_tool_outdated",
+  );
+  assert.equal(
     describeTaskStatus(
       AvailabilityValue.SANDBOX_UNAVAILABLE,
       TaskDiagnosticValue.UNSPECIFIED,
@@ -30,6 +35,51 @@ test("describeTaskStatus prioritizes structured task and sandbox diagnostics", (
   assert.equal(
     describeTaskStatus(AvailabilityValue.TASK_UNSUPPORTED, TaskDiagnosticValue.UNSPECIFIED).key,
     "plugin.agent_targets.task_unsupported",
+  );
+});
+
+test("buildPreparationCommands hides setup-plugin-sandbox when unfixable by setup command", () => {
+  const digest = "a".repeat(64);
+  for (const diag of [
+    SandboxDiagnosticValue.USERNS_RESTRICTED,
+    SandboxDiagnosticValue.HOST_TOOL_OUTDATED,
+    SandboxDiagnosticValue.UNTRUSTED_PATH,
+    SandboxDiagnosticValue.NON_SYSTEMD,
+  ]) {
+    const blockedTarget = {
+      agentId: "node-blocked",
+      sandboxDiagnostic: diag,
+      tasks: [{
+        task: "cpuSteal.sample",
+        version: 1,
+        availability: AvailabilityValue.SANDBOX_UNAVAILABLE,
+        sandboxDiagnostic: diag,
+      }],
+    } as PluginJobTarget;
+    assert.equal(hasPreparationCommands(blockedTarget), false);
+    assert.deepEqual(
+      buildPreparationCommands(blockedTarget, "'/etc/komari/services/komari-agent.json'", "cpu-steal", digest),
+      [],
+    );
+  }
+
+  const missingBwrapTarget = {
+    agentId: "node-bwrap",
+    sandboxDiagnostic: SandboxDiagnosticValue.BWRAP_MISSING,
+    tasks: [{
+      task: "cpuSteal.sample",
+      version: 1,
+      availability: AvailabilityValue.SANDBOX_UNAVAILABLE,
+      sandboxDiagnostic: SandboxDiagnosticValue.BWRAP_MISSING,
+    }],
+  } as PluginJobTarget;
+  assert.equal(hasPreparationCommands(missingBwrapTarget), true);
+  assert.deepEqual(
+    buildPreparationCommands(missingBwrapTarget, "'/etc/komari/services/komari-agent.json'", "cpu-steal", digest),
+    [{
+      key: "setup-plugin-sandbox",
+      command: "sudo komari-host setup-plugin-sandbox --manifest '/etc/komari/services/komari-agent.json'",
+    }],
   );
 });
 
@@ -69,5 +119,24 @@ test("buildPreparationCommands includes --preset ai for mediaUnlock and sync-ipq
       key: "sync-ipqa-export",
       command: "sudo komari-host sync-ipqa-export --manifest '/etc/komari/services/komari-agent.json' --source ~/.ipqa/data --timer install",
     }],
+  );
+
+  assert.equal(
+    selectDiagnosticDetail(
+      AvailabilityValue.TASK_UNSUPPORTED,
+      TaskDiagnosticValue.CHECK_FAILED,
+      "exit status 2",
+      "ignored sandbox detail",
+    ),
+    "exit status 2",
+  );
+  assert.equal(
+    selectDiagnosticDetail(
+      AvailabilityValue.SANDBOX_UNAVAILABLE,
+      TaskDiagnosticValue.UNSPECIFIED,
+      "",
+      "bwrap: setting up uid map: Permission denied",
+    ),
+    "bwrap: setting up uid map: Permission denied",
   );
 });
