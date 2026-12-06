@@ -19,6 +19,7 @@ export default function PluginConfigDialog({ plugin, onClose, onSaved }: Props) 
   const language = i18n.resolvedLanguage || i18n.language;
   const [configuration, setConfiguration] = useState<PluginConfiguration | null>(null);
   const [values, setValues] = useState<Record<string, unknown>>({});
+  const [initialValues, setInitialValues] = useState<Record<string, unknown>>({});
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -43,6 +44,7 @@ export default function PluginConfigDialog({ plugin, onClose, onSaved }: Props) 
       }
       setConfiguration(config);
       setValues(initial);
+      setInitialValues(initial);
     }).catch((e: unknown) => {
       if (!ignore) setError(e instanceof Error ? e.message : String(e));
     }).finally(() => {
@@ -68,21 +70,25 @@ export default function PluginConfigDialog({ plugin, onClose, onSaved }: Props) 
       setError(`${reloadFailed
         ? t("plugin.config_saved_reload_failed", "Configuration saved, but plugin reload failed")
         : t("plugin.config_save_failed", "Failed to save configuration")}: ${message}`);
-      if (reloadFailed) onSaved();
+      if (reloadFailed) {
+        setInitialValues(values);
+        onSaved();
+      }
     } finally {
       setSaving(false);
     }
   };
 
+  const dirty = JSON.stringify(values) !== JSON.stringify(initialValues);
   const editable = configuration?.data?.some((item) => item.type !== "title" && item.type !== "textbox");
 
   return (
-    <Dialog.Root open>
+    <Dialog.Root open onOpenChange={(open) => { if (!open && !dirty && !saving) onClose(); }}>
       <Dialog.Content
         maxWidth="900px"
         style={{ height: "min(80vh, 800px)", display: "flex", flexDirection: "column", overflow: "hidden" }}
-        onEscapeKeyDown={(event) => event.preventDefault()}
-        onInteractOutside={(event) => event.preventDefault()}
+        onEscapeKeyDown={(event) => { if (dirty || saving) event.preventDefault(); }}
+        onInteractOutside={(event) => { if (dirty || saving) event.preventDefault(); }}
       >
         <Dialog.Title className="shrink-0">
           {resolveI18nText(plugin.name, language) || plugin.short} · {t("plugin.config", "Configuration")}

@@ -1184,6 +1184,10 @@
     "market_uninstall_success": "插件已卸载",
     "market_warning": "插件市场中的第三方插件未经官方审查，可能包含有害代码，请仔细甄别后再安装。",
     "no_logs": "暂无日志",
+    "logs_follow": "跟随最新日志",
+    "logs_clear": "清空日志",
+    "logs_copied": "已复制日志",
+    "keep_data": "保留配置和数据，重装时继续使用",
     "no_plugins": "尚未安装插件",
     "or_click_to_browse": "或点击浏览文件",
     "page_missing_params": "缺少插件页面参数",
@@ -1301,7 +1305,7 @@
       "data_access": {
         "privateMonitoring": "读取私密站点的监控数据",
         "publicAddresses": "读取节点的完整公网地址",
-        "package_scope": "授权仅适用于此包的 SHA-256。在私密站点读取完整公网地址需要同时开启两项授权。",
+        "package_scope": "允许此插件读取下列数据。在私密站点读取完整公网地址需要同时开启两项。",
         "authorize": "允许 {{name}}「{{capability}}」",
         "revoke": "撤销 {{name}} 的「{{capability}}」权限",
         "updated": "插件数据权限已更新"
@@ -1329,6 +1333,11 @@
       "authorize_title": "授权 {{name}} {{version}}",
       "confirm_revoke": "撤销 {{name}} {{version}} 的授权？运行中的该版本会停止，再次启用需要重新授权。",
       "confirm_discard": "删除保留的 {{name}} {{version}} 插件包？当前安装的版本不受影响。",
+      "enable_after_approval": "审批后立即启用",
+      "select_old": "选择旧版本",
+      "clear_selection": "取消选择",
+      "discard_selected": "丢弃选中的版本",
+      "confirm_discard_selected": "删除选中的 {{count}} 个旧插件包？",
       "status": {
         "approved": "已授权",
         "pending": "待授权",

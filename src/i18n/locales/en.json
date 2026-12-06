@@ -1184,6 +1184,10 @@
     "market_uninstall_success": "Plugin uninstalled",
     "market_warning": "Third-party plugins in the market are not vetted by the project and may contain harmful code. Please review carefully before installing.",
     "no_logs": "No logs",
+    "logs_follow": "Follow latest",
+    "logs_clear": "Clear logs",
+    "logs_copied": "Logs copied",
+    "keep_data": "Keep configuration and data for reinstalling",
     "no_plugins": "No plugins installed yet",
     "or_click_to_browse": "Or click to browse files",
     "page_missing_params": "Missing plugin page parameters",
@@ -1301,7 +1305,7 @@
       "data_access": {
         "privateMonitoring": "Read monitoring data on private sites",
         "publicAddresses": "Read full public node addresses",
-        "package_scope": "These permissions apply to this package SHA-256. Both are required to read full public addresses on a private site.",
+        "package_scope": "Allow this plugin to read the selected data. Both permissions are required to read full public addresses on a private site.",
         "authorize": "Allow {{name}} to use “{{capability}}”",
         "revoke": "Revoke “{{capability}}” for {{name}}",
         "updated": "Plugin data access updated"
@@ -1329,6 +1333,11 @@
       "authorize_title": "Authorize {{name}} {{version}}",
       "confirm_revoke": "Revoke authorization for {{name}} {{version}}? If this version is running, it will stop. Starting it again will require a new grant.",
       "confirm_discard": "Delete retained package {{name}} {{version}}? The currently installed package is preserved.",
+      "enable_after_approval": "Enable immediately after approval",
+      "select_old": "Select old versions",
+      "clear_selection": "Clear selection",
+      "discard_selected": "Discard selected versions",
+      "confirm_discard_selected": "Remove {{count}} old package versions?",
       "status": {
         "approved": "Approved",
         "pending": "Awaiting approval",

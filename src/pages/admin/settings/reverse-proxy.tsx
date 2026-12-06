@@ -38,7 +38,6 @@ import {
   Switch,
   Tabs,
   Text,
-  TextArea,
   TextField,
 } from "@radix-ui/themes";
 import {
@@ -55,7 +54,6 @@ import {
 } from "lucide-react";
 import React from "react";
 import { useTranslation } from "react-i18next";
-import { Link } from "react-router-dom";
 import { toast } from "sonner";
 
 type ReverseProxyTab = "https" | "cloudflare";
@@ -77,10 +75,7 @@ export default function GeneralConnectivitySettings() {
           )}
         </Text>
       </div>
-      <section className="grid min-w-0 gap-2" aria-labelledby="network-proxy">
-        <Heading id="network-proxy" as="h3" size="3">{t("settings.reverse_proxy.proxy_group", "Reverse proxy")}</Heading>
-        <TrustedProxySetting />
-      </section>
+      <TrustedProxySetting />
       <section className="grid min-w-0 gap-2" aria-labelledby="network-agent">
         <Heading id="network-agent" as="h3" size="3">{t("settings.reverse_proxy.agent_group", "Agent connectivity")}</Heading>
         <AgentTransportSetting />
@@ -91,7 +86,6 @@ export default function GeneralConnectivitySettings() {
         <PasskeyOriginSetting />
         <SyncedPasskeySetting />
       </section>
-      <ScriptPrivateNetworkSetting />
       <Tabs.Root
         value={activeTab}
         onValueChange={(value) => setActiveTab(value as ReverseProxyTab)}
@@ -122,62 +116,13 @@ export default function GeneralConnectivitySettings() {
   );
 }
 
-function ScriptPrivateNetworkSetting() {
-  const { t } = useTranslation();
-  const { settings, loading } = useSettings();
-  const action = useSensitiveSetting();
-  const saved = settings.js_sender_private_targets?.javascript ?? "";
-  const [draft, setDraft] = React.useState<string>();
-  const targets = draft ?? saved;
-  const disabled = loading || !!action.request;
-  const fieldId = React.useId();
-  const title = t("settings.reverse_proxy.script_private_network_title", "JavaScript notifier access to private networks");
-
-  return (
-    <SettingCard title={title}>
-      <Flex direction="column" gap="2" className="w-full max-w-2xl pt-1 pb-2">
-        <Text as="label" htmlFor={fieldId} size="2" weight="medium">
-          {t("settings.reverse_proxy.script_private_network_addresses", "Allowed addresses")}
-        </Text>
-        <TextArea
-          id={fieldId}
-          aria-describedby={`${fieldId}-help`}
-          className="w-full font-mono"
-          rows={3}
-          resize="vertical"
-          placeholder="192.168.1.10:8443"
-          spellCheck={false}
-          value={targets}
-          onChange={(event) => setDraft(event.target.value)}
-          disabled={disabled}
-        />
-        <Text id={`${fieldId}-help`} size="2" color="gray">
-          {t("settings.reverse_proxy.script_private_network_help", "Enter one IP address and port per line. Clear the list and save to revoke access.")}
-        </Text>
-        <Flex align="center" justify="between" wrap="wrap" gap="3" className="mt-2">
-          <Button
-            disabled={disabled || targets.trim() === saved}
-            onClick={() => action.save("js_sender_private_targets", `javascript\n${targets.trim()}`, title)}
-          >
-            <Save size={14} aria-hidden="true" />
-            {t("settings.reverse_proxy.script_private_network_save", "Save allowed addresses")}
-          </Button>
-          <Link to="/admin/plugins" className="text-sm text-[var(--accent-11)] hover:underline">
-            {t("settings.reverse_proxy.plugin_private_network_link", "Manage plugin network access")}
-          </Link>
-        </Flex>
-      </Flex>
-      <SensitiveActionDialog request={action.request} onClose={action.close} />
-    </SettingCard>
-  );
-}
-
 function TrustedProxySetting() {
   const { settings, loading } = useSettings();
   const action = useSensitiveSetting();
   const saved = settings.trusted_proxy_peers ?? "";
   const [peers, setPeers] = React.useState<string>();
   const value = peers ?? saved;
+  if (settings.trusted_proxy_locked && !settings.untrusted_https_proxy) return <div id="trusted-proxies" />;
   return (
     <div id="trusted-proxies">
       <SettingCard title="受信任的反向代理" description="填写直接连接 Komari 的代理 IP 或 CIDR，以逗号分隔。留空恢复仅信任本机代理，填 none 可禁用代理信任。保存后重启 Komari。">

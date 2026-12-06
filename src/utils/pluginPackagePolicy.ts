@@ -1,9 +1,15 @@
-import type { PluginPackage, PluginPermissions } from "@komari/proto/komari/plugin/v1/plugin_pb";
+import type { PluginPackage, PluginPackageActivation, PluginPermissions } from "@komari/proto/komari/plugin/v1/plugin_pb";
 
-export const pluginPackageTargets = (review: PluginPackage) => [
-  review.plugin?.shortName ?? "", review.digest, review.plugin?.version ?? "",
-  review.permissionsHash, review.currentDigest,
-];
+export function pluginPackageTargets(review: PluginPackage, activation?: Omit<PluginPackageActivation, "$typeName">) {
+  const targets = [review.plugin?.shortName ?? "", review.digest, review.plugin?.version ?? "",
+    review.permissionsHash, review.currentDigest];
+  if (activation) {
+    targets.push(String(activation.enable));
+    const access = activation.legacyDataAccess;
+    if (access) targets.push(String(access.revision), String(access.privateMonitoring), String(access.publicAddresses));
+  }
+  return targets;
+}
 
 export function pluginPackageSource(source: string): { kind: "existing" | "direct" | "chunked" | "catalog"; detail: string } {
   if (source === "Existing installation snapshot") return { kind: "existing", detail: "" };

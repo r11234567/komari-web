@@ -22,6 +22,13 @@ test("permission review includes execution/injection privileges and runtime sett
   assert.equal(pluginPermissionChanges(before, before).some(item => item.changed), false);
 });
 
+test("package proof covers immediate start and both optional data permissions", () => {
+  const review = { plugin: { shortName: "example", version: "1" }, digest: "new", permissionsHash: "hash", currentDigest: "" } as PluginPackage;
+  const access = { $typeName: "komari.plugin.v1.LegacyPluginDataAccess" as const, privateMonitoring: true, publicAddresses: false, revision: 7n };
+  assert.deepEqual(pluginPackageTargets(review, { enable: false, legacyDataAccess: access }).slice(5), ["false", "7", "true", "false"]);
+  assert.deepEqual(pluginPackageTargets(review, { enable: true }).slice(5), ["true"]);
+});
+
 test("package sources use translatable categories without rewriting URLs or uploaded names", () => {
   assert.deepEqual(pluginPackageSource("Existing installation snapshot"), { kind: "existing", detail: "" });
   assert.deepEqual(pluginPackageSource("Direct upload"), { kind: "direct", detail: "" });

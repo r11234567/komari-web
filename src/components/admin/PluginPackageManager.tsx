@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Badge, Button, Card, Dialog, Flex, Switch, Text } from "@radix-ui/themes";
+import { Badge, Button, Card, Checkbox, Dialog, Flex, Switch, Text } from "@radix-ui/themes";
 import type { LegacyPluginDataAccess, PluginPackage } from "@komari/proto/komari/plugin/v1/plugin_pb";
 import { connectClients } from "@/api/connect/client";
 import SensitiveActionDialog, { type SensitiveAction } from "@/components/SensitiveActionDialog";
@@ -16,6 +16,8 @@ export default function PluginPackageManager({ short, compact = false, refreshKe
   const { t, i18n } = useTranslation();
   const [reviews, setReviews] = useState<PluginPackage[]>([]);
   const [accessDrafts, setAccessDrafts] = useState<Record<string, LegacyPluginDataAccess>>({});
+  const [enableDrafts, setEnableDrafts] = useState<Record<string, boolean>>({});
+  const [selected, setSelected] = useState<string[]>([]);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [action, setAction] = useState<SensitiveAction | null>(null);
@@ -32,10 +34,30 @@ export default function PluginPackageManager({ short, compact = false, refreshKe
   }, []);
   useEffect(() => { const controller = new AbortController(); void reload(controller.signal); return () => controller.abort(); }, [reload, refreshKey]);
   const decide = async (review: PluginPackage, decision: "activate" | "revoke" | "discard") => {
-    const input = { shortName: review.plugin!.shortName, digest: review.digest, expectedCurrentDigest: review.currentDigest, action: decision };
+    const draft = accessDrafts[review.digest];
+    const available = review.activationDataAccess;
+    const activation = decision === "activate" && review.status !== "ready" && review.status !== "approved" ? {
+      enable: enableDrafts[review.digest] ?? true,
+      legacyDataAccess: available && draft?.revision === available.revision &&
+        accessFields.some(field => draft[field] !== available[field]) ? draft : undefined,
+    } : undefined;
+    const input = { shortName: review.plugin!.shortName, digest: review.digest, expectedCurrentDigest: review.currentDigest, action: decision, activation };
     const execute = async (signal: AbortSignal, authorizationToken?: string) => {
       await connectClients.plugin.decidePluginPackage({ ...input, twoFactor: authorizationToken ? { authorizationToken } : undefined }, { signal });
-      if (!signal.aborted) { await reload(signal); await onChanged(); }
+      if (!signal.aborted) {
+        setAccessDrafts(drafts => {
+          const next = { ...drafts };
+          delete next[review.digest];
+          return next;
+        });
+        setEnableDrafts(drafts => {
+          const next = { ...drafts };
+          delete next[review.digest];
+          return next;
+        });
+        await reload(signal);
+        await onChanged();
+      }
     };
     if (decision !== "activate") {
       setConfirmation({ title: t(`plugin.package_review.${decision}`),
@@ -50,12 +72,12 @@ export default function PluginPackageManager({ short, compact = false, refreshKe
       finally { setLoading(false); }
       return;
     }
-    setAction({ action: "plugin-package:activate", targets: pluginPackageTargets(review),
+    setAction({ action: "plugin-package:activate", targets: pluginPackageTargets(review, activation),
       title: t("plugin.package_review.authorize_title", { name: input.shortName, version: review.plugin!.version }),
       execute: (authorizationToken, signal) => execute(signal, authorizationToken) });
   };
   const editDataAccess = (review: PluginPackage, field: AccessField, value: boolean) => {
-    const current = review.legacyDataAccess;
+    const current = review.activationDataAccess ?? review.legacyDataAccess;
     if (!current) return;
     setAccessDrafts(drafts => {
       const prior = drafts[review.digest];
@@ -104,8 +126,37 @@ export default function PluginPackageManager({ short, compact = false, refreshKe
     });
   };
   const visible = reviews.filter(review => review.plugin && (!short || review.plugin.shortName === short));
+  const removable = visible.filter(review => review.digest !== review.currentDigest &&
+    (review.status === "retained" || review.status === "revoked" || review.status === "ready" && review.approvedAtUnix > 0n));
+  const selectedDigests = removable.map(review => review.digest).filter(digest => selected.includes(digest));
+  const discardSelected = () => {
+    const count = selectedDigests.length;
+    setConfirmation({
+      title: t("plugin.package_review.discard_selected", "Discard selected versions"),
+      description: t("plugin.package_review.confirm_discard_selected", "Remove {{count}} old package versions?", { count }),
+      label: t("plugin.package_review.discard"),
+      execute: async (signal) => {
+        await connectClients.plugin.discardPluginPackages({ digests: selectedDigests }, { signal });
+        if (!signal.aborted) {
+          setSelected([]);
+          await reload(signal);
+          await onChanged();
+        }
+      },
+    });
+  };
   const content = <Flex direction="column" gap="2">
-    <Flex justify="end"><Button size="1" variant="ghost" disabled={busy} onClick={() => void reload()}>{t("common.refresh")}</Button></Flex>
+    <Flex justify="end" gap="2" wrap="wrap">
+      {compact && removable.length > 0 && <>
+        <Button size="1" variant="soft" disabled={busy} onClick={() => setSelected(selectedDigests.length === removable.length ? [] : removable.map(review => review.digest))}>
+          {selectedDigests.length === removable.length ? t("plugin.package_review.clear_selection", "Clear selection") : t("plugin.package_review.select_old", "Select old versions")}
+        </Button>
+        <Button size="1" color="red" variant="soft" disabled={busy || !selectedDigests.length} onClick={discardSelected}>
+          {t("plugin.package_review.discard_selected", "Discard selected versions")}{selectedDigests.length > 0 && ` (${selectedDigests.length})`}
+        </Button>
+      </>}
+      <Button size="1" variant="ghost" disabled={busy} onClick={() => void reload()}>{t("common.refresh")}</Button>
+    </Flex>
     {error && <Text role="alert" size="2" color="red">{error}</Text>}
     {!loading && !visible.length && <Text size="2" color="gray">{t("plugin.package_review.empty")}</Text>}
     <Flex direction="column" gap="2" style={{ maxHeight: "min(60vh, 560px)", overflowY: "auto" }}>
@@ -114,22 +165,24 @@ export default function PluginPackageManager({ short, compact = false, refreshKe
         const changes = pluginPermissionChanges(current?.plugin?.permissions, review.plugin?.permissions);
         const source = pluginPackageSource(review.source);
         const draft = accessDrafts[review.digest];
-        const activeDraft = draft?.revision === review.legacyDataAccess?.revision ? draft : undefined;
-        const access = activeDraft ?? review.legacyDataAccess;
+        const baseAccess = review.activationDataAccess ?? review.legacyDataAccess;
+        const activeDraft = draft?.revision === baseAccess?.revision ? draft : undefined;
+        const access = activeDraft ?? baseAccess;
+        const needsApproval = review.status !== "ready" && review.status !== "approved";
         const statusKey = ["pending", "ready", "approved", "retained", "installed", "revoked"].includes(review.status) ? review.status : "unknown";
         const date = (seconds: bigint) => new Date(Number(seconds) * 1000).toLocaleString(i18n.resolvedLanguage);
         return <Card key={review.digest} size="1"><Flex direction="column" gap="2">
           <Flex gap="2" align="center" wrap="wrap">
+            {compact && removable.includes(review) && <Checkbox
+              aria-label={`${review.plugin!.shortName} ${review.plugin!.version}`}
+              checked={selectedDigests.includes(review.digest)} disabled={busy}
+              onCheckedChange={checked => setSelected(current => checked === true ? [...current, review.digest] : current.filter(digest => digest !== review.digest))}
+            />}
             <Text size="2" weight="bold" style={{ overflowWrap: "anywhere" }}>{review.plugin!.shortName}</Text>
             <Text size="1" color="gray">{current && current.plugin!.version !== review.plugin!.version ? `${current.plugin!.version} → ` : ""}{review.plugin!.version}</Text>
             <Badge color={review.status === "approved" ? "green" : review.revoked ? "red" : "orange"}>{t(`plugin.package_review.status.${statusKey}`)}</Badge>
           </Flex>
-          <Flex gap="2" wrap="wrap">
-            {review.status !== "approved" && <Button size="1" disabled={busy} onClick={() => void decide(review, "activate")}>{t(review.status === "ready" ? "plugin.package_review.apply_update" : "plugin.package_review.activate")}</Button>}
-            {!review.revoked && <Button size="1" color="red" variant="soft" disabled={busy} onClick={() => void decide(review, "revoke")}>{t("plugin.package_review.revoke")}</Button>}
-            {review.digest !== review.currentDigest && <Button size="1" color="gray" variant="soft" disabled={busy} onClick={() => void decide(review, "discard")}>{t("plugin.package_review.discard")}</Button>}
-          </Flex>
-          <details style={{ fontSize: "var(--font-size-1)" }}><summary>{t("plugin.package_review.details")}</summary><Flex direction="column" gap="2" mt="2">
+          <details open={short && needsApproval ? true : undefined} style={{ fontSize: "var(--font-size-1)" }}><summary>{t("plugin.package_review.details")}</summary><Flex direction="column" gap="2" mt="2">
             <Text size="1" style={{ overflowWrap: "anywhere" }}>SHA-256: {review.digest}</Text>
             <Text size="1" style={{ overflowWrap: "anywhere", whiteSpace: "pre-wrap" }}>{t("plugin.package_review.source")}: {t(`plugin.package_review.sources.${source.kind}`)}{source.detail && ` · ${source.detail}`}</Text>
             <Text size="1">{t("plugin.package_review.created")}: {date(review.createdAtUnix)}</Text>
@@ -141,7 +194,7 @@ export default function PluginPackageManager({ short, compact = false, refreshKe
             })}
             <Text size="1" color="gray">{t("plugin.package_review.defaults")}</Text>
           </Flex></details>
-          {access && <Flex direction="column" gap="2">
+          {access && (review.activationDataAccess || compact) && <Flex direction="column" gap="2">
             <Text size="1" color="gray">{t("plugin.package_review.data_access.package_scope")}</Text>
             {accessFields.map(field => (
               <Flex key={field} asChild align="center" gap="2">
@@ -152,11 +205,23 @@ export default function PluginPackageManager({ short, compact = false, refreshKe
                 </label>
               </Flex>
             ))}
-            <Flex>
+            {!review.activationDataAccess && <Flex>
               <Button size="1" variant="soft" disabled={busy || !activeDraft || !accessFields.some(field => access[field] !== review.legacyDataAccess?.[field])}
                 onClick={() => saveDataAccess(review, access)}>{t("common.save")}</Button>
-            </Flex>
+            </Flex>}
           </Flex>}
+          {needsApproval && <Flex asChild align="center" gap="2">
+            <label>
+              <Checkbox checked={enableDrafts[review.digest] ?? true} disabled={busy}
+                onCheckedChange={checked => setEnableDrafts(drafts => ({ ...drafts, [review.digest]: checked === true }))} />
+              <Text size="2">{t("plugin.package_review.enable_after_approval", "Enable immediately after approval")}</Text>
+            </label>
+          </Flex>}
+          <Flex gap="2" wrap="wrap">
+            {review.status !== "approved" && <Button size="1" disabled={busy} onClick={() => void decide(review, "activate")}>{t(review.status === "ready" ? "plugin.package_review.apply_update" : "plugin.package_review.activate")}</Button>}
+            {!review.revoked && <Button size="1" color="red" variant="soft" disabled={busy} onClick={() => void decide(review, "revoke")}>{t("plugin.package_review.revoke")}</Button>}
+            {review.digest !== review.currentDigest && <Button size="1" color="gray" variant="soft" disabled={busy} onClick={() => void decide(review, "discard")}>{t("plugin.package_review.discard")}</Button>}
+          </Flex>
         </Flex></Card>;
       })}
     </Flex>

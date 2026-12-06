@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Code, ConnectError } from "@connectrpc/connect";
 import {
   Badge,
   Box,
@@ -30,12 +31,12 @@ import PluginConfigDialog from "@/components/admin/PluginConfigDialog";
 import PluginPackageManager, { PluginPackageApprovalDialog } from "@/components/admin/PluginPackageManager";
 import { PluginJobTargets } from "@/components/admin/PluginJobTargets";
 import PluginIcon from "@/components/admin/PluginIcon";
-import PluginPrivateNetwork from "@/components/admin/PluginPrivateNetwork";
+import PluginLogsDialog from "@/components/admin/PluginLogsDialog";
 import UploadDialog from "@/components/UploadDialog";
 import { createChunkUploadTask, type ChunkUploadTask } from "@/lib/chunkUpload";
 import { useAdminNavigation } from "@/contexts/AdminNavigationContext";
 import { connectClients } from "@/api/connect/client";
-import { deleteAdminPlugin, getAdminPluginLogs, listAdminPlugins, setAdminPluginEnabled } from "@/api/connect/admin";
+import { deleteAdminPlugin, listAdminPlugins, setAdminPluginEnabled } from "@/api/connect/admin";
 import { resolveI18nText, type I18nText } from "@/utils/i18nText";
 import type { PluginInfo } from "@/types/plugin";
 import type { PluginPackage } from "@komari/proto/komari/plugin/v1/plugin_pb";
@@ -88,9 +89,8 @@ export default function PluginsPage() {
     null,
   );
   const [logPlugin, setLogPlugin] = useState<PluginInfo | null>(null);
-  const [logContent, setLogContent] = useState("");
-  const [logsLoading, setLogsLoading] = useState(false);
   const [pluginToDelete, setPluginToDelete] = useState<PluginInfo | null>(null);
+  const [keepPluginData, setKeepPluginData] = useState(true);
   const [deleting, setDeleting] = useState(false);
 
   const loadList = useCallback(async (signal = AbortSignal.timeout(15_000)) => {
@@ -196,11 +196,22 @@ export default function PluginsPage() {
       });
       return;
     }
-    setToggleAction({
-      action: "plugin:set-enabled",
-      targets: [plugin.short, "true"],
-      title: resolveI18nText(plugin.name, language) || plugin.short,
-      execute: (token, signal) => applyToggle(plugin, true, signal, token),
+    const review = installedPackages?.get(plugin.short);
+    if (review && review.status !== "approved") {
+      setPendingApproval(plugin);
+      return;
+    }
+    void applyToggle(plugin, true, AbortSignal.timeout(15_000)).catch((error: unknown) => {
+      if (ConnectError.from(error).code !== Code.PermissionDenied) {
+        toast.error(error instanceof Error ? error.message : String(error));
+        return;
+      }
+      setToggleAction({
+        action: "plugin:set-enabled",
+        targets: [plugin.short, "true"],
+        title: resolveI18nText(plugin.name, language) || plugin.short,
+        execute: (token, signal) => applyToggle(plugin, true, signal, token),
+      });
     });
   };
   const applyToggle = async (plugin: PluginInfo, enabled: boolean, signal: AbortSignal, token?: string) => {
@@ -234,27 +245,10 @@ export default function PluginsPage() {
     }
   };
 
-  const openLogs = async (plugin: PluginInfo) => {
-    setLogPlugin(plugin);
-    setLogContent("");
-    setLogsLoading(true);
-    try {
-      setLogContent(await getAdminPluginLogs(plugin.short, AbortSignal.timeout(15_000)));
-    } catch (error) {
-      setLogContent(
-        `${t("plugin.logs_load_failed", "Failed to load logs")}: ${
-          error instanceof Error ? error.message : String(error)
-        }`,
-      );
-    } finally {
-      setLogsLoading(false);
-    }
-  };
-
   const deletePlugin = async (plugin: PluginInfo) => {
     setDeleting(true);
     try {
-      await deleteAdminPlugin(plugin.short, AbortSignal.timeout(15_000));
+      await deleteAdminPlugin(plugin.short, keepPluginData, AbortSignal.timeout(15_000));
       refreshNavigation();
       toast.success(t("plugin.deleted", "Plugin deleted"));
       setPluginToDelete(null);
@@ -304,9 +298,6 @@ export default function PluginsPage() {
           </a>
         </Callout.Text>}
       </Callout.Root>}
-      {sandbox?.legacyEgress && <Callout.Root color="orange" role="status">
-        <Callout.Text>{t("plugin.legacy_egress", "The old global private-network switch has been retired. Approve the destinations each plugin needs.")}</Callout.Text>
-      </Callout.Root>}
       <TextField.Root value={search} onChange={(event) => setSearch(event.target.value)} placeholder={t("plugin.market_search", "Search plugins...")}>
         <TextField.Slot><Search size={14} /></TextField.Slot>
       </TextField.Root>
@@ -347,7 +338,6 @@ export default function PluginsPage() {
                 {filteredPlugins.map((plugin) => {
                   const review = installedPackages?.get(plugin.short);
                   const reviewRequired = review && review.status !== "approved";
-                  const access = review?.status === "approved" ? review.legacyDataAccess : undefined;
                   return (
                     <Card key={plugin.short} className="km-plugin-card w-full">
                       <Flex direction="column" gap="2">
@@ -390,11 +380,10 @@ export default function PluginsPage() {
                             {plugin.supports_agent_jobs && (
                               <PluginJobTargets short={plugin.short} />
                             )}
-                            <PluginPrivateNetwork short={plugin.short} />
                             <Button
                               size="1"
                               variant="soft"
-                              onClick={() => openLogs(plugin)}
+                              onClick={() => setLogPlugin(plugin)}
                             >
                               <FileText size={14} />
                               {t("logs.title", "Logs")}
@@ -403,7 +392,7 @@ export default function PluginsPage() {
                               size="1"
                               variant="ghost"
                               color="red"
-                              onClick={() => setPluginToDelete(plugin)}
+                              onClick={() => { setKeepPluginData(true); setPluginToDelete(plugin); }}
                               title={t("plugin.delete", "Delete plugin")}
                               aria-label={t("plugin.delete", "Delete plugin")}
                             >
@@ -426,20 +415,9 @@ export default function PluginsPage() {
                             />
                           </Flex>
                         </Flex>
-                        {(reviewRequired || access) && <Flex align="center" wrap="wrap" gap="2">
-                          {reviewRequired && <Badge color="orange">{t("plugin.permission_overview.review_needed", "Package approval required")}</Badge>}
-                          {access && <>
-                            <Badge color={access.privateMonitoring ? "green" : "gray"}>
-                              {t("plugin.package_review.data_access.privateMonitoring")} · {t(access.privateMonitoring ? "plugin.package_review.allowed" : "plugin.package_review.denied")}
-                            </Badge>
-                            <Badge color={access.publicAddresses ? "green" : "gray"}>
-                              {t("plugin.package_review.data_access.publicAddresses")} · {t(access.publicAddresses ? "plugin.package_review.allowed" : "plugin.package_review.denied")}
-                            </Badge>
-                          </>}
-                          <Button size="1" variant="soft" onClick={() => setPendingApproval(plugin)}>
-                            {t(reviewRequired ? "plugin.permission_overview.review_package" : "plugin.permission_overview.manage_data")}
-                          </Button>
-                        </Flex>}
+                        {reviewRequired && <Flex><Button size="1" variant="soft" color="orange" onClick={() => setPendingApproval(plugin)}>
+                          {t("plugin.permission_overview.review_needed", "Package approval required")}
+                        </Button></Flex>}
                         {plugin.last_error && (
                           <Callout.Root color="red" size="1">
                             <Callout.Text>
@@ -475,26 +453,7 @@ export default function PluginsPage() {
       <PluginPackageApprovalDialog short={pendingApproval?.short ?? null} onClose={() => setPendingApproval(null)} onChanged={async () => { refreshNavigation(); await loadList(); }} />
       <SensitiveActionDialog request={toggleAction} onClose={() => setToggleAction(null)} />
 
-      {/* 运行日志弹窗 */}
-      <Dialog.Root
-        open={logPlugin !== null}
-        onOpenChange={(open) => {
-          if (!open) setLogPlugin(null);
-        }}
-      >
-        <Dialog.Content>
-          <Dialog.Title>
-            {t("logs.title", "Logs")} · {logPlugin?.short}
-          </Dialog.Title>
-          {logsLoading ? (
-            <Loading compact />
-          ) : (
-            <pre className="max-h-[60vh] overflow-auto whitespace-pre-wrap rounded-md bg-gray-1 p-3 text-xs">
-              {logContent || t("plugin.no_logs", "No logs")}
-            </pre>
-          )}
-        </Dialog.Content>
-      </Dialog.Root>
+      {logPlugin && <PluginLogsDialog key={logPlugin.short} short={logPlugin.short} onClose={() => setLogPlugin(null)} />}
 
       {/* 上传对话框 */}
       <UploadDialog
@@ -525,22 +484,22 @@ export default function PluginsPage() {
       <Dialog.Root
         open={pluginToDelete !== null}
         onOpenChange={(open) => {
-          if (!open) setPluginToDelete(null);
+          if (!open && !deleting) setPluginToDelete(null);
         }}
       >
         <Dialog.Content>
           <Dialog.Title>{t("plugin.delete", "Delete plugin")}</Dialog.Title>
-          <Text as="p" size="2" my="3">
-            {t("plugin.delete_confirm", "Delete this plugin?")}{" "}
-            {pluginToDelete?.short}
-            <br />
-            {t(
-              "plugin.delete_confirm_desc",
-              "The plugin directory and its configuration will be removed.",
-            )}
-          </Text>
+          <Dialog.Description size="2" my="3">
+            {t("plugin.delete_confirm", "Delete this plugin?")} {pluginToDelete?.short}
+          </Dialog.Description>
+          <Flex asChild align="center" gap="2" mb="4">
+            <label>
+              <Switch checked={keepPluginData} disabled={deleting} onCheckedChange={setKeepPluginData} />
+              <Text size="2">{t("plugin.keep_data", "Keep configuration and data for reinstalling")}</Text>
+            </label>
+          </Flex>
           <Flex gap="2" justify="end">
-            <Button variant="soft" onClick={() => setPluginToDelete(null)}>
+            <Button variant="soft" disabled={deleting} onClick={() => setPluginToDelete(null)}>
               {t("common.cancel", "Cancel")}
             </Button>
             <Button
