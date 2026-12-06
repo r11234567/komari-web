@@ -6,6 +6,12 @@ import { credentialHeader } from "@/utils/credentialHeader";
  * API utility functions for settings management
  */
 
+export interface DashboardIsolationSettings {
+  panel_listen: string;
+  panel_origin: string;
+  public_origin: string;
+}
+
 export interface SettingsResponse {
   sitename: string;
   description: string;
@@ -22,6 +28,12 @@ export interface SettingsResponse {
   metric_rollup_hour_retention_hours?: number;
   panel_isolation_mode?: "split" | "single_origin" | string;
   panel_listen_enabled?: boolean;
+  dashboard_isolation?: DashboardIsolationSettings;
+  dashboard_isolation_locked?: boolean;
+  dashboard_panel_origin_locked?: boolean;
+  dashboard_public_origin_locked?: boolean;
+  dashboard_panel_listen?: string;
+  dashboard_public_listen?: string;
   shared_origin_themes_enabled?: boolean;
   public_origin?: string;
   panel_origin?: string;

@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import DashboardIsolationSetting from "@/components/admin/DashboardIsolationSetting";
 import ThemeOriginNotice from "@/components/admin/ThemeOriginNotice";
 import { SettingCard } from "@/components/admin/SettingCard";
 import SensitiveActionDialog from "@/components/SensitiveActionDialog";
@@ -440,6 +441,7 @@ const ThemePage = () => {
         </Flex>
       </Flex>
 
+      <DashboardIsolationSetting />
       <ThemeOriginNotice split={isSplitPanelMode(settings)} shared={settings?.shared_origin_themes_enabled === true} />
       {!isSplitPanelMode(settings) && <SharedThemeSetting />}
 

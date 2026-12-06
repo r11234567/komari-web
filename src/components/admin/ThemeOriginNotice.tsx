@@ -6,10 +6,7 @@ export default function ThemeOriginNotice({ split, shared }: { split: boolean; s
   return (
     <Callout.Root color={split ? "green" : "amber"} size="1">
       <Callout.Text>
-        {split ? t(
-          "theme.split_origin_notice",
-          "Split Panel listener (KOMARI_PANEL_LISTEN) is active: third-party themes run exclusively on the public status origin.",
-        ) : (
+        {split ? t("theme.isolation.theme_notice") : (
           <>
             {t(shared ? "theme.shared_origin_enabled" : "theme.shared_origin_notice")}{" "}
             <a
