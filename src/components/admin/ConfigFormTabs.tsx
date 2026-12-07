@@ -20,6 +20,8 @@ import SelectorDialog from "@/components/SelectorDialog";
 import { useNodeList } from "@/contexts/NodeListContext";
 import { listPingTasks } from "@/api/connect/ping";
 import type { I18nText } from "@/utils/i18nText";
+import { buildPluginPageSrc } from "@/utils/pluginPage";
+import { useLegacyPluginPageBridge } from "@/utils/legacyPluginPageBridge";
 
 export interface ConfigFormItem {
   key?: string;
@@ -83,9 +85,40 @@ const textboxTags = [
 ];
 const textboxMarkup = new RegExp(`<(?:${textboxTags.join("|")})(?=[\\s/>])`, "i");
 
+function parseAdminPluginPageIframe(text: string): { short: string; file: string; title: string } | null {
+  const trimmed = text.trim();
+  if (!/^<iframe\b[^>]*>(?:\s*<\/iframe>)?$/i.test(trimmed)) return null;
+  const srcMatch = trimmed.match(/\bsrc\s*=\s*(?:"([^"]*)"|'([^']*)')/i);
+  const rawSrc = srcMatch?.[1] ?? srcMatch?.[2] ?? "";
+  const match = rawSrc.match(/^\/api\/admin\/plugin\/([^/?#]+)\/([^?#]+)$/);
+  if (!match) return null;
+  const short = match[1];
+  const file = match[2];
+  if (!buildPluginPageSrc("/api/admin/plugin", short, file)) return null;
+  const titleMatch = trimmed.match(/\btitle\s*=\s*(?:"([^"]*)"|'([^']*)')/i);
+  return { short, file, title: titleMatch?.[1] ?? titleMatch?.[2] ?? "" };
+}
+
+function BridgedConfigPluginFrame({ short, file, title }: { short: string; file: string; title: string }) {
+  const src = buildPluginPageSrc("/api/admin/plugin", short, file);
+  const { iframe, nonce } = useLegacyPluginPageBridge(short, file);
+  if (!src || !nonce) return null;
+  return (
+    <iframe
+      ref={iframe}
+      title={title || `${short}/${file}`}
+      src={`${src}#komariBridge=${nonce}`}
+      sandbox="allow-forms allow-modals allow-popups allow-scripts"
+      referrerPolicy="no-referrer"
+      className="block w-full min-h-[560px] h-[calc(100vh-260px)] border-0 rounded-[10px]"
+    />
+  );
+}
+
 function ConfigTextbox({ text }: { text: string }) {
+  const bridgedFrame = useMemo(() => parseAdminPluginPageIframe(text), [text]);
   const html = useMemo(() => {
-    if (!textboxMarkup.test(text)) return null;
+    if (bridgedFrame || !textboxMarkup.test(text)) return null;
     const content = DOMPurify.sanitize(text, {
       ALLOWED_TAGS: textboxTags,
       ALLOWED_ATTR: ["href"],
@@ -102,6 +135,9 @@ function ConfigTextbox({ text }: { text: string }) {
     return content.innerHTML;
   }, [text]);
 
+  if (bridgedFrame) {
+    return <BridgedConfigPluginFrame short={bridgedFrame.short} file={bridgedFrame.file} title={bridgedFrame.title} />;
+  }
   if (html === null) {
     return <Box className="km-config-textbox whitespace-pre-wrap [overflow-wrap:anywhere]">{text}</Box>;
   }
