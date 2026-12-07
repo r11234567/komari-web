@@ -7,6 +7,25 @@ type BridgeReady = {
   token: string;
 };
 
+function sanitizeBridgeHttpHeaders(raw: unknown): Record<string, string> | undefined {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
+  const entries = Object.entries(raw as Record<string, unknown>);
+  if (entries.length === 0 || entries.length > 16) return undefined;
+  const result: Record<string, string> = {};
+  for (const [key, val] of entries) {
+    const normalized = key.trim().toLowerCase();
+    if (!/^x-[a-z0-9-]{1,62}$/.test(normalized)) return undefined;
+    if (normalized.startsWith("x-forwarded-") || normalized === "x-real-ip" ||
+        normalized.startsWith("x-original-") || normalized.startsWith("x-komari-session") ||
+        normalized.startsWith("x-auth-")) {
+      return undefined;
+    }
+    if (typeof val !== "string" || val.length > 256 || /[\r\n\0]/.test(val)) return undefined;
+    result[normalized] = val;
+  }
+  return Object.keys(result).length > 0 ? result : undefined;
+}
+
 export function useLegacyPluginPageBridge(short: string | null, file: string | null) {
   const iframe = useRef<HTMLIFrameElement>(null);
   const [bridge, setBridge] = useState<{ short: string; file: string; nonce: string }>();
@@ -103,6 +122,10 @@ export function useLegacyPluginPageBridge(short: string | null, file: string | n
             fail(400, "Invalid plugin page request");
             return;
           }
+          if (http.headers !== undefined && sanitizeBridgeHttpHeaders(http.headers) === undefined) {
+            fail(400, "Invalid plugin page headers");
+            return;
+          }
         } else if (typeof data.body !== "string" || data.body.length > 120_000) {
           fail(400, "Invalid plugin page request");
           return;
@@ -110,8 +133,9 @@ export function useLegacyPluginPageBridge(short: string | null, file: string | n
         inFlight += 1;
         let response: unknown;
         try {
+          const safeHeaders = http?.headers ? sanitizeBridgeHttpHeaders(http.headers) : undefined;
           const operation = http
-            ? { http: { method: http.method, target: http.target, bodyBase64: http.bodyBase64, contentType: http.contentType } }
+            ? { http: { method: http.method, target: http.target, bodyBase64: http.bodyBase64, contentType: http.contentType, ...(safeHeaders ? { headers: safeHeaders } : {}) } }
             : { request: JSON.parse(data.body) as unknown };
           const send = (sessionToken: string) => fetch("/api/admin/plugin-page/bridge", {
             method: "POST",
