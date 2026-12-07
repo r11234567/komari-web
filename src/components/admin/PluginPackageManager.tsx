@@ -4,7 +4,15 @@ import { ExecutionTier, type LegacyPluginDataAccess, type PluginPackage } from "
 import { connectClients } from "@/api/connect/client";
 import SensitiveActionDialog, { type SensitiveAction } from "@/components/SensitiveActionDialog";
 import ConfirmActionDialog, { type ConfirmAction } from "@/components/ConfirmActionDialog";
-import { pluginPackageSource, pluginPackageTargets, pluginPermissionChanges } from "@/utils/pluginPackagePolicy";
+import {
+  canEditPackageExecutionTier,
+  currentPackageExecutionTier,
+  isLegacyV1Package,
+  isPackageExecutionTierChanged,
+  pluginPackageSource,
+  pluginPackageTargets,
+  pluginPermissionChanges,
+} from "@/utils/pluginPackagePolicy";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
@@ -55,11 +63,13 @@ export default function PluginPackageManager({ short, digest, compact = false, r
   const decide = async (review: PluginPackage, decision: "activate" | "revoke" | "discard") => {
     const draft = accessDrafts[review.digest];
     const available = review.activationDataAccess;
-    const defaultTier = review.approvedExecutionTier || review.recommendedExecutionTier;
+    const defaultTier = currentPackageExecutionTier(review);
     const selectedTier = tierDrafts[review.digest] ?? defaultTier;
-    const activation = decision === "activate" && review.status !== "ready" && review.status !== "approved" ? {
-      enable: enableDrafts[review.digest] ?? true,
-      legacyDataAccess: available && draft?.revision === available.revision &&
+    const tierChanged = isPackageExecutionTierChanged(review, selectedTier);
+    const needsActivationOptions = review.status !== "ready" && (review.status !== "approved" || tierChanged);
+    const activation = decision === "activate" && needsActivationOptions ? {
+      enable: review.status === "approved" ? true : (enableDrafts[review.digest] ?? true),
+      legacyDataAccess: review.status !== "approved" && available && draft?.revision === available.revision &&
         accessFields.some(field => draft[field] !== available[field]) ? draft : undefined,
       executionTier: selectedTier || ExecutionTier.UNSPECIFIED,
     } : undefined;
@@ -92,7 +102,7 @@ export default function PluginPackageManager({ short, digest, compact = false, r
         label: t(`plugin.package_review.${decision}`), execute });
       return;
     }
-    if (review.status === "ready" || review.status === "approved") {
+    if ((review.status === "ready" || review.status === "approved") && !tierChanged) {
       setLoading(true);
       try { await execute(AbortSignal.timeout(30_000)); }
       catch (cause) { setError(cause instanceof Error ? cause.message : String(cause)); }
@@ -197,6 +207,11 @@ export default function PluginPackageManager({ short, digest, compact = false, r
         const activeDraft = draft?.revision === baseAccess?.revision ? draft : undefined;
         const access = activeDraft ?? baseAccess;
         const needsApproval = review.status !== "ready" && review.status !== "approved";
+        const isLegacyV1 = isLegacyV1Package(review);
+        const currentTier = currentPackageExecutionTier(review);
+        const activeTier = tierDrafts[review.digest] ?? currentTier;
+        const canEditTier = canEditPackageExecutionTier(review);
+        const tierChanged = isPackageExecutionTierChanged(review, activeTier);
         const statusKey = ["pending", "ready", "approved", "retained", "installed", "revoked"].includes(review.status) ? review.status : "unknown";
         const date = (seconds: bigint) => new Date(Number(seconds) * 1000).toLocaleString(i18n.resolvedLanguage);
         return <Card key={review.digest} size="1"><Flex direction="column" gap="2">
@@ -243,8 +258,7 @@ export default function PluginPackageManager({ short, digest, compact = false, r
           </Flex></details>
           {(review.recommendedExecutionTier !== ExecutionTier.UNSPECIFIED || review.approvedExecutionTier !== ExecutionTier.UNSPECIFIED) && (() => {
             const recommended = review.recommendedExecutionTier;
-            const currentTier = review.approvedExecutionTier;
-            const activeTier = tierDrafts[review.digest] ?? (currentTier || recommended);
+            const approvedTier = review.approvedExecutionTier;
             const activeMeta = executionTierMeta(activeTier);
             const recMeta = executionTierMeta(recommended);
             return <Flex direction="column" gap="2">
@@ -253,11 +267,11 @@ export default function PluginPackageManager({ short, digest, compact = false, r
                 {recommended !== ExecutionTier.UNSPECIFIED && <Badge size="1" color={recMeta.color} variant="soft">
                   {t("plugin.package_review.execution_tier.recommended", "Recommended")}: {t(`plugin.package_review.execution_tier.${recMeta.key}`)}
                 </Badge>}
-                {!needsApproval && currentTier !== ExecutionTier.UNSPECIFIED && <Badge size="1" color={activeMeta.color}>
+                {!needsApproval && approvedTier !== ExecutionTier.UNSPECIFIED && <Badge size="1" color={activeMeta.color}>
                   {t(`plugin.package_review.execution_tier.${activeMeta.key}`)}
                 </Badge>}
               </Flex>
-              {needsApproval && <Flex gap="1" wrap="wrap">
+              {canEditTier && <Flex gap="1" wrap="wrap">
                 {executionTiers.map(tier => {
                   const meta = executionTierMeta(tier);
                   const chosen = activeTier === tier;
@@ -267,10 +281,16 @@ export default function PluginPackageManager({ short, digest, compact = false, r
                   </Button>;
                 })}
               </Flex>}
-              {needsApproval && activeTier === ExecutionTier.SANDBOX_NETWORK && <Callout.Root color="orange" size="1">
+              {!isLegacyV1 && <Text size="1" color="gray">
+                {t("plugin.package_review.execution_tier.v2_fixed_tier", "Execution tier is declared by this V2 plugin manifest.")}
+              </Text>}
+              {tierChanged && <Text size="1" color="orange">
+                {t("plugin.package_review.execution_tier.update_tier_hint", "Changing execution tier clears existing node selections; re-select nodes in Targets after saving.")}
+              </Text>}
+              {(needsApproval || tierChanged) && activeTier === ExecutionTier.SANDBOX_NETWORK && <Callout.Root color="orange" size="1">
                 <Callout.Text>{t("plugin.package_review.execution_tier.tier_1_notice", "Sandboxed network egress requires one-time per-node SSH authorization (authorize-sandbox-egress); private/metadata IPs stay blocked.")}</Callout.Text>
               </Callout.Root>}
-              {needsApproval && activeTier === ExecutionTier.HOST_UNSANDBOXED && <Callout.Root color="red" size="1">
+              {activeTier === ExecutionTier.HOST_UNSANDBOXED && <Callout.Root color="red" size="1">
                 <Callout.Text>{t("plugin.package_review.execution_tier.tier_2_warning", "HIGH RISK: Commands run directly on the host without sandboxing. Every node requires root-authenticated SSH approval pinned to this exact SHA-256, and upgrades will not inherit approval.")}</Callout.Text>
               </Callout.Root>}
             </Flex>;
@@ -300,6 +320,7 @@ export default function PluginPackageManager({ short, digest, compact = false, r
           </Flex>}
           <Flex gap="2" wrap="wrap">
             {review.status !== "approved" && <Button size="1" disabled={busy} onClick={() => void decide(review, "activate")}>{t(review.status === "ready" ? "plugin.package_review.apply_update" : "plugin.package_review.activate")}</Button>}
+            {tierChanged && <Button size="1" disabled={busy} onClick={() => void decide(review, "activate")}>{t("plugin.package_review.execution_tier.update_tier", "Verify 2FA and update execution tier")}</Button>}
             {!review.revoked && <Button size="1" color="red" variant="soft" disabled={busy} onClick={() => void decide(review, "revoke")}>{t("plugin.package_review.revoke")}</Button>}
             {review.digest !== review.currentDigest && <Button size="1" color="gray" variant="soft" disabled={busy} onClick={() => void decide(review, "discard")}>{t("plugin.package_review.discard")}</Button>}
           </Flex>

@@ -1,4 +1,27 @@
-import type { PluginPackage, PluginPackageActivation, PluginPermissions } from "@komari/proto/komari/plugin/v1/plugin_pb";
+import type { ExecutionTier, PluginPackage, PluginPackageActivation, PluginPermissions } from "@komari/proto/komari/plugin/v1/plugin_pb";
+
+const EXECUTION_TIER_UNSPECIFIED: ExecutionTier = 0;
+
+export function isLegacyV1Package(review: PluginPackage): boolean {
+  return (review.plugin?.apiVersion ?? 0) < 2;
+}
+
+export function currentPackageExecutionTier(review: PluginPackage): ExecutionTier {
+  return review.approvedExecutionTier || review.recommendedExecutionTier;
+}
+
+export function canEditPackageExecutionTier(review: PluginPackage): boolean {
+  const tier = currentPackageExecutionTier(review);
+  return isLegacyV1Package(review) && tier !== EXECUTION_TIER_UNSPECIFIED &&
+    (review.status === "approved" || review.status !== "ready");
+}
+
+export function isPackageExecutionTierChanged(review: PluginPackage, draftTier?: ExecutionTier): boolean {
+  if (review.status !== "approved" || !isLegacyV1Package(review)) return false;
+  const current = currentPackageExecutionTier(review);
+  const next = draftTier ?? current;
+  return next !== EXECUTION_TIER_UNSPECIFIED && next !== current;
+}
 
 export function pluginPackageTargets(review: PluginPackage, activation?: Omit<PluginPackageActivation, "$typeName">) {
   const targets = [review.plugin?.shortName ?? "", review.digest, review.plugin?.version ?? "",

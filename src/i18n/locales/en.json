@@ -1344,7 +1344,10 @@
         "tier_1": "Tier 1 · Network Sandbox (One-time node egress)",
         "tier_2": "Tier 2 · Unsandboxed Host (High Risk)",
         "tier_1_notice": "Sandboxed network egress requires one-time per-node SSH authorization (authorize-sandbox-egress); private/metadata IPs stay blocked.",
-        "tier_2_warning": "HIGH RISK: Commands run directly on the host without sandboxing. Every node requires root-authenticated SSH approval pinned to this exact SHA-256, and upgrades will not inherit approval."
+        "tier_2_warning": "HIGH RISK: Commands run directly on the host without sandboxing. Every node requires root-authenticated SSH approval pinned to this exact SHA-256, and upgrades will not inherit approval.",
+        "update_tier": "Verify 2FA and update execution tier",
+        "update_tier_hint": "Changing execution tier clears existing node selections; re-select nodes in Targets after saving.",
+        "v2_fixed_tier": "Execution tier is declared by this V2 plugin manifest."
       },
       "defaults": "Plugin configuration, plugin-owned RPC and files in the plugin directory remain available by default. Runtime settings do not require new permission approval.",
       "activate": "Verify 2FA and activate / roll back",
