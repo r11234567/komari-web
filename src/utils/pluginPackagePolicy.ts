@@ -10,6 +10,12 @@ export function currentPackageExecutionTier(review: PluginPackage): ExecutionTie
   return review.approvedExecutionTier || review.recommendedExecutionTier;
 }
 
+export function needsExecutionTierApproval(review: PluginPackage): boolean {
+  return isLegacyV1Package(review) &&
+    review.recommendedExecutionTier !== EXECUTION_TIER_UNSPECIFIED &&
+    review.approvedExecutionTier === EXECUTION_TIER_UNSPECIFIED;
+}
+
 export function canEditPackageExecutionTier(review: PluginPackage): boolean {
   const tier = currentPackageExecutionTier(review);
   return isLegacyV1Package(review) && tier !== EXECUTION_TIER_UNSPECIFIED &&
@@ -18,8 +24,8 @@ export function canEditPackageExecutionTier(review: PluginPackage): boolean {
 
 export function isPackageExecutionTierChanged(review: PluginPackage, draftTier?: ExecutionTier): boolean {
   if (review.status !== "approved" || !isLegacyV1Package(review)) return false;
-  const current = currentPackageExecutionTier(review);
-  const next = draftTier ?? current;
+  const current = review.approvedExecutionTier;
+  const next = draftTier ?? currentPackageExecutionTier(review);
   return next !== EXECUTION_TIER_UNSPECIFIED && next !== current;
 }
 

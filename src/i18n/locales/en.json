@@ -1316,6 +1316,8 @@
       "empty": "No eligible nodes to enable."
     },
     "tier_0_auto": "Tier 0 · Auto",
+    "confirm_execution_tier": "Confirm execution tier",
+    "confirm_execution_tier_hint": "Confirm an execution tier (e.g. Tier 1 network sandbox) before this plugin can run Agent tasks.",
     "saving_and_reloading": "Saving and reloading...",
     "save_and_reload": "Save and reload",
     "split_origin_required": "Some declared features require split public origin mode (KOMARI_PANEL_LISTEN; read-only GET /api/plugin/<short>/* routes remain available on single port): {{caps}}",

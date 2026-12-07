@@ -9,6 +9,7 @@ import {
   currentPackageExecutionTier,
   isLegacyV1Package,
   isPackageExecutionTierChanged,
+  needsExecutionTierApproval,
   pluginPackageSource,
   pluginPackageTargets,
   pluginPermissionChanges,
@@ -67,7 +68,8 @@ export default function PluginPackageManager({ short, digest, compact = false, r
     const defaultTier = currentPackageExecutionTier(review);
     const selectedTier = tierDrafts[review.digest] ?? defaultTier;
     const tierChanged = isPackageExecutionTierChanged(review, selectedTier);
-    const needsActivationOptions = review.status !== "ready" && (review.status !== "approved" || tierChanged);
+    const needsTierApproval = needsExecutionTierApproval(review);
+    const needsActivationOptions = review.status !== "ready" && (review.status !== "approved" || tierChanged || needsTierApproval);
     const enableAllReadyTargets = selectedTier === ExecutionTier.SANDBOX_NETWORK
       ? (allReadyDrafts[review.digest] ?? true)
       : false;
@@ -112,7 +114,7 @@ export default function PluginPackageManager({ short, digest, compact = false, r
         label: t(`plugin.package_review.${decision}`), execute });
       return;
     }
-    if ((review.status === "ready" || review.status === "approved") && !tierChanged) {
+    if ((review.status === "ready" || review.status === "approved") && !tierChanged && !needsTierApproval) {
       setLoading(true);
       try { await execute(AbortSignal.timeout(30_000)); }
       catch (cause) { setError(cause instanceof Error ? cause.message : String(cause)); }
@@ -216,7 +218,8 @@ export default function PluginPackageManager({ short, digest, compact = false, r
         const baseAccess = review.activationDataAccess ?? review.legacyDataAccess;
         const activeDraft = draft?.revision === baseAccess?.revision ? draft : undefined;
         const access = activeDraft ?? baseAccess;
-        const needsApproval = review.status !== "ready" && review.status !== "approved";
+        const needsTierApproval = needsExecutionTierApproval(review);
+        const needsApproval = (review.status !== "ready" && review.status !== "approved") || needsTierApproval;
         const isLegacyV1 = isLegacyV1Package(review);
         const currentTier = currentPackageExecutionTier(review);
         const activeTier = tierDrafts[review.digest] ?? currentTier;
@@ -339,7 +342,7 @@ export default function PluginPackageManager({ short, digest, compact = false, r
           </Flex>}
           <Flex gap="2" wrap="wrap">
             {review.status !== "approved" && <Button size="1" disabled={busy} onClick={() => void decide(review, "activate")}>{t(review.status === "ready" ? "plugin.package_review.apply_update" : "plugin.package_review.activate")}</Button>}
-            {tierChanged && <Button size="1" disabled={busy} onClick={() => void decide(review, "activate")}>{t("plugin.package_review.execution_tier.update_tier", "Verify 2FA and update execution tier")}</Button>}
+            {review.status === "approved" && (tierChanged || needsTierApproval) && <Button size="1" disabled={busy} onClick={() => void decide(review, "activate")}>{t("plugin.package_review.execution_tier.update_tier", "Verify 2FA and update execution tier")}</Button>}
             {!review.revoked && <Button size="1" color="red" variant="soft" disabled={busy} onClick={() => void decide(review, "revoke")}>{t("plugin.package_review.revoke")}</Button>}
             {review.digest !== review.currentDigest && <Button size="1" color="gray" variant="soft" disabled={busy} onClick={() => void decide(review, "discard")}>{t("plugin.package_review.discard")}</Button>}
           </Flex>
@@ -350,7 +353,7 @@ export default function PluginPackageManager({ short, digest, compact = false, r
     <ConfirmActionDialog request={confirmation} onClose={() => setConfirmation(null)} />
   </Flex>;
   if (!compact) return content;
-  const pending = visible.filter(review => review.status === "pending" || review.status === "installed").length;
+  const pending = visible.filter(review => review.status === "pending" || review.status === "installed" || needsExecutionTierApproval(review)).length;
   return <Dialog.Root open={open} onOpenChange={setOpen}><Dialog.Trigger><Button variant="soft" color={pending ? "orange" : undefined}>{t("plugin.package_review.history")}{pending > 0 && <Badge color="orange">{pending}</Badge>}</Button></Dialog.Trigger><Dialog.Content maxWidth="620px" size="3"><Dialog.Title>{t("plugin.package_review.title")}</Dialog.Title><Dialog.Description size="2">{t("plugin.package_review.description")}</Dialog.Description>{content}<Flex justify="end" mt="3"><Dialog.Close><Button size="2" variant="soft">{t("common.close")}</Button></Dialog.Close></Flex></Dialog.Content></Dialog.Root>;
 }
 

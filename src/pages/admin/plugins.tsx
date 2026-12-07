@@ -38,6 +38,7 @@ import { useAdminNavigation } from "@/contexts/AdminNavigationContext";
 import { connectClients } from "@/api/connect/client";
 import { deleteAdminPlugin, listAdminPlugins, setAdminPluginEnabled } from "@/api/connect/admin";
 import { resolveI18nText, type I18nText } from "@/utils/i18nText";
+import { needsExecutionTierApproval } from "@/utils/pluginPackagePolicy";
 import type { PluginInfo } from "@/types/plugin";
 import type { PluginPackage } from "@komari/proto/komari/plugin/v1/plugin_pb";
 import SensitiveActionDialog, { type SensitiveAction } from "@/components/SensitiveActionDialog";
@@ -355,7 +356,8 @@ export default function PluginsPage() {
               <Flex direction="column" gap="3" className="km-plugins-list">
                 {filteredPlugins.map((plugin) => {
                   const review = installedPackages?.get(plugin.short);
-                  const reviewRequired = review && review.status !== "approved";
+                  const needsTierConfirm = Boolean(review && needsExecutionTierApproval(review));
+                  const reviewRequired = Boolean(review && (review.status !== "approved" || needsTierConfirm));
                   return (
                     <Card key={plugin.short} className="km-plugin-card w-full">
                       <Flex direction="column" gap="2">
@@ -395,15 +397,26 @@ export default function PluginsPage() {
                                 {t("plugin.config", "Configuration")}
                               </Button>
                             )}
-                            {plugin.supports_agent_jobs && (
+                            {plugin.supports_agent_jobs ? (
                               <>
-                                {installedPackages?.get(plugin.short)?.approvedExecutionTier === 1 && (
+                                {review?.approvedExecutionTier === 1 && (
                                   <Badge color="green" size="1">
                                     {t("plugin.tier_0_auto", "Tier 0 · Auto")}
                                   </Badge>
                                 )}
                                 <PluginJobTargets short={plugin.short} />
                               </>
+                            ) : (
+                              needsTierConfirm && review && (
+                                <Button
+                                  size="1"
+                                  color="orange"
+                                  variant="soft"
+                                  onClick={() => setPendingApproval({ short: plugin.short, digest: review.digest })}
+                                >
+                                  {t("plugin.confirm_execution_tier", "Confirm execution tier")}
+                                </Button>
+                              )
                             )}
                             <Button
                               size="1"
@@ -440,7 +453,14 @@ export default function PluginsPage() {
                             />
                           </Flex>
                         </Flex>
-                        {reviewRequired && <Flex><Button size="1" variant="soft" color="orange" onClick={() => setPendingApproval({ short: plugin.short, digest: review.digest })}>
+                        {needsTierConfirm && review && (
+                          <Callout.Root color="orange" size="1">
+                            <Callout.Text>
+                              {t("plugin.confirm_execution_tier_hint", "Confirm an execution tier (e.g. Tier 1 network sandbox) before this plugin can run Agent tasks.")}
+                            </Callout.Text>
+                          </Callout.Root>
+                        )}
+                        {reviewRequired && !needsTierConfirm && <Flex><Button size="1" variant="soft" color="orange" onClick={() => setPendingApproval({ short: plugin.short, digest: review!.digest })}>
                           {t("plugin.permission_overview.review_needed", "Package approval required")}
                         </Button></Flex>}
                         {plugin.requires_split_public_origin && (

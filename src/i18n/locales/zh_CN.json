@@ -1316,6 +1316,8 @@
       "empty": "当前没有可启用的节点。"
     },
     "tier_0_auto": "Tier 0 · 免授权自动",
+    "confirm_execution_tier": "确认执行档位",
+    "confirm_execution_tier_hint": "此插件为历史迁移包，需先在审批中确认执行档位（如 Tier 1 联网沙箱），确认后即可显示并使用「Agent 目标」。",
     "save_and_reload": "保存并重载",
     "saving_and_reloading": "保存并重载中...",
     "split_origin_required": "此插件声明了需独立公开域（KOMARI_PANEL_LISTEN）才会生效的能力（仅 GET /api/plugin/<short>/* 只读路由在单端口模式下仍可用）：{{caps}}",
