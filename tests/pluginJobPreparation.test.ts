@@ -201,12 +201,27 @@ test("buildPreparationCommands includes --preset ai for mediaUnlock and sync-ipq
   );
 });
 
-test("buildPreparationCommands emits one-time authorize-sandbox-egress for Tier 1 and sha256 authorize-plugin-job for Tier 2", () => {
+test("buildPreparationCommands omits egress commands by default for Tier 1, emits authorize-sandbox-egress only on opt-out, and emits sha256 authorize-plugin-job for Tier 2", () => {
   const digest = "b".repeat(64);
   const path = "'/etc/komari/services/komari-agent.json'";
-  const tier1Target = {
-    agentId: "node-tier1",
+  const tier1DefaultTarget = {
+    agentId: "node-tier1-default",
     supportsPreparePlugin: true,
+    sandboxEgressDenied: false,
+    tasks: [{
+      task: "sandbox.execNet",
+      version: 1,
+      availability: AvailabilityValue.READY,
+      locallyApproved: true,
+    }],
+  } as PluginJobTarget;
+  assert.equal(hasPreparationCommands(tier1DefaultTarget), false);
+  assert.deepEqual(buildPreparationCommands(tier1DefaultTarget, path, "net-plugin", digest), []);
+
+  const tier1OptOutTarget = {
+    agentId: "node-tier1-opted-out",
+    supportsPreparePlugin: true,
+    sandboxEgressDenied: true,
     tasks: [{
       task: "sandbox.execNet",
       version: 1,
@@ -215,16 +230,16 @@ test("buildPreparationCommands emits one-time authorize-sandbox-egress for Tier 
       locallyApproved: false,
     }],
   } as PluginJobTarget;
-  assert.equal(hasPreparationCommands(tier1Target), true);
+  assert.equal(hasPreparationCommands(tier1OptOutTarget), true);
   assert.deepEqual(
-    buildPreparationCommands(tier1Target, path, "net-plugin", digest),
+    buildPreparationCommands(tier1OptOutTarget, path, "net-plugin", digest),
     [{
       key: "authorize-sandbox-egress",
       command: `sudo komari-host authorize-sandbox-egress --manifest ${path}`,
     }],
   );
   assert.equal(
-    buildOneShotPrepareCommand(tier1Target, path, "net-plugin", digest),
+    buildOneShotPrepareCommand(tier1OptOutTarget, path, "net-plugin", digest),
     `sudo komari-host authorize-sandbox-egress --manifest ${path}`,
   );
   assert.equal(

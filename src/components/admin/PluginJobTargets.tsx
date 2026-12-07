@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { Badge, Button, Callout, Checkbox, Dialog, Flex, ScrollArea, Text } from "@radix-ui/themes";
-import { Availability, type GetPluginJobTargetsResponse, type PluginJobTarget } from "@komari/proto/komari/pluginjob/v1/pluginjob_pb";
+import { Availability, TargetMode, type GetPluginJobTargetsResponse, type PluginJobTarget } from "@komari/proto/komari/pluginjob/v1/pluginjob_pb";
 import { useTranslation } from "react-i18next";
 import { connectClients } from "@/api/connect/client";
 import SensitiveActionDialog, { type SensitiveAction } from "@/components/SensitiveActionDialog";
@@ -23,6 +23,7 @@ export function PluginJobTargets({ short }: { short: string }) {
   const [revision, setRevision] = useState(0);
   const [approval, setApproval] = useState<SensitiveAction | null>(null);
   const [draft, setDraft] = useState<{ scope: string; ids: string[] }>();
+  const [modeDraft, setModeDraft] = useState<{ scope: string; mode: TargetMode }>();
   const [priorDraftIds, setPriorDraftIds] = useState<string[]>([]);
   const [showPreparation, setShowPreparation] = useState(false);
   const [expandedPausedId, setExpandedPausedId] = useState<string | null>(null);
@@ -98,8 +99,17 @@ export function PluginJobTargets({ short }: { short: string }) {
   const enabled = snapshot?.targets.filter(target => target.selected) ?? [];
   const eligible = snapshot?.targets.filter(target => !target.selected && isReady(target)) ?? [];
   const unavailableUnselected = snapshot?.targets.filter(target => !target.selected && !isReady(target)) ?? [];
-  const preparationTargets = unavailableUnselected;
+  const readyTargets = snapshot?.targets.filter(isReady) ?? [];
+  const unavailableAll = snapshot?.targets.filter(target => !isReady(target)) ?? [];
   const scope = snapshot ? `${short}:${snapshot.packageSha256}:${snapshot.revision}` : "";
+  const isTier0 = snapshot?.executionTier === 1;
+  const isTier1 = snapshot?.executionTier === 2;
+  const allowAllReady = isTier0 || isTier1;
+  const currentMode = snapshot ? (snapshot.targetMode || TargetMode.EXPLICIT) : TargetMode.EXPLICIT;
+  const mode = allowAllReady
+    ? (modeDraft?.scope === scope ? modeDraft.mode : currentMode)
+    : TargetMode.EXPLICIT;
+  const preparationTargets = mode === TargetMode.ALL_READY ? unavailableAll : unavailableUnselected;
   const selected = draft && draft.scope === scope ? draft.ids : enabled.map(target => target.agentId);
   const selectedIDs = new Set(selected);
   const additions = eligible.filter(target => selectedIDs.has(target.agentId));
@@ -107,8 +117,11 @@ export function PluginJobTargets({ short }: { short: string }) {
     .filter(target => priorDraftIds.includes(target.agentId) && !selectedIDs.has(target.agentId))
     .map(target => target.agentId);
   const agentIds = [...enabled.filter(target => selectedIDs.has(target.agentId)), ...additions].map(target => target.agentId).sort();
-  const changed = additions.length > 0 || enabled.some(target => !selectedIDs.has(target.agentId));
-  const selectionUnavailable = agentIds.length !== selectedIDs.size;
+  const modeChanged = !!snapshot && mode !== currentMode;
+  const targetsChanged = mode === TargetMode.EXPLICIT && (additions.length > 0 || enabled.some(target => !selectedIDs.has(target.agentId)));
+  const changed = modeChanged || targetsChanged;
+  const effectiveAgentIds = mode === TargetMode.ALL_READY ? [] : agentIds;
+  const selectionUnavailable = mode === TargetMode.EXPLICIT && agentIds.length !== selectedIDs.size;
   const busy = loading || saving || !!approval || !!readError;
 
   const toggle = (id: string, checked: boolean) => {
@@ -161,20 +174,29 @@ export function PluginJobTargets({ short }: { short: string }) {
         await connectClients.pluginJob.setPluginJobTargets({
           pluginId: short,
           packageSha256: snapshot.packageSha256,
-          agentIds,
+          agentIds: effectiveAgentIds,
+          targetMode: mode,
           expectedRevision: snapshot.revision,
           twoFactor: authorizationToken ? { authorizationToken } : undefined,
         }, { signal, timeoutMs: 15000 });
         setDraft(undefined);
+        setModeDraft(undefined);
       } finally {
         setLoading(true);
         setRevision(current => current + 1);
       }
     };
-    if (additions.length > 0) {
+    const needs2FA = !isTier0 && (
+      (mode === TargetMode.ALL_READY && modeChanged) ||
+      (mode === TargetMode.EXPLICIT && additions.length > 0)
+    );
+    if (needs2FA) {
+      const approvalTargets = mode === TargetMode.ALL_READY
+        ? [short, snapshot.packageSha256, String(snapshot.revision), "mode:all-ready"]
+        : [short, snapshot.packageSha256, String(snapshot.revision), ...effectiveAgentIds];
       setApproval({
         action: "plugin-job:set-targets",
-        targets: [short, snapshot.packageSha256, String(snapshot.revision), ...agentIds],
+        targets: approvalTargets,
         title: t("plugin.agent_targets.authorize_selection", "Verify and save Agent selection"),
         execute: (token, signal) => execute(signal, token),
       });
@@ -194,6 +216,7 @@ export function PluginJobTargets({ short }: { short: string }) {
     <Dialog.Root open={open} onOpenChange={(next) => {
       if (next) {
         setDraft(undefined);
+        setModeDraft(undefined);
         setShowPreparation(false);
         setExpandedPausedId(null);
         setSnapshot(null);
@@ -225,20 +248,60 @@ export function PluginJobTargets({ short }: { short: string }) {
             </Button>
           </Flex>}
           {snapshot && <>
+            {allowAllReady && <Flex direction="column" gap="2" style={{ flexShrink: 0 }}>
+              <Flex gap="2" wrap="wrap">
+                <Button
+                  type="button"
+                  size="1"
+                  variant={mode === TargetMode.ALL_READY ? "solid" : "soft"}
+                  disabled={busy}
+                  onClick={() => setModeDraft({ scope, mode: TargetMode.ALL_READY })}
+                >
+                  {t("plugin.agent_targets.mode_all_ready", "All ready nodes (Auto)")}
+                </Button>
+                <Button
+                  type="button"
+                  size="1"
+                  variant={mode === TargetMode.EXPLICIT ? "solid" : "soft"}
+                  disabled={busy}
+                  onClick={() => setModeDraft({ scope, mode: TargetMode.EXPLICIT })}
+                >
+                  {t("plugin.agent_targets.mode_explicit", "Explicit node selection")}
+                </Button>
+              </Flex>
+              {mode === TargetMode.ALL_READY && <Callout.Root color={isTier0 ? "green" : "blue"} size="1">
+                <Callout.Text>
+                  {isTier0
+                    ? t("plugin.agent_targets.mode_all_ready_tier0_help", "Runs automatically on every online node with a ready sandbox (including newly enrolled nodes). No per-node SSH required.")
+                    : t("plugin.agent_targets.mode_all_ready_tier1_help", "Covers all online sandbox nodes unless opted out locally via komari-host deny-sandbox-egress. Confirm with 2FA to enable for all ready nodes.")}
+                </Callout.Text>
+              </Callout.Root>}
+            </Flex>}
             <Flex align="center" justify="between" gap="2" wrap="wrap" style={{ flexShrink: 0 }}>
               <Text size="1" color="gray" style={{ overflowWrap: "anywhere" }}>SHA-256 {snapshot.packageSha256}</Text>
-              {reusableEligibleIds.length > 0 && <Button size="1" variant="soft" disabled={busy} onClick={() => {
+              {mode === TargetMode.EXPLICIT && reusableEligibleIds.length > 0 && <Button size="1" variant="soft" disabled={busy} onClick={() => {
                 setDraft({ scope, ids: [...new Set([...selected, ...reusableEligibleIds])].slice(0, MAX_TARGETS) });
               }}>{t("plugin.agent_targets.reuse_previous_selection", "Reuse the previous package’s node selection")}</Button>}
             </Flex>
             <ScrollArea type="auto" style={{ flex: 1, minHeight: 0, maxHeight: "min(52vh, 440px)" }}>
               <Flex direction="column" gap="3" py="1" pr="3">
-                <Text as="div" size="2" weight="bold">{t("plugin.agent_targets.eligible_nodes", "Available nodes")}</Text>
-                {eligible.length === 0 && <Text size="2" color="gray">{t("plugin.agent_targets.empty", "No eligible nodes to enable.")}</Text>}
-                {eligible.map(renderTarget)}
-                <Text as="div" size="2" weight="bold">{t("plugin.agent_targets.enabled_nodes", "Enabled nodes")}</Text>
-                {enabled.map(renderTarget)}
-                {enabled.length === 0 && <Text size="2" color="gray">{t("plugin.agent_targets.none_enabled", "No nodes enabled.")}</Text>}
+                {mode === TargetMode.ALL_READY ? <>
+                  <Text as="div" size="2" weight="bold">
+                    {t("plugin.agent_targets.ready_nodes_auto", "Ready nodes (auto-covered)")} ({readyTargets.length})
+                  </Text>
+                  {readyTargets.length === 0 && <Text size="2" color="gray">{t("plugin.agent_targets.empty", "No eligible nodes to enable.")}</Text>}
+                  {readyTargets.map(node => <Flex key={node.agentId} align="center" justify="between" gap="2">
+                    <Text size="2">{node.name || node.agentId}</Text>
+                    <Badge color="green">{t("plugin.agent_targets.active", "Active")}</Badge>
+                  </Flex>)}
+                </> : <>
+                  <Text as="div" size="2" weight="bold">{t("plugin.agent_targets.eligible_nodes", "Available nodes")}</Text>
+                  {eligible.length === 0 && <Text size="2" color="gray">{t("plugin.agent_targets.empty", "No eligible nodes to enable.")}</Text>}
+                  {eligible.map(renderTarget)}
+                  <Text as="div" size="2" weight="bold">{t("plugin.agent_targets.enabled_nodes", "Enabled nodes")}</Text>
+                  {enabled.map(renderTarget)}
+                  {enabled.length === 0 && <Text size="2" color="gray">{t("plugin.agent_targets.none_enabled", "No nodes enabled.")}</Text>}
+                </>}
                 {preparationTargets.length > 0 && <details open={showPreparation} onToggle={event => setShowPreparation(event.currentTarget.open)}>
                   <summary>{t("plugin.agent_targets.preparation", "Unavailable nodes and setup instructions")} ({preparationTargets.length})</summary>
                   {showPreparation && <PluginJobTargetPreparation key={snapshot.packageSha256} short={short}
