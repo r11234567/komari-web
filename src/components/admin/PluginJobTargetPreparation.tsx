@@ -91,7 +91,7 @@ function NodePreparationCommands({ target, short, digest }: { target: PluginJobT
     task.availability === Availability.SANDBOX_UNAVAILABLE && needsSandbox(task, target.sandboxDiagnostic));
   const media = tasks.some(needsMedia);
   const ipqa = tasks.some(needsIPQA);
-  const egress = tasks.some(needsEgressApproval);
+  const egress = tasks.some(task => needsEgressApproval(task, target.sandboxEgressDenied));
   const hostExec = tasks.some(task => task.task === "host.exec" && !task.locallyApproved);
   const oneShot = buildOneShotPrepareCommand(target, path, short, digest);
   const commands = buildPreparationCommands(target, path, short, digest);

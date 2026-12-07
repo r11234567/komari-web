@@ -396,7 +396,14 @@ export default function PluginsPage() {
                               </Button>
                             )}
                             {plugin.supports_agent_jobs && (
-                              <PluginJobTargets short={plugin.short} />
+                              <>
+                                {installedPackages?.get(plugin.short)?.approvedExecutionTier === 1 && (
+                                  <Badge color="green" size="1">
+                                    {t("plugin.tier_0_auto", "Tier 0 · Auto")}
+                                  </Badge>
+                                )}
+                                <PluginJobTargets short={plugin.short} />
+                              </>
                             )}
                             <Button
                               size="1"

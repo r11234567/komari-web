@@ -34,6 +34,7 @@ test("package proof covers immediate start and both optional data permissions", 
   assert.deepEqual(pluginPackageTargets(review, { enable: false, legacyDataAccess: access }).slice(5), ["false", "7", "true", "false"]);
   assert.deepEqual(pluginPackageTargets(review, { enable: true }).slice(5), ["true"]);
   assert.deepEqual(pluginPackageTargets(review, { enable: true, executionTier: 3 }).slice(5), ["true", "3"]);
+  assert.deepEqual(pluginPackageTargets(review, { enable: true, executionTier: 2, enableAllReadyTargets: true }).slice(5), ["true", "2", "all-ready"]);
 });
 
 test("package sources use translatable categories without rewriting URLs or uploaded names", () => {

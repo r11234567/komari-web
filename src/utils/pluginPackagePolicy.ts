@@ -31,6 +31,7 @@ export function pluginPackageTargets(review: PluginPackage, activation?: Omit<Pl
     const access = activation.legacyDataAccess;
     if (access) targets.push(String(access.revision), String(access.privateMonitoring), String(access.publicAddresses));
     if (activation.executionTier) targets.push(String(activation.executionTier));
+    if (activation.enableAllReadyTargets) targets.push("all-ready");
   }
   return targets;
 }

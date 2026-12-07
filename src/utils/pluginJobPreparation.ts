@@ -73,18 +73,15 @@ export const needsIPQA = (task: PluginJobTaskStatus) =>
     (task.diagnostic === TaskDiagnosticValue.UNSPECIFIED && task.availability === AvailabilityValue.TASK_UNSUPPORTED)
   );
 
-export const needsEgressApproval = (task: PluginJobTaskStatus) =>
-  task.task === "sandbox.execNet" && (
-    task.diagnostic === TaskDiagnosticValue.EGRESS_APPROVAL_REQUIRED ||
-    (task.availability === AvailabilityValue.READY && !task.locallyApproved)
-  );
+export const needsEgressApproval = (task: PluginJobTaskStatus, sandboxEgressDenied?: boolean) =>
+  Boolean(sandboxEgressDenied) && task.task === "sandbox.execNet";
 
 export const needsApproval = (task: PluginJobTaskStatus) =>
   task.availability === AvailabilityValue.READY && !task.locallyApproved && task.task !== "sandbox.execNet";
 
 export const hasPreparationCommands = (target: PluginJobTarget) =>
   target.tasks.some(task =>
-    needsSandbox(task, target.sandboxDiagnostic) || needsMedia(task) || needsIPQA(task) || needsEgressApproval(task) || needsApproval(task));
+    needsSandbox(task, target.sandboxDiagnostic) || needsMedia(task) || needsIPQA(task) || needsEgressApproval(task, target.sandboxEgressDenied) || needsApproval(task));
 
 export function buildOneShotPrepareCommand(
   target: PluginJobTarget,
@@ -102,12 +99,12 @@ export function buildOneShotPrepareCommand(
     return undefined;
   }
   const tasksToPrepare = target.tasks.filter(task =>
-    (needsSandbox(task, target.sandboxDiagnostic) || needsMedia(task) || needsIPQA(task) || needsEgressApproval(task) || needsApproval(task)) &&
+    (needsSandbox(task, target.sandboxDiagnostic) || needsMedia(task) || needsIPQA(task) || needsEgressApproval(task, target.sandboxEgressDenied) || needsApproval(task)) &&
     /^[A-Za-z0-9_.-]{1,96}$/.test(task.task) && task.version > 0);
   if (tasksToPrepare.length === 0) {
     return undefined;
   }
-  const egressOnly = tasksToPrepare.every(task => needsEgressApproval(task) && !needsSandbox(task, target.sandboxDiagnostic));
+  const egressOnly = tasksToPrepare.every(task => needsEgressApproval(task, target.sandboxEgressDenied) && !needsSandbox(task, target.sandboxDiagnostic));
   if (egressOnly) {
     return `sudo komari-host authorize-sandbox-egress --manifest ${path}`;
   }
@@ -133,7 +130,7 @@ export function buildPreparationCommands(target: PluginJobTarget, path: string |
   const setup = target.tasks.some(task => needsSandbox(task, target.sandboxDiagnostic));
   const media = target.tasks.some(needsMedia);
   const ipqa = target.tasks.some(needsIPQA);
-  const egress = target.tasks.some(needsEgressApproval);
+  const egress = target.tasks.some(task => needsEgressApproval(task, target.sandboxEgressDenied));
   const taskRefs = target.tasks.filter(task => needsApproval(task) && /^[A-Za-z0-9_.-]{1,96}$/.test(task.task) && task.version > 0);
   const commands: { key: string; command: string }[] = [];
   if (setup) commands.push({ key: "setup-plugin-sandbox", command: `sudo komari-host setup-plugin-sandbox --manifest ${path}` });
@@ -190,7 +187,7 @@ export function describeTaskStatus(
     case TaskDiagnosticValue.CHECK_FAILED:
       return { key: "plugin.agent_targets.task_check_failed", fallback: "Task readiness check failed (see Agent log)" };
     case TaskDiagnosticValue.EGRESS_APPROVAL_REQUIRED:
-      return { key: "plugin.agent_targets.task_egress_approval_required", fallback: "One-time node sandbox egress authorization required" };
+      return { key: "plugin.agent_targets.task_egress_approval_required", fallback: "Sandbox egress was disabled locally on this node (deny-sandbox-egress)" };
   }
   if (availability === AvailabilityValue.SANDBOX_UNAVAILABLE || availability === AvailabilityValue.HOST_SETUP_REQUIRED) {
     switch (sandboxDiagnostic) {
