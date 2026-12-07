@@ -209,8 +209,9 @@ export default function PluginPackageManager({ short, digest, compact = false, r
     </Flex>
     {error && <Text role="alert" size="2" color="red">{error}</Text>}
     {!loading && !visible.length && <Text size="2" color="gray">{t("plugin.package_review.empty")}</Text>}
-    <Flex direction="column" gap="2" style={{ maxHeight: "min(60vh, 560px)", overflowY: "auto" }}>
-      {visible.map(review => {
+    <div style={{ maxHeight: "min(65vh, 600px)", overflowY: "auto", paddingRight: "4px" }}>
+      <Flex direction="column" gap="2">
+        {visible.map(review => {
         const current = reviews.find(item => item.plugin?.shortName === review.plugin!.shortName && item.digest === review.currentDigest);
         const changes = pluginPermissionChanges(current?.plugin?.permissions, review.plugin?.permissions);
         const source = pluginPackageSource(review.source);
@@ -227,7 +228,7 @@ export default function PluginPackageManager({ short, digest, compact = false, r
         const tierChanged = isPackageExecutionTierChanged(review, activeTier);
         const statusKey = ["pending", "ready", "approved", "retained", "installed", "revoked"].includes(review.status) ? review.status : "unknown";
         const date = (seconds: bigint) => new Date(Number(seconds) * 1000).toLocaleString(i18n.resolvedLanguage);
-        return <Card key={review.digest} size="1"><Flex direction="column" gap="2">
+        return <Card key={review.digest} size="1" style={{ flexShrink: 0 }}><Flex direction="column" gap="2">
           <Flex gap="2" align="center" wrap="wrap">
             {compact && removable.includes(review) && <Checkbox
               aria-label={`${review.plugin!.shortName} ${review.plugin!.version}`}
@@ -347,8 +348,9 @@ export default function PluginPackageManager({ short, digest, compact = false, r
             {review.digest !== review.currentDigest && <Button size="1" color="gray" variant="soft" disabled={busy} onClick={() => void decide(review, "discard")}>{t("plugin.package_review.discard")}</Button>}
           </Flex>
         </Flex></Card>;
-      })}
-    </Flex>
+        })}
+      </Flex>
+    </div>
     <SensitiveActionDialog request={action} onClose={() => setAction(null)} />
     <ConfirmActionDialog request={confirmation} onClose={() => setConfirmation(null)} />
   </Flex>;
