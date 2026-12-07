@@ -27,6 +27,7 @@ test("package proof covers immediate start and both optional data permissions", 
   const access = { $typeName: "komari.plugin.v1.LegacyPluginDataAccess" as const, privateMonitoring: true, publicAddresses: false, revision: 7n };
   assert.deepEqual(pluginPackageTargets(review, { enable: false, legacyDataAccess: access }).slice(5), ["false", "7", "true", "false"]);
   assert.deepEqual(pluginPackageTargets(review, { enable: true }).slice(5), ["true"]);
+  assert.deepEqual(pluginPackageTargets(review, { enable: true, executionTier: 3 }).slice(5), ["true", "3"]);
 });
 
 test("package sources use translatable categories without rewriting URLs or uploaded names", () => {

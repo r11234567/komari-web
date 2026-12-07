@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { Badge, Button, Card, Checkbox, Dialog, Flex, Switch, Text } from "@radix-ui/themes";
-import type { LegacyPluginDataAccess, PluginPackage } from "@komari/proto/komari/plugin/v1/plugin_pb";
+import { Badge, Button, Callout, Card, Checkbox, Dialog, Flex, Switch, Text } from "@radix-ui/themes";
+import { ExecutionTier, type LegacyPluginDataAccess, type PluginPackage } from "@komari/proto/komari/plugin/v1/plugin_pb";
 import { connectClients } from "@/api/connect/client";
 import SensitiveActionDialog, { type SensitiveAction } from "@/components/SensitiveActionDialog";
 import ConfirmActionDialog, { type ConfirmAction } from "@/components/ConfirmActionDialog";
@@ -11,12 +11,31 @@ import { toast } from "sonner";
 interface Props { short?: string; digest?: string; compact?: boolean; refreshKey?: number; onChanged: () => void | Promise<void>; onDataAccessChanged?: () => void | Promise<void> }
 const accessFields = ["privateMonitoring", "publicAddresses"] as const;
 type AccessField = typeof accessFields[number];
+const executionTiers = [
+  ExecutionTier.SANDBOX_OFFLINE,
+  ExecutionTier.SANDBOX_NETWORK,
+  ExecutionTier.HOST_UNSANDBOXED,
+] as const;
+
+const executionTierMeta = (tier: ExecutionTier) => {
+  switch (tier) {
+    case ExecutionTier.SANDBOX_OFFLINE:
+      return { color: "green" as const, key: "tier_0" };
+    case ExecutionTier.SANDBOX_NETWORK:
+      return { color: "orange" as const, key: "tier_1" };
+    case ExecutionTier.HOST_UNSANDBOXED:
+      return { color: "red" as const, key: "tier_2" };
+    default:
+      return { color: "gray" as const, key: "unspecified" };
+  }
+};
 
 export default function PluginPackageManager({ short, digest, compact = false, refreshKey = 0, onChanged, onDataAccessChanged = onChanged }: Props) {
   const { t, i18n } = useTranslation();
   const [reviews, setReviews] = useState<PluginPackage[]>([]);
   const [accessDrafts, setAccessDrafts] = useState<Record<string, LegacyPluginDataAccess>>({});
   const [enableDrafts, setEnableDrafts] = useState<Record<string, boolean>>({});
+  const [tierDrafts, setTierDrafts] = useState<Record<string, ExecutionTier>>({});
   const [selected, setSelected] = useState<string[]>([]);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -36,10 +55,13 @@ export default function PluginPackageManager({ short, digest, compact = false, r
   const decide = async (review: PluginPackage, decision: "activate" | "revoke" | "discard") => {
     const draft = accessDrafts[review.digest];
     const available = review.activationDataAccess;
+    const defaultTier = review.approvedExecutionTier || review.recommendedExecutionTier;
+    const selectedTier = tierDrafts[review.digest] ?? defaultTier;
     const activation = decision === "activate" && review.status !== "ready" && review.status !== "approved" ? {
       enable: enableDrafts[review.digest] ?? true,
       legacyDataAccess: available && draft?.revision === available.revision &&
         accessFields.some(field => draft[field] !== available[field]) ? draft : undefined,
+      executionTier: selectedTier || ExecutionTier.UNSPECIFIED,
     } : undefined;
     const input = { shortName: review.plugin!.shortName, digest: review.digest, expectedCurrentDigest: review.currentDigest, action: decision, activation };
     const execute = async (signal: AbortSignal, authorizationToken?: string) => {
@@ -51,6 +73,11 @@ export default function PluginPackageManager({ short, digest, compact = false, r
           return next;
         });
         setEnableDrafts(drafts => {
+          const next = { ...drafts };
+          delete next[review.digest];
+          return next;
+        });
+        setTierDrafts(drafts => {
           const next = { ...drafts };
           delete next[review.digest];
           return next;
@@ -214,6 +241,40 @@ export default function PluginPackageManager({ short, digest, compact = false, r
             </Text>}
             <Text size="1" color="gray">{t("plugin.package_review.defaults")}</Text>
           </Flex></details>
+          {(review.recommendedExecutionTier !== ExecutionTier.UNSPECIFIED || review.approvedExecutionTier !== ExecutionTier.UNSPECIFIED) && (() => {
+            const recommended = review.recommendedExecutionTier;
+            const currentTier = review.approvedExecutionTier;
+            const activeTier = tierDrafts[review.digest] ?? (currentTier || recommended);
+            const activeMeta = executionTierMeta(activeTier);
+            const recMeta = executionTierMeta(recommended);
+            return <Flex direction="column" gap="2">
+              <Flex gap="2" align="center" wrap="wrap">
+                <Text size="1" weight="medium">{t("plugin.package_review.execution_tier.title", "Execution tier")}:</Text>
+                {recommended !== ExecutionTier.UNSPECIFIED && <Badge size="1" color={recMeta.color} variant="soft">
+                  {t("plugin.package_review.execution_tier.recommended", "Recommended")}: {t(`plugin.package_review.execution_tier.${recMeta.key}`)}
+                </Badge>}
+                {!needsApproval && currentTier !== ExecutionTier.UNSPECIFIED && <Badge size="1" color={activeMeta.color}>
+                  {t(`plugin.package_review.execution_tier.${activeMeta.key}`)}
+                </Badge>}
+              </Flex>
+              {needsApproval && <Flex gap="1" wrap="wrap">
+                {executionTiers.map(tier => {
+                  const meta = executionTierMeta(tier);
+                  const chosen = activeTier === tier;
+                  return <Button key={tier} type="button" size="1" variant={chosen ? "solid" : "soft"} color={meta.color} disabled={busy}
+                    onClick={() => setTierDrafts(drafts => ({ ...drafts, [review.digest]: tier }))}>
+                    {t(`plugin.package_review.execution_tier.${meta.key}`)}
+                  </Button>;
+                })}
+              </Flex>}
+              {needsApproval && activeTier === ExecutionTier.SANDBOX_NETWORK && <Callout.Root color="orange" size="1">
+                <Callout.Text>{t("plugin.package_review.execution_tier.tier_1_notice", "Sandboxed network egress requires one-time per-node SSH authorization (authorize-sandbox-egress); private/metadata IPs stay blocked.")}</Callout.Text>
+              </Callout.Root>}
+              {needsApproval && activeTier === ExecutionTier.HOST_UNSANDBOXED && <Callout.Root color="red" size="1">
+                <Callout.Text>{t("plugin.package_review.execution_tier.tier_2_warning", "HIGH RISK: Commands run directly on the host without sandboxing. Every node requires root-authenticated SSH approval pinned to this exact SHA-256, and upgrades will not inherit approval.")}</Callout.Text>
+              </Callout.Root>}
+            </Flex>;
+          })()}
           {access && (review.activationDataAccess || compact) && <Flex direction="column" gap="2">
             <Text size="1" color="gray">{t("plugin.package_review.data_access.package_scope")}</Text>
             {accessFields.map(field => (

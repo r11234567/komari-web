@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Code, ConnectError } from "@connectrpc/connect";
-import { Badge, Button, Checkbox, Dialog, Flex, ScrollArea, Text } from "@radix-ui/themes";
+import { Badge, Button, Callout, Checkbox, Dialog, Flex, ScrollArea, Text } from "@radix-ui/themes";
 import { Availability, type GetPluginJobTargetsResponse, type PluginJobTarget } from "@komari/proto/komari/pluginjob/v1/pluginjob_pb";
 import { useTranslation } from "react-i18next";
 import { connectClients } from "@/api/connect/client";
@@ -212,6 +212,9 @@ export function PluginJobTargets({ short }: { short: string }) {
           {t("plugin.agent_targets.description", "Select the eligible nodes to enable, then verify once to save. Enabled nodes pause when a required capability is lost.")}
         </Dialog.Description>
         <Flex direction="column" gap="3" mt="4" style={{ flex: 1, minHeight: 0 }}>
+          {snapshot?.executionTier === 3 && <Callout.Root color="red" size="1">
+            <Callout.Text>{t("plugin.agent_targets.host_exec_warning", "HIGH RISK: host.exec executes unsandboxed commands directly on the node and requires exact SHA-256 root authorization.")}</Callout.Text>
+          </Callout.Root>}
           {(error || readError) && <Text color="red" size="2" role="alert">{error || readError}</Text>}
           {snapshot && selectionUnavailable && <Flex direction="column" gap="1" align="start">
             <Text color="orange" size="2" role="status">

@@ -200,3 +200,54 @@ test("buildPreparationCommands includes --preset ai for mediaUnlock and sync-ipq
     "bwrap: setting up uid map: Permission denied",
   );
 });
+
+test("buildPreparationCommands emits one-time authorize-sandbox-egress for Tier 1 and sha256 authorize-plugin-job for Tier 2", () => {
+  const digest = "b".repeat(64);
+  const path = "'/etc/komari/services/komari-agent.json'";
+  const tier1Target = {
+    agentId: "node-tier1",
+    supportsPreparePlugin: true,
+    tasks: [{
+      task: "sandbox.execNet",
+      version: 1,
+      availability: AvailabilityValue.READY,
+      diagnostic: TaskDiagnosticValue.EGRESS_APPROVAL_REQUIRED,
+      locallyApproved: false,
+    }],
+  } as PluginJobTarget;
+  assert.equal(hasPreparationCommands(tier1Target), true);
+  assert.deepEqual(
+    buildPreparationCommands(tier1Target, path, "net-plugin", digest),
+    [{
+      key: "authorize-sandbox-egress",
+      command: `sudo komari-host authorize-sandbox-egress --manifest ${path}`,
+    }],
+  );
+  assert.equal(
+    buildOneShotPrepareCommand(tier1Target, path, "net-plugin", digest),
+    `sudo komari-host authorize-sandbox-egress --manifest ${path}`,
+  );
+  assert.equal(
+    describeTaskStatus(AvailabilityValue.READY, TaskDiagnosticValue.EGRESS_APPROVAL_REQUIRED).key,
+    "plugin.agent_targets.task_egress_approval_required",
+  );
+
+  const tier2Target = {
+    agentId: "node-tier2",
+    supportsPreparePlugin: true,
+    tasks: [{
+      task: "host.exec",
+      version: 1,
+      availability: AvailabilityValue.READY,
+      locallyApproved: false,
+    }],
+  } as PluginJobTarget;
+  assert.equal(hasPreparationCommands(tier2Target), true);
+  assert.deepEqual(
+    buildPreparationCommands(tier2Target, path, "host-plugin", digest),
+    [{
+      key: "authorize-plugin-job",
+      command: `sudo komari-host authorize-plugin-job --manifest ${path} --plugin host-plugin --sha256 ${digest} --task host.exec --version 1`,
+    }],
+  );
+});

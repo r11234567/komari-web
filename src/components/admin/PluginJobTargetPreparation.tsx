@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Badge, Button, Card, Code, Flex, Text, TextField } from "@radix-ui/themes";
+import { Badge, Button, Callout, Card, Code, Flex, Text, TextField } from "@radix-ui/themes";
 import { Availability, type SandboxDiagnostic, type TaskDiagnostic, type PluginJobTarget } from "@komari/proto/komari/pluginjob/v1/pluginjob_pb";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
@@ -10,6 +10,7 @@ import {
   buildPreparationCommands,
   describeTaskStatus,
   hasPreparationCommands,
+  needsEgressApproval,
   needsIPQA,
   needsMedia,
   needsSandbox,
@@ -90,6 +91,8 @@ function NodePreparationCommands({ target, short, digest }: { target: PluginJobT
     task.availability === Availability.SANDBOX_UNAVAILABLE && needsSandbox(task, target.sandboxDiagnostic));
   const media = tasks.some(needsMedia);
   const ipqa = tasks.some(needsIPQA);
+  const egress = tasks.some(needsEgressApproval);
+  const hostExec = tasks.some(task => task.task === "host.exec" && !task.locallyApproved);
   const oneShot = buildOneShotPrepareCommand(target, path, short, digest);
   const commands = buildPreparationCommands(target, path, short, digest);
 
@@ -101,6 +104,10 @@ function NodePreparationCommands({ target, short, digest }: { target: PluginJobT
     </label>}
     {hostSetup && <Text size="1">{t("plugin.agent_targets.setup_help")}</Text>}
     {sandboxBlocked && <Text size="1">{t("plugin.agent_targets.sandbox_help")}</Text>}
+    {egress && <Text size="1">{t("plugin.agent_targets.egress_setup_help", "Run this once per node over SSH to allow sandboxed outbound requests across all Tier 1 plugins and upgrades.")}</Text>}
+    {hostExec && <Callout.Root color="red" size="1">
+      <Callout.Text>{t("plugin.agent_targets.host_exec_warning", "HIGH RISK: host.exec executes unsandboxed commands directly on the node and requires exact SHA-256 root authorization.")}</Callout.Text>
+    </Callout.Root>}
     {media && <Text size="1">{t("plugin.agent_targets.media_unlock_setup")}</Text>}
     {ipqa && <Text size="1">{t("plugin.agent_targets.ipqa_setup_help")}</Text>}
     {oneShot && <Flex direction="column" gap="1">

@@ -7,6 +7,7 @@ export function pluginPackageTargets(review: PluginPackage, activation?: Omit<Pl
     targets.push(String(activation.enable));
     const access = activation.legacyDataAccess;
     if (access) targets.push(String(access.revision), String(access.privateMonitoring), String(access.publicAddresses));
+    if (activation.executionTier) targets.push(String(activation.executionTier));
   }
   return targets;
 }
