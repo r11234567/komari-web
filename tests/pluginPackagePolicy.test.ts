@@ -4,6 +4,7 @@ import type { ExecutionTier, PluginPackage, PluginPermissions } from "@komari/pr
 import {
   canEditPackageExecutionTier,
   isPackageExecutionTierChanged,
+  needsExecutionTierApproval,
   pluginPackageSource,
   pluginPackageTargets,
   pluginPermissionChanges,
@@ -64,4 +65,16 @@ test("approved V1 packages allow changing execution tier while V2 packages remai
   } as PluginPackage;
   assert.equal(canEditPackageExecutionTier(approvedV2), false);
   assert.equal(isPackageExecutionTierChanged(approvedV2, 1 as ExecutionTier), false);
+});
+
+test("migrated V1 packages with recommended tier and unspecified approved tier require tier approval", () => {
+  const migratedMedia = {
+    plugin: { shortName: "unlock-test", version: "26.1024.1", apiVersion: 1 },
+    status: "approved",
+    recommendedExecutionTier: 2 as ExecutionTier,
+    approvedExecutionTier: 0 as ExecutionTier,
+  } as PluginPackage;
+  assert.equal(needsExecutionTierApproval(migratedMedia), true);
+  assert.equal(isPackageExecutionTierChanged(migratedMedia), true);
+  assert.equal(canEditPackageExecutionTier(migratedMedia), true);
 });
