@@ -188,7 +188,7 @@ export function PluginJobTargets({ short }: { short: string }) {
     };
     const needs2FA = !isTier0 && (
       (mode === TargetMode.ALL_READY && modeChanged) ||
-      (mode === TargetMode.EXPLICIT && additions.length > 0)
+      (mode === TargetMode.EXPLICIT && currentMode !== TargetMode.ALL_READY && additions.length > 0)
     );
     if (needs2FA) {
       const approvalTargets = mode === TargetMode.ALL_READY
@@ -264,7 +264,12 @@ export function PluginJobTargets({ short }: { short: string }) {
                   size="1"
                   variant={mode === TargetMode.EXPLICIT ? "solid" : "soft"}
                   disabled={busy}
-                  onClick={() => setModeDraft({ scope, mode: TargetMode.EXPLICIT })}
+                  onClick={() => {
+                    if (currentMode === TargetMode.ALL_READY && draft?.scope !== scope) {
+                      setDraft({ scope, ids: readyTargets.map(target => target.agentId).slice(0, MAX_TARGETS) });
+                    }
+                    setModeDraft({ scope, mode: TargetMode.EXPLICIT });
+                  }}
                 >
                   {t("plugin.agent_targets.mode_explicit", "Explicit node selection")}
                 </Button>

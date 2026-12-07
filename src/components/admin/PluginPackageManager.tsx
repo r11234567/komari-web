@@ -44,6 +44,7 @@ export default function PluginPackageManager({ short, digest, compact = false, r
   const [accessDrafts, setAccessDrafts] = useState<Record<string, LegacyPluginDataAccess>>({});
   const [enableDrafts, setEnableDrafts] = useState<Record<string, boolean>>({});
   const [tierDrafts, setTierDrafts] = useState<Record<string, ExecutionTier>>({});
+  const [allReadyDrafts, setAllReadyDrafts] = useState<Record<string, boolean>>({});
   const [selected, setSelected] = useState<string[]>([]);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -67,11 +68,15 @@ export default function PluginPackageManager({ short, digest, compact = false, r
     const selectedTier = tierDrafts[review.digest] ?? defaultTier;
     const tierChanged = isPackageExecutionTierChanged(review, selectedTier);
     const needsActivationOptions = review.status !== "ready" && (review.status !== "approved" || tierChanged);
+    const enableAllReadyTargets = selectedTier === ExecutionTier.SANDBOX_NETWORK
+      ? (allReadyDrafts[review.digest] ?? true)
+      : false;
     const activation = decision === "activate" && needsActivationOptions ? {
       enable: review.status === "approved" ? true : (enableDrafts[review.digest] ?? true),
       legacyDataAccess: review.status !== "approved" && available && draft?.revision === available.revision &&
         accessFields.some(field => draft[field] !== available[field]) ? draft : undefined,
       executionTier: selectedTier || ExecutionTier.UNSPECIFIED,
+      enableAllReadyTargets,
     } : undefined;
     const input = { shortName: review.plugin!.shortName, digest: review.digest, expectedCurrentDigest: review.currentDigest, action: decision, activation };
     const execute = async (signal: AbortSignal, authorizationToken?: string) => {
@@ -88,6 +93,11 @@ export default function PluginPackageManager({ short, digest, compact = false, r
           return next;
         });
         setTierDrafts(drafts => {
+          const next = { ...drafts };
+          delete next[review.digest];
+          return next;
+        });
+        setAllReadyDrafts(drafts => {
           const next = { ...drafts };
           delete next[review.digest];
           return next;
@@ -287,9 +297,18 @@ export default function PluginPackageManager({ short, digest, compact = false, r
               {tierChanged && <Text size="1" color="orange">
                 {t("plugin.package_review.execution_tier.update_tier_hint", "Changing execution tier clears existing node selections; re-select nodes in Targets after saving.")}
               </Text>}
-              {(needsApproval || tierChanged) && activeTier === ExecutionTier.SANDBOX_NETWORK && <Callout.Root color="orange" size="1">
-                <Callout.Text>{t("plugin.package_review.execution_tier.tier_1_notice", "Sandboxed network egress requires one-time per-node SSH authorization (authorize-sandbox-egress); private/metadata IPs stay blocked.")}</Callout.Text>
-              </Callout.Root>}
+              {(needsApproval || tierChanged) && activeTier === ExecutionTier.SANDBOX_NETWORK && <>
+                <Callout.Root color="orange" size="1">
+                  <Callout.Text>{t("plugin.package_review.execution_tier.tier_1_notice", "Sandboxed outbound HTTP/HTTPS only (ports 80/443, rate-limited, private/metadata IPs blocked). Covered automatically unless opted out on a node via deny-sandbox-egress.")}</Callout.Text>
+                </Callout.Root>
+                <Flex asChild align="center" gap="2">
+                  <label>
+                    <Checkbox checked={allReadyDrafts[review.digest] ?? true} disabled={busy}
+                      onCheckedChange={checked => setAllReadyDrafts(drafts => ({ ...drafts, [review.digest]: checked === true }))} />
+                    <Text size="2">{t("plugin.package_review.execution_tier.enable_all_ready_targets", "Enable on all ready sandbox nodes in this same approval (Auto)")}</Text>
+                  </label>
+                </Flex>
+              </>}
               {activeTier === ExecutionTier.HOST_UNSANDBOXED && <Callout.Root color="red" size="1">
                 <Callout.Text>{t("plugin.package_review.execution_tier.tier_2_warning", "HIGH RISK: Commands run directly on the host without sandboxing. Every node requires root-authenticated SSH approval pinned to this exact SHA-256, and upgrades will not inherit approval.")}</Callout.Text>
               </Callout.Root>}
