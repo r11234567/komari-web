@@ -1,22 +1,49 @@
 import { useCallback, useEffect, useState } from "react";
-import { Badge, Button, Card, Checkbox, Dialog, Flex, Switch, Text } from "@radix-ui/themes";
-import type { LegacyPluginDataAccess, PluginPackage } from "@komari/proto/komari/plugin/v1/plugin_pb";
+import { Badge, Button, Callout, Card, Checkbox, Dialog, Flex, Switch, Text } from "@radix-ui/themes";
+import { ExecutionTier, type LegacyPluginDataAccess, type PluginPackage } from "@komari/proto/komari/plugin/v1/plugin_pb";
 import { connectClients } from "@/api/connect/client";
 import SensitiveActionDialog, { type SensitiveAction } from "@/components/SensitiveActionDialog";
 import ConfirmActionDialog, { type ConfirmAction } from "@/components/ConfirmActionDialog";
-import { pluginPackageSource, pluginPackageTargets, pluginPermissionChanges } from "@/utils/pluginPackagePolicy";
+import {
+  canEditPackageExecutionTier,
+  currentPackageExecutionTier,
+  isLegacyV1Package,
+  isPackageExecutionTierChanged,
+  pluginPackageSource,
+  pluginPackageTargets,
+  pluginPermissionChanges,
+} from "@/utils/pluginPackagePolicy";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
 interface Props { short?: string; digest?: string; compact?: boolean; refreshKey?: number; onChanged: () => void | Promise<void>; onDataAccessChanged?: () => void | Promise<void> }
 const accessFields = ["privateMonitoring", "publicAddresses"] as const;
 type AccessField = typeof accessFields[number];
+const executionTiers = [
+  ExecutionTier.SANDBOX_OFFLINE,
+  ExecutionTier.SANDBOX_NETWORK,
+  ExecutionTier.HOST_UNSANDBOXED,
+] as const;
+
+const executionTierMeta = (tier: ExecutionTier) => {
+  switch (tier) {
+    case ExecutionTier.SANDBOX_OFFLINE:
+      return { color: "green" as const, key: "tier_0" };
+    case ExecutionTier.SANDBOX_NETWORK:
+      return { color: "orange" as const, key: "tier_1" };
+    case ExecutionTier.HOST_UNSANDBOXED:
+      return { color: "red" as const, key: "tier_2" };
+    default:
+      return { color: "gray" as const, key: "unspecified" };
+  }
+};
 
 export default function PluginPackageManager({ short, digest, compact = false, refreshKey = 0, onChanged, onDataAccessChanged = onChanged }: Props) {
   const { t, i18n } = useTranslation();
   const [reviews, setReviews] = useState<PluginPackage[]>([]);
   const [accessDrafts, setAccessDrafts] = useState<Record<string, LegacyPluginDataAccess>>({});
   const [enableDrafts, setEnableDrafts] = useState<Record<string, boolean>>({});
+  const [tierDrafts, setTierDrafts] = useState<Record<string, ExecutionTier>>({});
   const [selected, setSelected] = useState<string[]>([]);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -36,10 +63,15 @@ export default function PluginPackageManager({ short, digest, compact = false, r
   const decide = async (review: PluginPackage, decision: "activate" | "revoke" | "discard") => {
     const draft = accessDrafts[review.digest];
     const available = review.activationDataAccess;
-    const activation = decision === "activate" && review.status !== "ready" && review.status !== "approved" ? {
-      enable: enableDrafts[review.digest] ?? true,
-      legacyDataAccess: available && draft?.revision === available.revision &&
+    const defaultTier = currentPackageExecutionTier(review);
+    const selectedTier = tierDrafts[review.digest] ?? defaultTier;
+    const tierChanged = isPackageExecutionTierChanged(review, selectedTier);
+    const needsActivationOptions = review.status !== "ready" && (review.status !== "approved" || tierChanged);
+    const activation = decision === "activate" && needsActivationOptions ? {
+      enable: review.status === "approved" ? true : (enableDrafts[review.digest] ?? true),
+      legacyDataAccess: review.status !== "approved" && available && draft?.revision === available.revision &&
         accessFields.some(field => draft[field] !== available[field]) ? draft : undefined,
+      executionTier: selectedTier || ExecutionTier.UNSPECIFIED,
     } : undefined;
     const input = { shortName: review.plugin!.shortName, digest: review.digest, expectedCurrentDigest: review.currentDigest, action: decision, activation };
     const execute = async (signal: AbortSignal, authorizationToken?: string) => {
@@ -55,6 +87,11 @@ export default function PluginPackageManager({ short, digest, compact = false, r
           delete next[review.digest];
           return next;
         });
+        setTierDrafts(drafts => {
+          const next = { ...drafts };
+          delete next[review.digest];
+          return next;
+        });
         await reload(signal);
         await onChanged();
       }
@@ -65,7 +102,7 @@ export default function PluginPackageManager({ short, digest, compact = false, r
         label: t(`plugin.package_review.${decision}`), execute });
       return;
     }
-    if (review.status === "ready" || review.status === "approved") {
+    if ((review.status === "ready" || review.status === "approved") && !tierChanged) {
       setLoading(true);
       try { await execute(AbortSignal.timeout(30_000)); }
       catch (cause) { setError(cause instanceof Error ? cause.message : String(cause)); }
@@ -170,6 +207,11 @@ export default function PluginPackageManager({ short, digest, compact = false, r
         const activeDraft = draft?.revision === baseAccess?.revision ? draft : undefined;
         const access = activeDraft ?? baseAccess;
         const needsApproval = review.status !== "ready" && review.status !== "approved";
+        const isLegacyV1 = isLegacyV1Package(review);
+        const currentTier = currentPackageExecutionTier(review);
+        const activeTier = tierDrafts[review.digest] ?? currentTier;
+        const canEditTier = canEditPackageExecutionTier(review);
+        const tierChanged = isPackageExecutionTierChanged(review, activeTier);
         const statusKey = ["pending", "ready", "approved", "retained", "installed", "revoked"].includes(review.status) ? review.status : "unknown";
         const date = (seconds: bigint) => new Date(Number(seconds) * 1000).toLocaleString(i18n.resolvedLanguage);
         return <Card key={review.digest} size="1"><Flex direction="column" gap="2">
@@ -214,6 +256,45 @@ export default function PluginPackageManager({ short, digest, compact = false, r
             </Text>}
             <Text size="1" color="gray">{t("plugin.package_review.defaults")}</Text>
           </Flex></details>
+          {(review.recommendedExecutionTier !== ExecutionTier.UNSPECIFIED || review.approvedExecutionTier !== ExecutionTier.UNSPECIFIED) && (() => {
+            const recommended = review.recommendedExecutionTier;
+            const approvedTier = review.approvedExecutionTier;
+            const activeMeta = executionTierMeta(activeTier);
+            const recMeta = executionTierMeta(recommended);
+            return <Flex direction="column" gap="2">
+              <Flex gap="2" align="center" wrap="wrap">
+                <Text size="1" weight="medium">{t("plugin.package_review.execution_tier.title", "Execution tier")}:</Text>
+                {recommended !== ExecutionTier.UNSPECIFIED && <Badge size="1" color={recMeta.color} variant="soft">
+                  {t("plugin.package_review.execution_tier.recommended", "Recommended")}: {t(`plugin.package_review.execution_tier.${recMeta.key}`)}
+                </Badge>}
+                {!needsApproval && approvedTier !== ExecutionTier.UNSPECIFIED && <Badge size="1" color={activeMeta.color}>
+                  {t(`plugin.package_review.execution_tier.${activeMeta.key}`)}
+                </Badge>}
+              </Flex>
+              {canEditTier && <Flex gap="1" wrap="wrap">
+                {executionTiers.map(tier => {
+                  const meta = executionTierMeta(tier);
+                  const chosen = activeTier === tier;
+                  return <Button key={tier} type="button" size="1" variant={chosen ? "solid" : "soft"} color={meta.color} disabled={busy}
+                    onClick={() => setTierDrafts(drafts => ({ ...drafts, [review.digest]: tier }))}>
+                    {t(`plugin.package_review.execution_tier.${meta.key}`)}
+                  </Button>;
+                })}
+              </Flex>}
+              {!isLegacyV1 && <Text size="1" color="gray">
+                {t("plugin.package_review.execution_tier.v2_fixed_tier", "Execution tier is declared by this V2 plugin manifest.")}
+              </Text>}
+              {tierChanged && <Text size="1" color="orange">
+                {t("plugin.package_review.execution_tier.update_tier_hint", "Changing execution tier clears existing node selections; re-select nodes in Targets after saving.")}
+              </Text>}
+              {(needsApproval || tierChanged) && activeTier === ExecutionTier.SANDBOX_NETWORK && <Callout.Root color="orange" size="1">
+                <Callout.Text>{t("plugin.package_review.execution_tier.tier_1_notice", "Sandboxed network egress requires one-time per-node SSH authorization (authorize-sandbox-egress); private/metadata IPs stay blocked.")}</Callout.Text>
+              </Callout.Root>}
+              {activeTier === ExecutionTier.HOST_UNSANDBOXED && <Callout.Root color="red" size="1">
+                <Callout.Text>{t("plugin.package_review.execution_tier.tier_2_warning", "HIGH RISK: Commands run directly on the host without sandboxing. Every node requires root-authenticated SSH approval pinned to this exact SHA-256, and upgrades will not inherit approval.")}</Callout.Text>
+              </Callout.Root>}
+            </Flex>;
+          })()}
           {access && (review.activationDataAccess || compact) && <Flex direction="column" gap="2">
             <Text size="1" color="gray">{t("plugin.package_review.data_access.package_scope")}</Text>
             {accessFields.map(field => (
@@ -239,6 +320,7 @@ export default function PluginPackageManager({ short, digest, compact = false, r
           </Flex>}
           <Flex gap="2" wrap="wrap">
             {review.status !== "approved" && <Button size="1" disabled={busy} onClick={() => void decide(review, "activate")}>{t(review.status === "ready" ? "plugin.package_review.apply_update" : "plugin.package_review.activate")}</Button>}
+            {tierChanged && <Button size="1" disabled={busy} onClick={() => void decide(review, "activate")}>{t("plugin.package_review.execution_tier.update_tier", "Verify 2FA and update execution tier")}</Button>}
             {!review.revoked && <Button size="1" color="red" variant="soft" disabled={busy} onClick={() => void decide(review, "revoke")}>{t("plugin.package_review.revoke")}</Button>}
             {review.digest !== review.currentDigest && <Button size="1" color="gray" variant="soft" disabled={busy} onClick={() => void decide(review, "discard")}>{t("plugin.package_review.discard")}</Button>}
           </Flex>

@@ -40,6 +40,7 @@ export const TaskDiagnosticValue = {
   PLATFORM_UNSUPPORTED: 8,
   CHECK_FAILED: 9,
   HOST_TOOL_OUTDATED: 10,
+  EGRESS_APPROVAL_REQUIRED: 11,
 } as const satisfies Record<string, TaskDiagnostic>;
 
 export const isSandboxCommandFixable = (availability: Availability, sandboxDiagnostic?: SandboxDiagnostic) => {
@@ -72,12 +73,18 @@ export const needsIPQA = (task: PluginJobTaskStatus) =>
     (task.diagnostic === TaskDiagnosticValue.UNSPECIFIED && task.availability === AvailabilityValue.TASK_UNSUPPORTED)
   );
 
+export const needsEgressApproval = (task: PluginJobTaskStatus) =>
+  task.task === "sandbox.execNet" && (
+    task.diagnostic === TaskDiagnosticValue.EGRESS_APPROVAL_REQUIRED ||
+    (task.availability === AvailabilityValue.READY && !task.locallyApproved)
+  );
+
 export const needsApproval = (task: PluginJobTaskStatus) =>
-  task.availability === AvailabilityValue.READY && !task.locallyApproved;
+  task.availability === AvailabilityValue.READY && !task.locallyApproved && task.task !== "sandbox.execNet";
 
 export const hasPreparationCommands = (target: PluginJobTarget) =>
   target.tasks.some(task =>
-    needsSandbox(task, target.sandboxDiagnostic) || needsMedia(task) || needsIPQA(task) || needsApproval(task));
+    needsSandbox(task, target.sandboxDiagnostic) || needsMedia(task) || needsIPQA(task) || needsEgressApproval(task) || needsApproval(task));
 
 export function buildOneShotPrepareCommand(
   target: PluginJobTarget,
@@ -95,10 +102,14 @@ export function buildOneShotPrepareCommand(
     return undefined;
   }
   const tasksToPrepare = target.tasks.filter(task =>
-    (needsSandbox(task, target.sandboxDiagnostic) || needsMedia(task) || needsIPQA(task) || needsApproval(task)) &&
+    (needsSandbox(task, target.sandboxDiagnostic) || needsMedia(task) || needsIPQA(task) || needsEgressApproval(task) || needsApproval(task)) &&
     /^[A-Za-z0-9_.-]{1,96}$/.test(task.task) && task.version > 0);
   if (tasksToPrepare.length === 0) {
     return undefined;
+  }
+  const egressOnly = tasksToPrepare.every(task => needsEgressApproval(task) && !needsSandbox(task, target.sandboxDiagnostic));
+  if (egressOnly) {
+    return `sudo komari-host authorize-sandbox-egress --manifest ${path}`;
   }
   const parts = [
     `sudo komari-host prepare-plugin --manifest ${path} --plugin ${short} --sha256 ${digest}`,
@@ -122,9 +133,11 @@ export function buildPreparationCommands(target: PluginJobTarget, path: string |
   const setup = target.tasks.some(task => needsSandbox(task, target.sandboxDiagnostic));
   const media = target.tasks.some(needsMedia);
   const ipqa = target.tasks.some(needsIPQA);
+  const egress = target.tasks.some(needsEgressApproval);
   const taskRefs = target.tasks.filter(task => needsApproval(task) && /^[A-Za-z0-9_.-]{1,96}$/.test(task.task) && task.version > 0);
   const commands: { key: string; command: string }[] = [];
   if (setup) commands.push({ key: "setup-plugin-sandbox", command: `sudo komari-host setup-plugin-sandbox --manifest ${path}` });
+  if (egress) commands.push({ key: "authorize-sandbox-egress", command: `sudo komari-host authorize-sandbox-egress --manifest ${path}` });
   if (media) commands.push({ key: "install-media-unlock", command: `sudo komari-host install-media-unlock --manifest ${path} --preset all` });
   if (ipqa) commands.push({ key: "sync-ipqa-export", command: `sudo komari-host sync-ipqa-export --manifest ${path} --source ~/.ipqa/data --timer install` });
   if (taskRefs.length > 0 && /^[a-f0-9]{64}$/.test(digest) && /^[A-Za-z0-9_-]{1,64}$/.test(short)) {
@@ -176,6 +189,8 @@ export function describeTaskStatus(
       return { key: "plugin.agent_targets.task_host_tool_outdated", fallback: "komari-host helper is outdated for this task; upgrade Agent and helper" };
     case TaskDiagnosticValue.CHECK_FAILED:
       return { key: "plugin.agent_targets.task_check_failed", fallback: "Task readiness check failed (see Agent log)" };
+    case TaskDiagnosticValue.EGRESS_APPROVAL_REQUIRED:
+      return { key: "plugin.agent_targets.task_egress_approval_required", fallback: "One-time node sandbox egress authorization required" };
   }
   if (availability === AvailabilityValue.SANDBOX_UNAVAILABLE || availability === AvailabilityValue.HOST_SETUP_REQUIRED) {
     switch (sandboxDiagnostic) {
