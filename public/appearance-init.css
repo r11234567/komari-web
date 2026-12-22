@@ -1,0 +1,19 @@
+:where(html) {
+  background: #ffffff;
+  color-scheme: light;
+}
+
+:where(html.dark) {
+  background: #111111;
+  color-scheme: dark;
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+}

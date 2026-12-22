@@ -8,49 +8,8 @@
       content="server monitor, Komari Monitor, server uptime monitoring, real-time server status, server performance dashboard, monitoring tool"
     />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <script>
-      (() => {
-        const parseAppearance = (value) => {
-          if (!value) return "system";
-          try {
-            const parsed = JSON.parse(value);
-            return typeof parsed === "string" ? parsed : value;
-          } catch {
-            return value;
-          }
-        };
-
-        try {
-          const appearance = parseAppearance(localStorage.getItem("appearance"));
-          const prefersDark = window.matchMedia?.("(prefers-color-scheme: dark)").matches;
-          const isDark = appearance === "dark" || (appearance !== "light" && prefersDark);
-          document.documentElement.classList.toggle("dark", isDark);
-        } catch {
-          document.documentElement.classList.remove("dark");
-        }
-      })();
-    </script>
-    <style>
-      :where(html) {
-        background: #ffffff;
-        color-scheme: light;
-      }
-
-      :where(html.dark) {
-        background: #111111;
-        color-scheme: dark;
-      }
-
-      html,
-      body,
-      #root {
-        min-height: 100%;
-      }
-
-      body {
-        margin: 0;
-      }
-    </style>
+    <script src="%BASE_URL%appearance-init.js"></script>
+    <link rel="stylesheet" href="%BASE_URL%appearance-init.css" />
     
     <!-- PWA Configuration -->
     <meta name="theme-color" content="#2563eb" />
