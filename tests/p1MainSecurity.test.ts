@@ -67,8 +67,9 @@ test("enabling TOTP 2FA sends JSON body with same-origin credentials and wires s
   assert.match(accountSource, /restCredentialResource\("POST",\s*"\/api\/admin\/2fa\/enable"\)/);
 });
 
-test("plugin bridge header sanitizer blocks sensitive auth, 2FA, CSRF, and reserved headers", () => {
-  assert.deepEqual(sanitizeBridgeHttpHeaders({ "x-komari-gfw": "1" }), { "x-komari-gfw": "1" });
+test("plugin bridge header sanitizer blocks sensitive auth, 2FA, CSRF, and unknown x-komari-* headers", () => {
+  assert.deepEqual(sanitizeBridgeHttpHeaders({ "x-komari-gfw": "1" }, "komari-gfw"), { "x-komari-gfw": "1" });
+  assert.equal(sanitizeBridgeHttpHeaders({ "x-komari-gfw": "1" }), undefined);
   for (const header of [
     "x-2fa-code",
     "x-two-factor-code",
@@ -84,8 +85,9 @@ test("plugin bridge header sanitizer blocks sensitive auth, 2FA, CSRF, and reser
     "x-komari-workspace-grant",
     "x-komari-session",
     "x-komari-pq-get",
+    "x-komari-future-internal",
   ]) {
-    assert.equal(sanitizeBridgeHttpHeaders({ [header]: "val" }), undefined, `expected ${header} to be blocked`);
+    assert.equal(sanitizeBridgeHttpHeaders({ [header]: "val" }, "komari-gfw"), undefined, `expected ${header} to be blocked`);
   }
 });
 

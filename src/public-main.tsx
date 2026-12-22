@@ -8,7 +8,6 @@ import "./i18n/config";
 import ErrorBoundary from "./components/ErrorBoundary";
 import Loading from "./components/loading";
 import { OfflineIndicator } from "./components/OfflineIndicator";
-import { PWAInstallPrompt } from "./components/PWAInstallPrompt";
 import { PWAUpdatePrompt } from "./components/PWAUpdatePrompt";
 import { Toaster } from "./components/ui/sonner";
 import { ConnectProvider } from "./contexts/ConnectContext";
@@ -59,7 +58,6 @@ const PublicApp = () => {
                 <Toaster />
                 <OfflineIndicator />
                 {routing}
-                <PWAInstallPrompt />
                 <PWAUpdatePrompt />
               </NodeListProvider>
             </PublicInfoProvider>
