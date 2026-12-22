@@ -6,6 +6,7 @@ import {
   bindLoginPath,
   safeBindReturnTo,
   safeLoginReturnTo,
+  safeOAuthRedirectUrl,
 } from "../src/utils/loginRedirect.ts";
 
 test("admin login redirects retain only local admin destinations", () => {
@@ -52,4 +53,15 @@ test("terminal deep links return to the workbench after login", () => {
   const query = new URLSearchParams(adminLoginPath("/terminal", "?node=demo", "#tab").split("?")[1]);
   assert.equal(safeLoginReturnTo(query.get("returnTo")), "/terminal?node=demo#tab");
   assert.equal(safeLoginReturnTo("/terminal//example.invalid"), "/admin/dashboard");
+  assert.equal(safeLoginReturnTo("/\\example.invalid"), "/admin/dashboard");
+  assert.equal(safeBindReturnTo("/\\example.invalid"), "/bind");
+});
+
+test("OAuth redirect URL validation permits only local paths or HTTPS URLs", () => {
+  assert.equal(safeOAuthRedirectUrl("/api/oauth"), "/api/oauth");
+  assert.equal(safeOAuthRedirectUrl("/admin/account?ok=1"), "/admin/account?ok=1");
+  assert.equal(safeOAuthRedirectUrl("https://github.com/login/oauth/authorize"), "https://github.com/login/oauth/authorize");
+  for (const bad of ["javascript:alert(1)", "data:text/html,hi", "http://example.invalid/oauth", "//evil.invalid", "/\\evil.invalid", ""]) {
+    assert.equal(safeOAuthRedirectUrl(bad), "/api/oauth", `expected fallback for ${bad}`);
+  }
 });
