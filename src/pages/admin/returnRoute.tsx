@@ -770,6 +770,7 @@ function ReturnRouteContent() {
   const [recordLoading, setRecordLoading] = useState(false);
   const [probingTasks, setProbingTasks] = useState<Set<number>>(new Set());
   const [selectedTaskIDs, setSelectedTaskIDs] = useState<Set<number>>(new Set());
+  const [pendingDeleteTask, setPendingDeleteTask] = useState<Task | null>(null);
   const [ruleView, setRuleView] = useState<RuleView | null>(null);
   const [rulesLoading, setRulesLoading] = useState(false);
   const [rulesBusy, setRulesBusy] = useState<"reload" | "refresh" | "upload" | "">("");
@@ -953,8 +954,15 @@ function ReturnRouteContent() {
     }
   };
 
-  const remove = async (task: Task) => {
-    if (!task.id || !window.confirm(t("return_route.delete_task", { name: task.name }))) return;
+  const remove = (task: Task) => {
+    if (!task.id) return;
+    setPendingDeleteTask(task);
+  };
+
+  const confirmRemove = async () => {
+    const task = pendingDeleteTask;
+    setPendingDeleteTask(null);
+    if (!task?.id) return;
     try {
       await request("/delete", { ids: [task.id] });
       toast.success(t("return_route.task_deleted"));
@@ -1244,6 +1252,22 @@ function ReturnRouteContent() {
           </Tabs.Content>
         </Box>
       </Tabs.Root>
+      <Dialog.Root open={Boolean(pendingDeleteTask)} onOpenChange={(open) => { if (!open) setPendingDeleteTask(null); }}>
+        <Dialog.Content maxWidth="420px">
+          <Dialog.Title>{t("common.delete")}</Dialog.Title>
+          <Dialog.Description size="2" mt="2">
+            {pendingDeleteTask ? t("return_route.delete_task", { name: pendingDeleteTask.name }) : ""}
+          </Dialog.Description>
+          <Flex gap="3" mt="4" justify="end">
+            <Button variant="soft" color="gray" onClick={() => setPendingDeleteTask(null)}>
+              {t("common.cancel")}
+            </Button>
+            <Button color="red" onClick={() => { void confirmRemove(); }}>
+              {t("common.delete")}
+            </Button>
+          </Flex>
+        </Dialog.Content>
+      </Dialog.Root>
     </div>
   );
 }

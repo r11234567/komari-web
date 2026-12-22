@@ -77,7 +77,6 @@ export default function AboutPage() {
       "react-dom",
       "react-i18next",
       "react-markdown",
-      "react-toastify",
       "recharts",
       "remark-gfm",
       "sonner",

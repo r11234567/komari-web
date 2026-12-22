@@ -7,10 +7,7 @@ type BridgeReady = {
   token: string;
 };
 
-const BLOCKED_BRIDGE_HEADERS = new Set([
-  "x-real-ip",
-  "x-bind-ticket",
-  "x-install-token",
+const RESERVED_KOMARI_HEADERS = new Set([
   "x-komari-step-up",
   "x-komari-principal",
   "x-komari-signature",
@@ -18,6 +15,12 @@ const BLOCKED_BRIDGE_HEADERS = new Set([
   "x-komari-nonce",
   "x-komari-body-mode",
   "x-komari-session",
+]);
+
+const BLOCKED_BRIDGE_HEADERS = new Set([
+  "x-real-ip",
+  "x-bind-ticket",
+  "x-install-token",
 ]);
 
 const BLOCKED_BRIDGE_HEADER_PREFIXES = [
@@ -30,30 +33,17 @@ const BLOCKED_BRIDGE_HEADER_PREFIXES = [
   "x-otp",
   "x-csrf-",
   "x-xsrf-",
-  "x-komari-workspace-",
-  "x-komari-credential-",
-  "x-komari-agent-",
-  "x-komari-remote-",
-  "x-komari-terminal-",
-  "x-komari-transfer-",
-  "x-komari-upload-",
-  "x-komari-plugin-",
-  "x-komari-session-",
-  "x-komari-file-",
-  "x-komari-rescue-",
-  "x-komari-ssh-",
-  "x-komari-storage-",
-  "x-komari-auth",
-  "x-komari-token",
-  "x-komari-api-key",
-  "x-komari-secret",
-  "x-komari-csrf",
-  "x-komari-2fa",
-  "x-komari-pq",
-  "x-komari-stream-",
 ];
 
-export function sanitizeBridgeHttpHeaders(raw: unknown): Record<string, string> | undefined {
+function isOwnPluginKomariHeader(normalized: string, pluginShort?: string): boolean {
+  if (!pluginShort) return false;
+  const short = pluginShort.trim().toLowerCase();
+  if (!short || !/^[a-z0-9-]+$/.test(short)) return false;
+  const prefix = `x-${short}`;
+  return normalized === prefix || normalized.startsWith(`${prefix}-`);
+}
+
+export function sanitizeBridgeHttpHeaders(raw: unknown, pluginShort?: string): Record<string, string> | undefined {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
   const entries = Object.entries(raw as Record<string, unknown>);
   if (entries.length === 0 || entries.length > 16) return undefined;
@@ -63,8 +53,12 @@ export function sanitizeBridgeHttpHeaders(raw: unknown): Record<string, string> 
     if (!/^x-[a-z0-9-]{1,62}$/.test(normalized)) return undefined;
     if (
       BLOCKED_BRIDGE_HEADERS.has(normalized) ||
+      RESERVED_KOMARI_HEADERS.has(normalized) ||
       BLOCKED_BRIDGE_HEADER_PREFIXES.some((prefix) => normalized.startsWith(prefix))
     ) {
+      return undefined;
+    }
+    if (normalized.startsWith("x-komari-") && !isOwnPluginKomariHeader(normalized, pluginShort)) {
       return undefined;
     }
     if (typeof val !== "string" || val.length > 256 || /[\r\n\0]/.test(val)) return undefined;
@@ -169,7 +163,7 @@ export function useLegacyPluginPageBridge(short: string | null, file: string | n
             fail(400, "Invalid plugin page request");
             return;
           }
-          if (http.headers !== undefined && sanitizeBridgeHttpHeaders(http.headers) === undefined) {
+          if (http.headers !== undefined && sanitizeBridgeHttpHeaders(http.headers, short ?? undefined) === undefined) {
             fail(400, "Invalid plugin page headers");
             return;
           }
@@ -180,7 +174,7 @@ export function useLegacyPluginPageBridge(short: string | null, file: string | n
         inFlight += 1;
         let response: unknown;
         try {
-          const safeHeaders = http?.headers ? sanitizeBridgeHttpHeaders(http.headers) : undefined;
+          const safeHeaders = http?.headers ? sanitizeBridgeHttpHeaders(http.headers, short ?? undefined) : undefined;
           const operation = http
             ? { http: { method: http.method, target: http.target, bodyBase64: http.bodyBase64, contentType: http.contentType, ...(safeHeaders ? { headers: safeHeaders } : {}) } }
             : { request: JSON.parse(data.body) as unknown };
