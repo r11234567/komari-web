@@ -167,7 +167,7 @@ export default function DatabaseMigration() {
               <Text>{t(`migration_center.sources.${source}.description`)}</Text>
               {status.mode === "import" && (
                 <label className="block">
-                  <Text as="div" weight="bold" mb="1">Install Token</Text>
+                  <Text as="div" weight="bold" mb="1">{t("install.token")}</Text>
                   <TextField.Root
                     type="password"
                     value={installToken}
@@ -180,7 +180,7 @@ export default function DatabaseMigration() {
                     }}
                   />
                   <Text as="div" size="1" color="gray" mt="1">
-                    Copy from the server startup log or KOMARI_INSTALL_TOKEN
+                    {t("install.token_hint")}
                   </Text>
                 </label>
               )}

@@ -81,7 +81,7 @@ export default function Install() {
   const next = () => {
     setError("");
     if (step === 1 && tokenRequired && !installToken.trim())
-      return setError("Install token is required. Copy it from the server startup log or KOMARI_INSTALL_TOKEN.");
+      return setError(t("install.token_required"));
     if (step === 1 && !username.trim())
       return setError(t("install.username_required"));
     if (step === 1 && password.length < 8)
@@ -182,7 +182,7 @@ export default function Install() {
                 {tokenRequired && (
                   <label>
                     <Text as="div" size="2" weight="bold" mb="1">
-                      Install Token
+                      {t("install.token")}
                     </Text>
                     <TextField.Root
                       type="password"
@@ -192,7 +192,7 @@ export default function Install() {
                       className="font-mono"
                     />
                     <Text as="div" size="1" color="gray" mt="1">
-                      Copy from the server startup log or KOMARI_INSTALL_TOKEN
+                      {t("install.token_hint")}
                     </Text>
                   </label>
                 )}
