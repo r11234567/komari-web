@@ -7,7 +7,53 @@ type BridgeReady = {
   token: string;
 };
 
-function sanitizeBridgeHttpHeaders(raw: unknown): Record<string, string> | undefined {
+const BLOCKED_BRIDGE_HEADERS = new Set([
+  "x-real-ip",
+  "x-bind-ticket",
+  "x-install-token",
+  "x-komari-step-up",
+  "x-komari-principal",
+  "x-komari-signature",
+  "x-komari-timestamp",
+  "x-komari-nonce",
+  "x-komari-body-mode",
+  "x-komari-session",
+]);
+
+const BLOCKED_BRIDGE_HEADER_PREFIXES = [
+  "x-forwarded-",
+  "x-original-",
+  "x-auth-",
+  "x-api-key",
+  "x-2fa-",
+  "x-two-factor-",
+  "x-otp",
+  "x-csrf-",
+  "x-xsrf-",
+  "x-komari-workspace-",
+  "x-komari-credential-",
+  "x-komari-agent-",
+  "x-komari-remote-",
+  "x-komari-terminal-",
+  "x-komari-transfer-",
+  "x-komari-upload-",
+  "x-komari-plugin-",
+  "x-komari-session-",
+  "x-komari-file-",
+  "x-komari-rescue-",
+  "x-komari-ssh-",
+  "x-komari-storage-",
+  "x-komari-auth",
+  "x-komari-token",
+  "x-komari-api-key",
+  "x-komari-secret",
+  "x-komari-csrf",
+  "x-komari-2fa",
+  "x-komari-pq",
+  "x-komari-stream-",
+];
+
+export function sanitizeBridgeHttpHeaders(raw: unknown): Record<string, string> | undefined {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
   const entries = Object.entries(raw as Record<string, unknown>);
   if (entries.length === 0 || entries.length > 16) return undefined;
@@ -15,9 +61,10 @@ function sanitizeBridgeHttpHeaders(raw: unknown): Record<string, string> | undef
   for (const [key, val] of entries) {
     const normalized = key.trim().toLowerCase();
     if (!/^x-[a-z0-9-]{1,62}$/.test(normalized)) return undefined;
-    if (normalized.startsWith("x-forwarded-") || normalized === "x-real-ip" ||
-        normalized.startsWith("x-original-") || normalized.startsWith("x-komari-session") ||
-        normalized.startsWith("x-auth-")) {
+    if (
+      BLOCKED_BRIDGE_HEADERS.has(normalized) ||
+      BLOCKED_BRIDGE_HEADER_PREFIXES.some((prefix) => normalized.startsWith(prefix))
+    ) {
       return undefined;
     }
     if (typeof val !== "string" || val.length > 256 || /[\r\n\0]/.test(val)) return undefined;

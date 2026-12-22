@@ -23,6 +23,7 @@ import { CredentialPurpose } from "@komari/proto/komari/credential/v1/credential
 import { credentialHeader } from "@/api/connect/trustedCredential";
 import { restCredentialResource } from "@/utils/credentialAction";
 import { buildEnableTwoFactorRequest } from "@/utils/accountTwoFactor";
+import { safeOAuthRedirectUrl } from "@/utils/loginRedirect";
 import NativePasskeys from "@/components/admin/NativePasskeys";
 import NativeCredentialContacts from "@/components/admin/NativeCredentialContacts";
 
@@ -223,7 +224,7 @@ const InnerLayout = () => {
           throw new Error(error.message || t("account_settings.sso_auth_failed"));
         }
         const payload = await response.json().catch(() => ({}));
-        const redirectUrl = typeof payload?.data?.redirect_url === "string" ? payload.data.redirect_url : "/api/oauth";
+        const redirectUrl = safeOAuthRedirectUrl(payload?.data?.redirect_url);
         window.location.assign(redirectUrl);
       },
     });

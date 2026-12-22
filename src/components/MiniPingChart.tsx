@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import DOMPurify from "dompurify";
 import { usePageVisible } from "@/hooks/usePageVisible";
 import { Card, Switch } from "@radix-ui/themes";
 import { CartesianGrid, Line, LineChart, XAxis, YAxis } from "recharts";
@@ -372,7 +373,12 @@ const MiniPingChart = ({
             <span className="text-sm font-medium">EWMA</span>
             <Tips mode="auto" side="top">
               <span
-                dangerouslySetInnerHTML={{ __html: t("chart.cutPeak_tips") }}
+                dangerouslySetInnerHTML={{
+                  __html: DOMPurify.sanitize(t("chart.cutPeak_tips"), {
+                    ALLOWED_TAGS: ["br", "b", "strong", "em", "code", "p", "span"],
+                    ALLOWED_ATTR: [],
+                  }),
+                }}
               />
             </Tips>
           </div>

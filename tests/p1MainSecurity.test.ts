@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { buildPluginPageSrc } from "../src/utils/pluginPage.ts";
 import { buildEnableTwoFactorRequest } from "../src/utils/accountTwoFactor.ts";
+import { sanitizeBridgeHttpHeaders } from "../src/utils/legacyPluginPageBridge.ts";
 
 test("plugin iframe helpers drop allow-same-origin and reject traversal/query injection", () => {
   const adminPageSource = readFileSync(new URL("../src/pages/admin/plugin_page.tsx", import.meta.url), "utf8");
@@ -41,26 +42,51 @@ test("plugin iframe helpers drop allow-same-origin and reject traversal/query in
   }
 });
 
-test("enabling TOTP 2FA sends same-origin credentials and wires step-up token for passkey/contact users", () => {
+test("enabling TOTP 2FA sends JSON body with same-origin credentials and wires step-up token for passkey/contact users", () => {
   const direct = buildEnableTwoFactorRequest(" 123456 ");
-  assert.equal(direct.url, "/api/admin/2fa/enable?code=123456");
+  assert.equal(direct.url, "/api/admin/2fa/enable");
   assert.equal(direct.init.method, "POST");
   assert.equal(direct.init.credentials, "same-origin");
-  assert.equal(direct.init.headers, undefined);
+  assert.equal(direct.init.body, JSON.stringify({ code: "123456" }));
+  assert.deepEqual(direct.init.headers, { "Content-Type": "application/json" });
 
   const controller = new AbortController();
   const steppedUp = buildEnableTwoFactorRequest("654321", "cred-token-abc", controller.signal);
-  assert.equal(steppedUp.url, "/api/admin/2fa/enable?code=654321");
+  assert.equal(steppedUp.url, "/api/admin/2fa/enable");
   assert.equal(steppedUp.init.method, "POST");
   assert.equal(steppedUp.init.credentials, "same-origin");
   assert.equal(steppedUp.init.signal, controller.signal);
+  assert.equal(steppedUp.init.body, JSON.stringify({ code: "654321" }));
   assert.deepEqual(steppedUp.init.headers, {
+    "Content-Type": "application/json",
     "X-Komari-Credential-Authorization": "cred-token-abc",
   });
 
   const accountSource = readFileSync(new URL("../src/pages/admin/account.tsx", import.meta.url), "utf8");
   assert.match(accountSource, /requiresStepUp=\{Boolean\(account\?\.trusted_2fa_enabled\)\}/);
   assert.match(accountSource, /restCredentialResource\("POST",\s*"\/api\/admin\/2fa\/enable"\)/);
+});
+
+test("plugin bridge header sanitizer blocks sensitive auth, 2FA, CSRF, and reserved headers", () => {
+  assert.deepEqual(sanitizeBridgeHttpHeaders({ "x-komari-gfw": "1" }), { "x-komari-gfw": "1" });
+  for (const header of [
+    "x-2fa-code",
+    "x-two-factor-code",
+    "x-otp",
+    "x-csrf-token",
+    "x-xsrf-token",
+    "x-bind-ticket",
+    "x-install-token",
+    "x-api-key",
+    "x-forwarded-for",
+    "x-real-ip",
+    "x-komari-credential-authorization",
+    "x-komari-workspace-grant",
+    "x-komari-session",
+    "x-komari-pq-get",
+  ]) {
+    assert.equal(sanitizeBridgeHttpHeaders({ [header]: "val" }), undefined, `expected ${header} to be blocked`);
+  }
 });
 
 test("plugin icon sources stay inside their package and names resolve only own icons", () => {

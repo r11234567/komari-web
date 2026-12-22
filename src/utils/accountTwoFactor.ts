@@ -5,17 +5,20 @@ export function buildEnableTwoFactorRequest(
   credentialToken?: string,
   signal?: AbortSignal,
 ): { url: string; init: RequestInit } {
-  const headers: Record<string, string> = {};
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+  };
   if (credentialToken) {
     headers[credentialHeader] = credentialToken;
   }
   return {
-    url: `/api/admin/2fa/enable?code=${encodeURIComponent(code.trim())}`,
+    url: "/api/admin/2fa/enable",
     init: {
       method: "POST",
       credentials: "same-origin",
       signal,
-      ...(Object.keys(headers).length > 0 ? { headers } : {}),
+      headers,
+      body: JSON.stringify({ code: code.trim() }),
     },
   };
 }
