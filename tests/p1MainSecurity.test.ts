@@ -111,3 +111,15 @@ test("execution output decodes multibyte characters across interleaved stdout an
   assert.equal(stream.finish(), "\uFFFD");
   assert.equal(stream.finish(), "");
 });
+
+test("index.html uses external appearance init assets instead of inline script or style blocks", () => {
+  const indexHtml = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  assert.doesNotMatch(indexHtml, /<style\b/i);
+  const scriptTags = indexHtml.match(/<script\b[^>]*>/gi) ?? [];
+  assert.ok(scriptTags.length >= 2, "expected external script tags in index.html");
+  for (const tag of scriptTags) {
+    assert.match(tag, /\bsrc=["'][^"']+["']/i, `expected external src on script tag: ${tag}`);
+  }
+  assert.match(indexHtml, /<script\s+src="%BASE_URL%appearance-init\.js"><\/script>/);
+  assert.match(indexHtml, /<link\s+rel="stylesheet"\s+href="%BASE_URL%appearance-init\.css"\s*\/>/);
+});
