@@ -50,10 +50,22 @@ test("typing GB in the machine editor submits decimal bytes, including after blu
   await h.save();
   assert.equal(h.requests[0].body.traffic_limit, 550_000_000_000);
 });
-test("explicit GiB remains binary but normalized display states the actual decimal GB", async () => {
-  const h = harness(); h.change("550 GiB"); h.blur();
-  assert.equal(h.field().props.value, "590.5580032 GB");
-  await h.save(); assert.equal(h.requests[0].body.traffic_limit, 590_558_003_200);
+test("explicit GiB and TiB display in GiB while retaining binary bytes", async () => {
+  const h = harness();
+  h.change("550 GiB"); h.blur();
+  assert.equal(h.field().props.value, "550 GiB");
+  await h.save();
+  assert.equal(h.requests[0].body.traffic_limit, 590_558_003_200);
+
+  h.change("1 TiB"); h.blur();
+  assert.equal(h.field().props.value, "1024 GiB");
+  await h.save();
+  assert.equal(h.requests[1].body.traffic_limit, 1_099_511_627_776);
+
+  h.change("1 TB"); h.blur();
+  assert.equal(h.field().props.value, "1000 GB");
+  await h.save();
+  assert.equal(h.requests[2].body.traffic_limit, 1_000_000_000_000);
 });
 test("an unrelated edit preserves original bytes exactly", async () => {
   const h = harness(123_456_789_123); await h.save();

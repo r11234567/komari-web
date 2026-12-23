@@ -43,6 +43,7 @@ export type NodeLike = {
   mem_total?: number;
   swap_total?: number;
   disk_total?: number;
+  traffic_limit?: number;
 };
 
 export type MetricDefinition = {

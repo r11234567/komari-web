@@ -7,7 +7,8 @@ import type { TrafficEvidenceCoverage, TrafficEvidenceHour } from "@komari/proto
 import { useTranslation } from "react-i18next";
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { NodeBasicInfo } from "@/contexts/NodeListContext";
-import { formatTrafficGB } from "@/utils/trafficDisplay";
+import { formatTraffic } from "@/utils/trafficDisplay";
+import { trafficUnitFromLimitBytes } from "@/utils/trafficQuota";
 import { attributedBytes, evidenceByteLabel, evidenceBytes, HOUR, hourBuckets, hourStart, observedBillingDay, observedTotals, trafficChartBuckets } from "@/utils/trafficEvidence";
 
 export function CoverageDetails({ coverage, latest = false }: { coverage: TrafficEvidenceCoverage; latest?: boolean }) {
@@ -36,7 +37,8 @@ export function TrafficHourPanel({ rows, now, count, node }: { rows: TrafficEvid
   const [pinned, setPinned] = useState<number>();
   const tooltipId = useId();
   const locale = i18n.resolvedLanguage ?? "en";
-  const label = (n: bigint) => evidenceByteLabel(n, locale);
+  const trafficUnit = trafficUnitFromLimitBytes(node.traffic_limit);
+  const label = (n: bigint) => evidenceByteLabel(n, locale, trafficUnit);
   const time = (n: number) => new Date(n * 1_000).toLocaleString(locale, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", timeZoneName: "shortOffset" });
   const current = hourStart(now);
   const range = hourBuckets(rows, now, count);
@@ -90,7 +92,7 @@ export function TrafficHourPanel({ rows, now, count, node }: { rows: TrafficEvid
     { title: windowLabel, value: available.length ? label(observedTotals(available).total) : "—",
       note: t("trafficEvidence.recordedBuckets", { n: available.length, total: count }) },
     { title: t("trafficEvidence.billing"), value: !hasQuota ? t("trafficEvidence.unlimited")
-      : billing == null ? "—" : billing < 0 ? t("trafficEvidence.overQuota", { value: formatTrafficGB(-billing) }) : formatTrafficGB(billing),
+      : billing == null ? "—" : billing < 0 ? t("trafficEvidence.overQuota", { value: formatTraffic(-billing, trafficUnit) }) : formatTraffic(billing, trafficUnit),
       note: hasQuota ? t("trafficEvidence.billingNote", { rule }) : undefined },
   ];
   return (

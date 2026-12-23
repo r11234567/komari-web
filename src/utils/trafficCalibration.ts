@@ -1,8 +1,9 @@
-import type { CountingType } from "./trafficQuota.ts";
+import { GB_BYTES, GIB_BYTES, type CountingType, type TrafficUnit } from "./trafficQuota.ts";
 
-// Provider billing uses decimal GB. Keep input as decimal text until the exact
-// integer-byte conversion; never parseFloat/round a provider value silently.
-export const GB_BYTES = 1_000_000_000;
+// Provider billing uses the node's configured base unit (decimal GB or binary
+// GiB). Keep input as decimal text until exact integer-byte conversion; never
+// parseFloat/round a provider value silently.
+export { GB_BYTES };
 export type TrafficUsage = { up: number; down: number };
 export const countingTypeLabels: Record<CountingType, string> = { sum: "上传 + 下载", max: "上下行较大值", min: "上下行较小值", up: "仅上传", down: "仅下载" };
 export type TrafficPolicy = {
@@ -59,10 +60,15 @@ export function trafficCutoff(value: string) {
   return date.toISOString();
 }
 
-export function gbToBytes(input: string): number {
+export function trafficUnitToBytes(input: string, unit: TrafficUnit = "GB"): number {
   const value = input.trim();
   if (!/^\d+(?:\.\d{1,2})?$/.test(value)) {
-    throw new Error("请输入非负 GB 数值，最多两位小数");
+    throw new Error(`请输入非负 ${unit} 数值，最多两位小数`);
+  }
+  if (unit === "GiB") {
+    const bytes = Math.round(Number(value) * GIB_BYTES);
+    if (!Number.isSafeInteger(bytes) || bytes < 0) throw new Error("流量数值超出支持范围");
+    return bytes;
   }
   const [whole, fraction = ""] = value.split(".");
   const bytes = BigInt(whole) * 1_000_000_000n + BigInt(fraction.padEnd(2, "0")) * 10_000_000n;
@@ -70,16 +76,25 @@ export function gbToBytes(input: string): number {
   return Number(bytes);
 }
 
-export function bytesToGB(bytes: number): string {
+export function bytesToTrafficUnit(bytes: number, unit: TrafficUnit = "GB"): string {
   if (!Number.isSafeInteger(bytes)) throw new Error("流量超出精确显示范围");
-  return (bytes / GB_BYTES).toFixed(2);
+  const divisor = unit === "GiB" ? GIB_BYTES : GB_BYTES;
+  return (bytes / divisor).toFixed(2);
 }
 
-export function calibrationTargets(snapshot: CalibrationSnapshot, up: string, down: string) {
+export function gbToBytes(input: string): number {
+  return trafficUnitToBytes(input, "GB");
+}
+
+export function bytesToGB(bytes: number): string {
+  return bytesToTrafficUnit(bytes, "GB");
+}
+
+export function calibrationTargets(snapshot: CalibrationSnapshot, up: string, down: string, unit: TrafficUnit = "GB") {
   // Unedited rounded fields must preserve every byte of the original value.
   return {
-    target_up: up.trim() === bytesToGB(snapshot.effective.up) ? snapshot.effective.up : gbToBytes(up),
-    target_down: down.trim() === bytesToGB(snapshot.effective.down) ? snapshot.effective.down : gbToBytes(down),
+    target_up: up.trim() === bytesToTrafficUnit(snapshot.effective.up, unit) ? snapshot.effective.up : trafficUnitToBytes(up, unit),
+    target_down: down.trim() === bytesToTrafficUnit(snapshot.effective.down, unit) ? snapshot.effective.down : trafficUnitToBytes(down, unit),
   };
 }
 
@@ -96,9 +111,9 @@ export function billableUsage(value: TrafficUsage, kind: CountingType): number {
   return result;
 }
 
-export function calibrationTotalTarget(snapshot: CalibrationSnapshot, kind: CountingType, total: string) {
+export function calibrationTotalTarget(snapshot: CalibrationSnapshot, kind: CountingType, total: string, unit: TrafficUnit = "GB") {
   const current = billableUsage(snapshot.effective, kind);
-  return { target_total: total.trim() === bytesToGB(current) ? current : gbToBytes(total), counting_type: kind };
+  return { target_total: total.trim() === bytesToTrafficUnit(current, unit) ? current : trafficUnitToBytes(total, unit), counting_type: kind };
 }
 
 export function trafficResetPayload(day: string, clock: string, timezone: string) {

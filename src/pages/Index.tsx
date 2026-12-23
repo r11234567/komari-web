@@ -11,7 +11,8 @@ import {
 import { useTranslation } from "react-i18next";
 import React, { useCallback, useMemo, Suspense } from "react";
 const NodeDisplay = React.lazy(() => import("../components/NodeDisplay"));
-import { formatTrafficGB } from "@/utils/trafficDisplay";
+import { formatTraffic } from "@/utils/trafficDisplay";
+import { trafficUnitFromLimitBytes } from "@/utils/trafficQuota";
 import { useLiveData } from "../contexts/LiveDataContext";
 import { useNodeList } from "@/contexts/NodeListContext";
 import Loading from "@/components/loading";
@@ -68,10 +69,19 @@ const Index = () => {
     let speedUp = 0;
     let speedDown = 0;
 
+    let binaryQuotaNodes = 0;
+    let decimalQuotaNodes = 0;
     for (const node of nodeList ?? []) {
       if (!onlineSet.has(node.uuid)) continue;
 
       regions.add(node.region);
+      if (node.traffic_limit > 0) {
+        if (trafficUnitFromLimitBytes(node.traffic_limit) === "GiB") {
+          binaryQuotaNodes++;
+        } else {
+          decimalQuotaNodes++;
+        }
+      }
       const record = liveData.data[node.uuid];
       if (!record) continue;
 
@@ -81,9 +91,10 @@ const Index = () => {
       speedDown += record.network.down || 0;
     }
 
+    const summaryUnit = binaryQuotaNodes > 0 && decimalQuotaNodes === 0 ? "GiB" : "GB";
     return {
       regionCount: regions.size,
-      trafficText: `↑ ${formatTrafficGB(totalUp)} / ↓ ${formatTrafficGB(totalDown)}`,
+      trafficText: `↑ ${formatTraffic(totalUp, summaryUnit)} / ↓ ${formatTraffic(totalDown, summaryUnit)}`,
       speedText: `↑ ${formatSpeed(speedUp)} / ↓ ${formatSpeed(speedDown)}`,
     };
   }, [liveData.data, nodeList, onlineSet]);

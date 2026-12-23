@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { billableUsage, bytesToGB, calibrationTargets, calibrationTotalTarget, gbToBytes, trafficRequest, trafficResetPayload } from "../src/utils/trafficCalibration.ts";
+import { billableUsage, bytesToGB, bytesToTrafficUnit, calibrationTargets, calibrationTotalTarget, gbToBytes, trafficRequest, trafficResetPayload, trafficUnitToBytes } from "../src/utils/trafficCalibration.ts";
 import type { CalibrationSnapshot } from "../src/utils/trafficCalibration.ts";
 
 test("provider decimal GB preserves two decimal places exactly", () => {
@@ -48,6 +48,23 @@ test("provider total uses node counting basis and preserves untouched integer by
   assert.deepEqual(calibrationTotalTarget(snapshot, "max", "50.72"), { target_total: 50_720_000_000, counting_type: "max" });
   assert.throws(() => calibrationTotalTarget(snapshot, "up", "1.234"));
   assert.throws(() => billableUsage({ up: Number.MAX_SAFE_INTEGER, down: 1 }, "sum"));
+});
+
+test("GiB calibration helpers convert with binary base unit and preserve untouched bytes", () => {
+  assert.equal(trafficUnitToBytes("550", "GiB"), 590_558_003_200);
+  assert.equal(trafficUnitToBytes("1024.5", "GiB"), 1_100_048_498_688);
+  assert.equal(bytesToTrafficUnit(590_558_003_200, "GiB"), "550.00");
+  assert.equal(bytesToTrafficUnit(1_099_511_627_776, "GiB"), "1024.00");
+  assert.throws(() => trafficUnitToBytes("1.234", "GiB"), /GiB/);
+  const snapshot = { effective: { up: 1_073_741_824 + 123, down: 2_147_483_648 + 456 } } as CalibrationSnapshot;
+  assert.deepEqual(calibrationTargets(snapshot, "1.00", "3.00", "GiB"), {
+    target_up: snapshot.effective.up,
+    target_down: 3 * 1_073_741_824,
+  });
+  assert.deepEqual(calibrationTotalTarget(snapshot, "sum", "3.00", "GiB"), {
+    target_total: snapshot.effective.up + snapshot.effective.down,
+    counting_type: "sum",
+  });
 });
 
 test("API failures and cancellation remain failures, with full server message", async () => {

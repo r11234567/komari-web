@@ -1,5 +1,6 @@
 import type { TrafficAccounting } from "@komari/proto/komari/browser/v1/browser_pb";
 import { timestampDate } from "@bufbuild/protobuf/wkt";
+import { GB_BYTES, GIB_BYTES, trafficUnitFromLimitBytes, type TrafficUnit } from "./trafficQuota.ts";
 
 export type TrafficAccountingView = {
   resetDay?: number;
@@ -28,10 +29,20 @@ export function trafficAccountingView(value?: TrafficAccounting): TrafficAccount
   };
 }
 
-// Billing traffic uses the same decimal GB as provider calibration. RAM, disks
-// and transfer rates keep their existing binary formatting.
+// Billing traffic uses the node's quota base unit: decimal GB (1,000,000,000)
+// for GB/TB quotas, or binary GiB (1,073,741,824) for GiB/TiB quotas. RAM,
+// disks and transfer rates keep their existing binary formatting.
+export function formatTraffic(bytes: number, unit: TrafficUnit = "GB"): string {
+  const divisor = unit === "GiB" ? GIB_BYTES : GB_BYTES;
+  return `${(Math.max(0, bytes) / divisor).toFixed(2)} ${unit}`;
+}
+
+export function formatNodeTraffic(bytes: number, trafficLimit?: number | null): string {
+  return formatTraffic(bytes, trafficUnitFromLimitBytes(trafficLimit));
+}
+
 export function formatTrafficGB(bytes: number): string {
-  return `${(Math.max(0, bytes) / 1_000_000_000).toFixed(2)} GB`;
+  return formatTraffic(bytes, "GB");
 }
 
 export function trafficResetDescription(value: TrafficAccountingView): string {
