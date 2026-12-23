@@ -2748,6 +2748,16 @@
     "batch_eligible": "対象：{{count}}",
     "batch_skipped": "スキップ：{{count}}",
     "batch_submit": "{{count}} 台を更新",
-    "batch_scheduled": "{{count}} 台のノードにアップグレード指示を発行しました"
+    "batch_scheduled": "{{count}} 台のノードにアップグレード指示を発行しました",
+    "phase_waiting": "応答待ち",
+    "waiting_hint": "指示は発行済みです。komari-host からの応答はまだありません（約 2 分間隔で確認）。",
+    "waiting_short": "応答未受信",
+    "target_same_version": "対象バージョンは現在のバージョンと同じです。",
+    "target_downgrade": "対象バージョンは現在より古いため、デフォルトでは拒否されます（必要時は対象ホストで --allow-downgrade を実行）。",
+    "target_stable_to_snapshot": "安定版から Snapshot への切り替えはデフォルトで拒否されます（必要時は対象ホストで --allow-downgrade を実行）。",
+    "target_invalid": "正確なリリースタグ（例: 1.2.101）または Snapshot タグ（例: Snapshot-2612231230）を入力してください。",
+    "target_snapshot_note": "Snapshot 同士の更新はタイムスタンプの昇順のみ許可されます（古いビルドでは新しい komari-host が必要です）。",
+    "batch_incompatible": "対象バージョンと非互換のためスキップする {{count}} 台:",
+    "batch_status_title": "ノードの更新状態"
   }
 }

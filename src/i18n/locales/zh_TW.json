@@ -2797,6 +2797,16 @@
     "batch_eligible": "可升級：{{count}}",
     "batch_skipped": "已跳過：{{count}}",
     "batch_submit": "下發給 {{count}} 台節點",
-    "batch_scheduled": "已為 {{count}} 台節點下發簽章升級指令"
+    "batch_scheduled": "已為 {{count}} 台節點下發簽章升級指令",
+    "phase_waiting": "等待回報",
+    "waiting_hint": "已簽發指令，尚未收到 komari-host 回報（排程約每 2 分鐘拉取一次）。",
+    "waiting_short": "尚未收到回報",
+    "target_same_version": "目標版本與目前版本相同，無需下發升級。",
+    "target_downgrade": "目標版本低於目前版本，預設安全策略會拒絕降級（如需回退請在目標機手動執行 --allow-downgrade）。",
+    "target_stable_to_snapshot": "預設拒絕從正式版切換至 Snapshot 版本（如需切換請在目標機手動執行 --allow-downgrade）。",
+    "target_invalid": "請輸入精確的正式發布標籤（如 1.2.101）或 Snapshot 標籤（如 Snapshot-2612231230）。",
+    "target_snapshot_note": "Snapshot 之間僅允許依時間戳單調升級；較舊版本需要較新的 komari-host 才能支援。",
+    "batch_incompatible": "以下 {{count}} 台節點與目標版本不相容，將會跳過：",
+    "batch_status_title": "節點目前升級狀態"
   }
 }

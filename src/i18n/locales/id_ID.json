@@ -2748,6 +2748,16 @@
     "batch_eligible": "Didukung: {{count}}",
     "batch_skipped": "Dilewati: {{count}}",
     "batch_submit": "Tingkatkan {{count}} node",
-    "batch_scheduled": "Peningkatan bertanda tangan dijadwalkan untuk {{count}} node"
+    "batch_scheduled": "Peningkatan bertanda tangan dijadwalkan untuk {{count}} node",
+    "phase_waiting": "Menunggu laporan",
+    "waiting_hint": "Instruksi telah diterbitkan; belum ada laporan dari komari-host (polling sekitar setiap 2 menit).",
+    "waiting_short": "Belum ada laporan",
+    "target_same_version": "Versi target sama dengan versi saat ini; tidak perlu peningkatan.",
+    "target_downgrade": "Versi target lebih lama dari versi saat ini. Penurunan versi ditolak secara default (gunakan --allow-downgrade secara lokal jika diperlukan).",
+    "target_stable_to_snapshot": "Beralih dari rilis stabil ke Snapshot ditolak secara default (gunakan --allow-downgrade secara lokal jika diperlukan).",
+    "target_invalid": "Masukkan tag rilis yang tepat (mis. 1.2.101) atau tag Snapshot (mis. Snapshot-2612231230).",
+    "target_snapshot_note": "Peningkatan antar-Snapshot hanya diizinkan secara monoton berdasarkan stempel waktu; build lama memerlukan komari-host terbaru.",
+    "batch_incompatible": "Melewati {{count}} node yang tidak kompatibel dengan versi target:",
+    "batch_status_title": "Status peningkatan node"
   }
 }

@@ -3348,6 +3348,16 @@
     "batch_eligible": "可升级：{{count}}",
     "batch_skipped": "已跳过：{{count}}",
     "batch_submit": "下发给 {{count}} 台节点",
-    "batch_scheduled": "已为 {{count}} 台节点下发签名升级指令"
+    "batch_scheduled": "已为 {{count}} 台节点下发签名升级指令",
+    "phase_waiting": "等待回报",
+    "waiting_hint": "已签发指令，尚未收到 komari-host 回报（定时任务约每 2 分钟拉取一次）。",
+    "waiting_short": "尚未收到回报",
+    "target_same_version": "目标版本与当前版本相同，无需下发升级。",
+    "target_downgrade": "目标版本低于当前版本，默认安全策略会拒绝降级（如需回退请在目标机手动执行 --allow-downgrade）。",
+    "target_stable_to_snapshot": "默认拒绝从正式版切换至 Snapshot 版本（如需切换请在目标机手动执行 --allow-downgrade）。",
+    "target_invalid": "请输入精确的正式发布标签（如 1.2.101）或 Snapshot 标签（如 Snapshot-2612231230）。",
+    "target_snapshot_note": "Snapshot 之间仅允许按时间戳单调升级；较旧版本需要更新的 komari-host 才能支持。",
+    "batch_incompatible": "以下 {{count}} 台节点与目标版本不兼容，将被跳过：",
+    "batch_status_title": "节点当前升级状态"
   }
 }

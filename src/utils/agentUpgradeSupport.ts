@@ -6,23 +6,122 @@ export type UpgradeSupportResult =
 
 const NON_LINUX_OS_RE = /(windows|win32|win64|darwin|macos|mac os|freebsd|openbsd|netbsd)/i;
 const CONTAINER_VIRT_RE = /^(docker|podman|containerd|cri-o)$/i;
-const SEMVER_RE = /^v?(\d+)\.(\d+)\.(\d+)(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/;
+const SEMVER_RE = /^v?(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$/;
+const SNAPSHOT_RE = /^Snapshot-(\d{8,})$/i;
+const RELEASE_TAG_RE = /^[A-Za-z0-9._+-]{1,100}$/;
 
-function parseThreePartSemver(version: string): [number, number, number] | null {
+export type UpgradeTargetWarningReason =
+  | "same_version"
+  | "downgrade"
+  | "stable_to_snapshot"
+  | "invalid_target";
+
+export type UpgradeTargetCheck =
+  | { ok: true; note?: "snapshot_to_snapshot" }
+  | { ok: false; reason: UpgradeTargetWarningReason };
+
+type ParsedSemver = {
+  major: number;
+  minor: number;
+  patch: number;
+  pre: string[];
+};
+
+function parseSemver(version: string): ParsedSemver | null {
   const match = version.trim().match(SEMVER_RE);
   if (!match) return null;
-  return [Number(match[1]), Number(match[2]), Number(match[3])];
+  const pre = match[4] ? match[4].split(".") : [];
+  if (pre.some((id) => !id)) return null;
+  return {
+    major: Number(match[1]),
+    minor: Number(match[2]),
+    patch: Number(match[3]),
+    pre,
+  };
+}
+
+function compareSemver(a: ParsedSemver, b: ParsedSemver): number {
+  if (a.major !== b.major) return a.major < b.major ? -1 : 1;
+  if (a.minor !== b.minor) return a.minor < b.minor ? -1 : 1;
+  if (a.patch !== b.patch) return a.patch < b.patch ? -1 : 1;
+  if (a.pre.length === 0 && b.pre.length === 0) return 0;
+  if (a.pre.length === 0) return 1;
+  if (b.pre.length === 0) return -1;
+  const limit = Math.min(a.pre.length, b.pre.length);
+  for (let i = 0; i < limit; i++) {
+    if (a.pre[i] === b.pre[i]) continue;
+    const aNum = /^\d+$/.test(a.pre[i]);
+    const bNum = /^\d+$/.test(b.pre[i]);
+    if (aNum && bNum) return BigInt(a.pre[i]) < BigInt(b.pre[i]) ? -1 : 1;
+    if (aNum) return -1;
+    if (bNum) return 1;
+    return a.pre[i] < b.pre[i] ? -1 : 1;
+  }
+  if (a.pre.length !== b.pre.length) return a.pre.length < b.pre.length ? -1 : 1;
+  return 0;
+}
+
+function parseSnapshotTimestamp(version: string): bigint | null {
+  const match = version.trim().match(SNAPSHOT_RE);
+  if (!match) return null;
+  return BigInt(match[1]);
+}
+
+function normalizeVersion(version: string): string {
+  return version.trim().replace(/^v/, "");
 }
 
 function isLegacySemver(version: string): boolean {
-  const parsed = parseThreePartSemver(version);
+  const parsed = parseSemver(version);
   if (!parsed) return false;
-  const [maj, min, pat] = parsed;
   // Panel-triggered komari-host upgrades were introduced after 1.2.100.
   // Non-semver builds (e.g., Snapshot-* / dev-*) are supported by P1-3.
-  if (maj !== 1) return maj < 1;
-  if (min !== 2) return min < 2;
-  return pat <= 100;
+  if (parsed.major !== 1) return parsed.major < 1;
+  if (parsed.minor !== 2) return parsed.minor < 2;
+  return parsed.patch <= 100;
+}
+
+export function classifyAgentUpgradeTarget(
+  currentVersion: string | undefined,
+  targetVersion: string,
+): UpgradeTargetCheck {
+  const target = targetVersion.trim();
+  if (!target) return { ok: true };
+  if (target === "latest" || target === "." || target.includes("..") || !RELEASE_TAG_RE.test(target)) {
+    return { ok: false, reason: "invalid_target" };
+  }
+  const targetSemver = parseSemver(target);
+  const targetSnap = parseSnapshotTimestamp(target);
+  if (!targetSemver && targetSnap === null) {
+    return { ok: false, reason: "invalid_target" };
+  }
+
+  const current = (currentVersion ?? "").trim();
+  if (!current) return { ok: true };
+  if (normalizeVersion(target) === normalizeVersion(current)) {
+    return { ok: false, reason: "same_version" };
+  }
+
+  const curSemver = parseSemver(current);
+  const curSnap = parseSnapshotTimestamp(current);
+  if (targetSemver && curSemver) {
+    const cmp = compareSemver(targetSemver, curSemver);
+    if (cmp === 0) return { ok: false, reason: "same_version" };
+    if (cmp < 0) return { ok: false, reason: "downgrade" };
+    return { ok: true };
+  }
+  if (targetSnap !== null && curSnap !== null) {
+    if (targetSnap === curSnap) return { ok: false, reason: "same_version" };
+    if (targetSnap < curSnap) return { ok: false, reason: "downgrade" };
+    return { ok: true, note: "snapshot_to_snapshot" };
+  }
+  if (curSemver && targetSnap !== null) {
+    return { ok: false, reason: "stable_to_snapshot" };
+  }
+  if (!curSemver && targetSemver) {
+    return { ok: true };
+  }
+  return { ok: false, reason: "invalid_target" };
 }
 
 export function classifyAgentUpgradeSupport(node: {

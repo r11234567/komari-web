@@ -3354,6 +3354,16 @@
     "batch_eligible": "Eligible: {{count}}",
     "batch_skipped": "Skipped: {{count}}",
     "batch_submit": "Upgrade {{count}} node(s)",
-    "batch_scheduled": "Scheduled signed upgrade for {{count}} node(s)"
+    "batch_scheduled": "Scheduled signed upgrade for {{count}} node(s)",
+    "phase_waiting": "Waiting for report",
+    "waiting_hint": "Intent issued; no report received from komari-host yet (timer polls roughly every 2 minutes).",
+    "waiting_short": "No report yet",
+    "target_same_version": "Target version matches the current version; no upgrade needed.",
+    "target_downgrade": "Target version is older than current. Downgrades are rejected by default (use --allow-downgrade locally if needed).",
+    "target_stable_to_snapshot": "Switching from a stable release to a Snapshot build is rejected by default (use --allow-downgrade locally if needed).",
+    "target_invalid": "Enter an exact release tag (e.g. 1.2.101) or Snapshot tag (e.g. Snapshot-2612231230).",
+    "target_snapshot_note": "Snapshot-to-Snapshot upgrades are only allowed monotonically by timestamp; older builds require an updated komari-host.",
+    "batch_incompatible": "Skipping {{count}} node(s) incompatible with the target version:",
+    "batch_status_title": "Node upgrade statuses"
   }
 }
