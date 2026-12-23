@@ -79,7 +79,7 @@ export const LoginForm = ({
     }
   }
   const isLoading = login.busy || passkeyBusy;
-  const fieldId = React.useId().replace(/:/g, "");
+  const fieldId = React.useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const passwordLoginEnabled = !publicInfo?.disable_password_login;
   const isFormValid =
     passwordLoginEnabled && username.trim() !== "" && password.trim() !== "";

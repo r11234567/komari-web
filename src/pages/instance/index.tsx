@@ -14,6 +14,7 @@ import { usePublicInfo } from "@/contexts/PublicInfoContext";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { AccountProvider } from "@/contexts/AccountContext";
 import { queryRecentLiveRecords } from "@/api/connect/public";
+import { isAbortError } from "@/api/connect/client";
 
 export default function InstancePage() {
   const { t } = useTranslation();
@@ -119,7 +120,7 @@ export default function InstancePage() {
         }
       })
       .catch((err) => {
-        if (err?.name !== "AbortError") {
+        if (!controller.signal.aborted && !isAbortError(err)) {
           console.error("Failed to fetch recent data:", err);
         }
       });
