@@ -78,8 +78,10 @@ function useUpgradePanelState(open: boolean) {
   const [loading, setLoading] = React.useState(false);
   const [data, setData] = React.useState<UpgradeListResponse | null>(null);
 
-  const load = React.useCallback(async () => {
-    setLoading(true);
+  const load = React.useCallback(async (silent = false) => {
+    if (!silent) {
+      setLoading(true);
+    }
     try {
       const response = await fetch("/api/admin/agent-upgrades", {
         credentials: "same-origin",
@@ -91,17 +93,21 @@ function useUpgradePanelState(open: boolean) {
       const payload = (await response.json()) as { data?: UpgradeListResponse };
       setData(payload.data ?? { intents: [] });
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : String(error));
+      if (!silent) {
+        toast.error(error instanceof Error ? error.message : String(error));
+      }
     } finally {
-      setLoading(false);
+      if (!silent) {
+        setLoading(false);
+      }
     }
   }, []);
 
   React.useEffect(() => {
     if (!open) return;
-    void load();
+    void load(false);
     const timer = window.setInterval(() => {
-      if (!document.hidden) void load();
+      if (!document.hidden) void load(true);
     }, 5000);
     return () => window.clearInterval(timer);
   }, [open, load]);
@@ -173,7 +179,7 @@ export function AgentUpgradeDialog({
             throw new Error(payload?.message || `HTTP ${response.status}`);
           }
           toast.success(t("agent_upgrade.scheduled"));
-          await load();
+          await load(true);
         } finally {
           setBusy(false);
         }
@@ -193,7 +199,7 @@ export function AgentUpgradeDialog({
         throw new Error(payload?.message || `HTTP ${response.status}`);
       }
       toast.success(t("agent_upgrade.cancelled"));
-      await load();
+      await load(true);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : String(error));
     } finally {
@@ -377,7 +383,7 @@ export function BatchAgentUpgradeDialog({
             throw new Error(payload?.message || `HTTP ${response.status}`);
           }
           toast.success(t("agent_upgrade.batch_scheduled", { count: ids.length }));
-          await load();
+          await load(true);
           onCompleted?.();
         } finally {
           setBusy(false);
