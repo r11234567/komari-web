@@ -1,5 +1,6 @@
 import i18next from "i18next";
 import { agentCredentialFallback } from "@/i18n/agentCredentialFallback";
+import { isSudoActive } from "@/utils/sudoState";
 
 function credentialMessage(key: string): string {
   const translator = i18next.isInitialized ? i18next : agentCredentialFallback;
@@ -63,6 +64,7 @@ export function credentialActionPath(action: CredentialLifecycleAction): string 
     credentialLifecyclePath + "/" + encodeURIComponent(action.agent.agent_id) + "/reapprove";
 }
 export async function applyCredentialLifecycle(action: CredentialLifecycleAction, token: string, signal: AbortSignal): Promise<void> {
+  if (!token && !isSudoActive()) throw new Error(credentialMessage("agent_credentials.proof_required"));
   if (action.kind === "policy" && !validCredentialPolicy(action.policy)) throw new Error(credentialMessage("agent_credentials.invalid_policy"));
   const body = action.kind === "policy" ? action.policy :
     { generation: action.agent.generation, fingerprint: action.agent.fingerprint };
