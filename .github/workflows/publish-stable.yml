@@ -69,6 +69,8 @@ jobs:
           gh release download "$agent_tag" -R r11234567/komari-agent -p release-pins.json -O "$RUNNER_TEMP/agent-pins.json"
           jq -e --arg proto "$proto" --arg pt "$proto_tag" --arg sha "$agent" --arg tag "$agent_tag" --slurpfile config "$config" '
             .source_sha == $sha and .tag == $tag and .dependencies.proto.sha == $proto and .dependencies.proto.tag == $pt and .features.qga == $config[0].qgaAvailable' "$RUNNER_TEMP/agent-pins.json"
+          jq -e --slurpfile pq src/config/agent-pq-installer.json \
+            '.sha == $pq[0].sha and .unixInstallerSHA256 == $pq[0].unixInstallerSHA256 and .windowsInstallerSHA256 == $pq[0].windowsInstallerSHA256' "$config" >/dev/null
           for pair in install.sh:unixInstallerSHA256 install.ps1:windowsInstallerSHA256; do
             IFS=: read -r name field <<< "$pair"
             gh api -H 'Accept: application/vnd.github.raw+json' "repos/r11234567/komari-agent/contents/$name?ref=$agent" > "$RUNNER_TEMP/$name"
