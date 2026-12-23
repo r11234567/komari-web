@@ -1,5 +1,9 @@
 {
-  "api_tokens": {"delete_title": "Hapus {{name}}?", "delete_confirm": "Token ini akan langsung kehilangan akses dan tidak dapat dipulihkan.", "empty": "Tidak ada token API."},
+  "api_tokens": {
+    "delete_title": "Hapus {{name}}?",
+    "delete_confirm": "Token ini akan langsung kehilangan akses dan tidak dapat dipulihkan.",
+    "empty": "Tidak ada token API."
+  },
   "forensicArchives": {
     "installOnEnable": "Saat pertama diaktifkan, konfirmasikan di panel lalu jalankan perintah otorisasi yang ditampilkan pada node. Host memasang dan mengaktifkan helper audit QGA.",
     "setupHint": "Perbarui Agent dan alat Host ke versi yang mendukung pemasangan audit QGA sesuai kebutuhan.",
@@ -166,7 +170,7 @@
     "observation": "Alamat diamati pada antarmuka yang dipilih. NAT, terowongan, dan proksi dapat mengubah peer yang terlihat.",
     "close": "Tutup",
     "reasons": {
-    "usage_total_15m": "Total lalu lintas 15 menit melampaui batas",
+      "usage_total_15m": "Total lalu lintas 15 menit melampaui batas",
       "fast_unexplained_ingress": "Lonjakan · lalu lintas masuk tanpa atribusi",
       "fast_unexplained_egress": "Lonjakan · lalu lintas keluar tanpa atribusi",
       "fast_unexplained_bidirectional": "Lonjakan · lalu lintas dua arah tanpa atribusi",
@@ -314,7 +318,7 @@
       "dragToReorder": "Tekan lama dan seret untuk mengurutkan ulang",
       "editNodePrice": "Ubah Harga",
       "emptyGuide": {
-        "description": "Klik \"Tambah Node\" di kanan atas untuk memulai, atau aktifkan penemuan otomatis untuk menambahkan server secara massal.",
+        "description": "Klik \"Tambah Node\" di kanan atas untuk perintah instalasi umum, atau buka panduan penautan untuk membuat perintah pra-otorisasi 15 menit guna pendaftaran massal.",
         "title": "Belum ada server"
       },
       "enableGpuMonitoring": "Aktifkan pemantauan GPU terperinci",
@@ -351,7 +355,19 @@
       "serviceName_placeholder": "Nama layanan, biarkan kosong untuk menggunakan nama default (komari-agent)",
       "setToLongTerm": "Atur ke Jangka Panjang",
       "submit": "Kirim",
-      "submitting": "Menunggu..."
+      "submitting": "Menunggu...",
+      "addDialog": {
+        "description": "Jalankan perintah instalasi umum di bawah pada mesin target (tanpa perlu sidik jari manual). Setelah selesai, masukkan kode pasangan 8 karakter yang muncul di terminal ke panduan penautan.",
+        "originError": "Tidak dapat menentukan alamat HTTPS. Buka panel melalui HTTPS atau periksa pengaturan jaringan.",
+        "osLabel": "Sistem operasi target",
+        "copyButton": "Salin perintah instalasi umum",
+        "copySuccess": "Perintah instalasi umum disalin",
+        "copyUnconfirmed": "Permintaan salin dikirim; tempel untuk memeriksa.",
+        "copyError": "Tidak dapat mengakses papan klip. Silakan salin secara manual.",
+        "viewCommand": "Lihat perintah lengkap",
+        "preauthHint": "Untuk pendaftaran massal satu langkah tanpa persetujuan manual, buka panduan penautan untuk membuat perintah pra-otorisasi 15 menit.",
+        "openWizard": "Buka panduan penautan (kode pasangan / pra-otorisasi 15 menit)"
+      }
     },
     "notification": {
       "expire_enable": "Aktifkan Pengingat Kedaluwarsa",
@@ -2601,5 +2617,104 @@
     "invalid_page": "Nomor halaman tidak valid.",
     "proof_required": "Verifikasi kredensial tepercaya yang baru diperlukan.",
     "invalid_policy": "Pengaturan masa berlaku kredensial tidak valid."
+  },
+  "bind": {
+    "title": "Penautan Node & Pra-otorisasi",
+    "ticketRemaining": "Masa berlaku otorisasi: {{time}}",
+    "ticketExpiredHint": "Tiket penautan kedaluwarsa (masuk ulang untuk membuat/menyetujui)",
+    "reloginAction": "Masuk ulang",
+    "ticketExpiredToast": "Tiket penautan kedaluwarsa. Silakan masuk kembali.",
+    "backToServers": "Kembali ke Daftar Server",
+    "statusLoadError": "Tidak dapat membaca status otorisasi penautan. Muat ulang halaman.",
+    "state": {
+      "pending": "Menunggu",
+      "approved": "Disetujui",
+      "denied": "Ditolak",
+      "expired": "Kedaluwarsa",
+      "unknown": "Tidak diketahui"
+    },
+    "clipboard": {
+      "copied": "{{label}} disalin",
+      "unconfirmed": "Permintaan salin dikirim; tempel untuk memeriksa.",
+      "error": "Tidak dapat mengakses papan klip. Silakan salin secara manual."
+    },
+    "preauth": {
+      "title": "Instalasi Satu Baris Pra-otorisasi 15 Menit",
+      "remaining": "Sisa waktu: {{time}}",
+      "description": "Perintah yang dihasilkan menyertakan sidik jari SHA-256 panel dan token pra-otorisasi 15 menit. Mesin yang menjalankannya akan langsung terdaftar tanpa persetujuan manual.",
+      "generate": "Buat perintah pra-otorisasi 15 menit",
+      "regenerate": "Buat ulang",
+      "revoke": "Cabut",
+      "osLabel": "Sistem operasi target",
+      "copyButton": "Salin perintah pra-otorisasi",
+      "copyLabel": "perintah pra-otorisasi",
+      "viewCommand": "Lihat perintah lengkap",
+      "generatedToast": "Perintah instalasi pra-otorisasi 15 menit berhasil dibuat",
+      "revokedToast": "Perintah pra-otorisasi dicabut",
+      "activeAfterReload": "Token pra-otorisasi aktif tersedia (perintah asli disembunyikan setelah muat ulang). Anda dapat memantau node di bawah, membuat ulang (membatalkan token lama), atau mencabutnya.",
+      "usageSummary": "{{used}} node terdaftar · Sisa {{remaining}} dari {{max}} penggunaan",
+      "enrolledNodesLabel": "Node terdaftar:",
+      "nodeEnrolledToast": "Node terdaftar otomatis via pra-otorisasi: {{name}}",
+      "viewServers": "Lihat Server"
+    },
+    "lookup": {
+      "title": "Penautan Kode Pasangan",
+      "description": "Setelah menjalankan perintah instalasi umum di mesin target, masukkan kode pasangan 8 karakter yang muncul di terminal.",
+      "placeholder": "ABCD-EFGH",
+      "button": "Cari kode",
+      "notFound": "Kode pasangan tidak ditemukan atau kedaluwarsa"
+    },
+    "enrollment": {
+      "title": "Detail Permintaan Perangkat",
+      "hostname": "Nama host: ",
+      "os": "OS: ",
+      "remoteIp": "IP sumber: ",
+      "fingerprint": "Sidik jari kunci publik klien (SHA-256)",
+      "verifyNotice": "Pastikan detail perangkat sesuai dengan terminal sebelum menyetujui sebagai node baru atau menautkan ke node yang ada.",
+      "alreadyHandled": "Permintaan ini sudah berstatus \"{{state}}\" dan tidak dapat disetujui."
+    },
+    "newNode": {
+      "title": "Setujui sebagai Node Baru",
+      "description": "Segera membuat node dan membuka panduan Edit Info → Tagihan (setiap langkah dapat dilewati), lalu kembali ke daftar server.",
+      "deny": "Tolak Permintaan",
+      "approve": "Setujui sebagai Node Baru",
+      "createdToast": "Node dibuat: {{name}}",
+      "failedToast": "Pendaftaran gagal"
+    },
+    "migrate": {
+      "title": "Migrasi ke Node Target",
+      "notFound": "Node target tidak ditemukan",
+      "reviewAndBind": "Tinjau dan Tautkan"
+    },
+    "existing": {
+      "title": "Tautkan ke Node yang Ada",
+      "description": "Menghubungkan perangkat ini ke node yang sudah ada sambil mempertahankan riwayat pemantauan dan pengaturannya.",
+      "recommended": "Kecocokan yang disarankan:",
+      "fingerprintMatch": "Sidik jari cocok",
+      "bindHere": "Tautkan ke sini",
+      "manualSelect": "Atau pilih manual:",
+      "selectPlaceholder": "Pilih node target...",
+      "bindButton": "Tautkan",
+      "boundToast": "Berhasil ditautkan ke node yang ada",
+      "failedToast": "Penautan gagal"
+    },
+    "deny": {
+      "successToast": "Permintaan ditolak",
+      "failedToast": "Gagal menolak permintaan"
+    },
+    "confirmBind": {
+      "title": "Konfirmasi Penautan ke Node yang Ada",
+      "description": "Tindakan ini memberikan identitas dan riwayat node target ke perangkat pemohon. Pastikan node target sudah benar.",
+      "cancel": "Batal",
+      "confirm": "Konfirmasi & Tautkan"
+    },
+    "wizard": {
+      "editTitle": "1/2 Edit Info Node",
+      "editSave": "Simpan & Atur Tagihan",
+      "editSkip": "Lewati",
+      "billingTitle": "2/2 Atur Tagihan",
+      "billingSave": "Simpan & ke Daftar Server",
+      "billingSkip": "Lewati & Selesai"
+    }
   }
 }

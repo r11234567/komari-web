@@ -104,7 +104,7 @@ const EmptyNodesGuide = () => {
         <Text size="2" color="gray" align="right" style={{ maxWidth: "20rem" }}>
           {t(
             "admin.nodeTable.emptyGuide.description",
-            "点击右上角的“添加节点”获取安装命令并接入服务器。"
+            "Click \"Add\" in the top right for the generic install command, or open the bind wizard to generate a 15-minute pre-authorized command for one-step bulk onboarding."
           )}
         </Text>
       </Flex>
@@ -154,12 +154,12 @@ const Header = ({
         if (fallback) {
           setInstallOrigin(fallback);
         } else {
-          setOriginError("无法确定 HTTPS 接入地址，请在 HTTPS 域名下打开管理台或检查网络接入设置。");
+          setOriginError(t("admin.nodeTable.addDialog.originError"));
         }
       },
     );
     return () => controller.abort();
-  }, [dialogOpen]);
+  }, [dialogOpen, t]);
 
   const command = installOrigin ? genericAgentInstallCommand(platform, installOrigin) : "";
 
@@ -167,10 +167,10 @@ const Header = ({
     if (!command) return;
     try {
       const result = await writeClipboardText(command);
-      if (result.confirmed) toast.success("已复制通用安装命令");
-      else toast.info("复制请求已发出，请粘贴后核对");
+      if (result.confirmed) toast.success(t("admin.nodeTable.addDialog.copySuccess"));
+      else toast.info(t("admin.nodeTable.addDialog.copyUnconfirmed"));
     } catch {
-      toast.error("无法访问剪贴板，请手动复制");
+      toast.error(t("admin.nodeTable.addDialog.copyError"));
     }
   };
 
@@ -194,13 +194,13 @@ const Header = ({
           <Dialog.Trigger>
             <Button onClick={() => setDialogOpen(true)}>
               <Plus size={16} />
-              {t("admin.nodeTable.addNode", "添加节点")}
+              {t("admin.nodeTable.addNode", "Add")}
             </Button>
           </Dialog.Trigger>
           <Dialog.Content style={{ maxWidth: "600px" }}>
-            <Dialog.Title>{t("admin.nodeTable.addNode", "添加节点")}</Dialog.Title>
+            <Dialog.Title>{t("admin.nodeTable.addNode", "Add")}</Dialog.Title>
             <Dialog.Description size="2" color="gray">
-              在目标机器运行下方通用安装命令（无需手工填写指纹）。安装完成后，将终端显示的 8 位配对码填入绑定向导即可完成接入。
+              {t("admin.nodeTable.addDialog.description")}
             </Dialog.Description>
             <Flex direction="column" gap="3" mt="4">
               {originError && (
@@ -210,7 +210,7 @@ const Header = ({
               )}
               <Flex gap="2" wrap="wrap" align="center">
                 <Select.Root value={platform} onValueChange={(value) => setPlatform(value as InstallPlatform)}>
-                  <Select.Trigger aria-label="目标操作系统" />
+                  <Select.Trigger aria-label={t("admin.nodeTable.addDialog.osLabel")} />
                   <Select.Content>
                     <Select.Item value="linux">Linux</Select.Item>
                     <Select.Item value="macos">macOS</Select.Item>
@@ -218,25 +218,25 @@ const Header = ({
                   </Select.Content>
                 </Select.Root>
                 <Button disabled={!command} onClick={() => void copyCommand()}>
-                  <Copy size={14} /> 复制通用安装命令
+                  <Copy size={14} /> {t("admin.nodeTable.addDialog.copyButton")}
                 </Button>
               </Flex>
               {command && (
                 <details>
-                  <summary className="cursor-pointer text-sm text-gray-500">查看完整命令</summary>
+                  <summary className="cursor-pointer text-sm text-gray-500">{t("admin.nodeTable.addDialog.viewCommand")}</summary>
                   <pre className="mt-2 rounded bg-[var(--gray-a3)] p-3 text-xs whitespace-pre-wrap break-all">{command}</pre>
                 </details>
               )}
               <Text size="2" color="gray">
-                如果需要免审批一键批量接入，可前往绑定向导生成 15 分钟有效的预授权安装命令。
+                {t("admin.nodeTable.addDialog.preauthHint")}
               </Text>
             </Flex>
             <Flex justify="end" gap="2" mt="4" wrap="wrap">
               <Dialog.Close>
-                <Button variant="soft" color="gray">{t("common.cancel", "取消")}</Button>
+                <Button variant="soft" color="gray">{t("common.cancel", "Cancel")}</Button>
               </Dialog.Close>
               <Button asChild>
-                <Link to="/bind"><UserPlus size={14} /> 打开绑定向导（配对码 / 15 分钟预授权）</Link>
+                <Link to="/bind"><UserPlus size={14} /> {t("admin.nodeTable.addDialog.openWizard")}</Link>
               </Button>
             </Flex>
           </Dialog.Content>

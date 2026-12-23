@@ -1,5 +1,9 @@
 {
-  "api_tokens": {"delete_title": "{{name}} を削除しますか？", "delete_confirm": "このトークンは直ちに無効になり、復元できません。", "empty": "API トークンはありません。"},
+  "api_tokens": {
+    "delete_title": "{{name}} を削除しますか？",
+    "delete_confirm": "このトークンは直ちに無効になり、復元できません。",
+    "empty": "API トークンはありません。"
+  },
   "forensicArchives": {
     "installOnEnable": "初回はパネルで確認した後、表示された承認コマンドをノードで実行してください。Host が QGA 監査ヘルパーをインストールして有効にします。",
     "setupHint": "オンデマンドの QGA 監査に対応するバージョンへ Agent と Host ツールを更新してください。",
@@ -166,7 +170,7 @@
     "observation": "選択したインターフェースで観測したアドレスです。NAT、トンネル、プロキシにより観測される通信相手は変わります。",
     "close": "閉じる",
     "reasons": {
-    "usage_total_15m": "15 分間の合計通信量がしきい値を超過",
+      "usage_total_15m": "15 分間の合計通信量がしきい値を超過",
       "fast_unexplained_ingress": "急増 · 未分類の受信",
       "fast_unexplained_egress": "急増 · 未分類の送信",
       "fast_unexplained_bidirectional": "急増 · 未分類の双方向通信",
@@ -314,7 +318,7 @@
       "dragToReorder": "長押ししてドラッグで再配置",
       "editNodePrice": "請求書を編集",
       "emptyGuide": {
-        "description": "右上の「ノードを追加」をクリックして開始するか、自動検出を有効にしてサーバーを一括登録してください。",
+        "description": "右上の「ノードを追加」から汎用インストールコマンドを取得するか、バインドウィザードで 15 分間の事前認証コマンドを生成して一括登録してください。",
         "title": "まだサーバーがありません"
       },
       "enableGpuMonitoring": "詳細な GPU 監視を有効にする",
@@ -351,7 +355,19 @@
       "serviceName_placeholder": "サービス名、空の場合はデフォルト名（komari-agent）を使用",
       "setToLongTerm": "長期に設定",
       "submit": "送信",
-      "submitting": "待機中"
+      "submitting": "待機中",
+      "addDialog": {
+        "description": "対象マシンで以下の汎用インストールコマンドを実行してください（フィンガープリントの手入力は不要です）。完了後、端末に表示された 8 桁のペアリングコードをバインドウィザードに入力してください。",
+        "originError": "HTTPS エンドポイントを特定できません。HTTPS で管理画面を開くかネットワーク設定を確認してください。",
+        "osLabel": "対象オペレーティングシステム",
+        "copyButton": "汎用インストールコマンドをコピー",
+        "copySuccess": "汎用インストールコマンドをコピーしました",
+        "copyUnconfirmed": "コピーをリクエストしました。貼り付けて確認してください。",
+        "copyError": "クリップボードにアクセスできません。手動でコピーしてください。",
+        "viewCommand": "コマンド全文を表示",
+        "preauthHint": "承認不要で一括登録する場合は、バインドウィザードで 15 分間有効な事前認証コマンドを生成できます。",
+        "openWizard": "バインドウィザードを開く（ペアリングコード / 15 分事前認証）"
+      }
     },
     "notification": {
       "expire_enable": "期限切れ通知を有効にしますか",
@@ -2601,5 +2617,104 @@
     "invalid_page": "ページ番号が無効です。",
     "proof_required": "信頼済み資格情報で再認証してください。",
     "invalid_policy": "資格情報の期限設定が無効です。"
+  },
+  "bind": {
+    "title": "ノードバインドと事前認証",
+    "ticketRemaining": "認証残り時間：{{time}}",
+    "ticketExpiredHint": "バインドチケットの期限切れ（再ログインで再生成・承認可能）",
+    "reloginAction": "再ログイン",
+    "ticketExpiredToast": "バインドチケットの有効期限が切れました。再ログインしてください。",
+    "backToServers": "サーバー一覧に戻る",
+    "statusLoadError": "バインド認証情報を読み込めませんでした。ページを更新してください。",
+    "state": {
+      "pending": "承認待ち",
+      "approved": "承認済み",
+      "denied": "拒否済み",
+      "expired": "期限切れ",
+      "unknown": "不明"
+    },
+    "clipboard": {
+      "copied": "{{label}}をコピーしました",
+      "unconfirmed": "コピーをリクエストしました。貼り付けて確認してください。",
+      "error": "クリップボードにアクセスできません。手動でコピーしてください。"
+    },
+    "preauth": {
+      "title": "15 分事前認証ワンライナー登録",
+      "remaining": "残り有効：{{time}}",
+      "description": "生成されたコマンドにはパネルの SHA-256 フィンガープリントと 15 分有効な事前認証トークンが含まれます。対象マシンで実行すると承認なしで自動登録されます。",
+      "generate": "15 分事前認証コマンドを生成",
+      "regenerate": "再生成",
+      "revoke": "取り消し",
+      "osLabel": "対象オペレーティングシステム",
+      "copyButton": "事前認証コマンドをコピー",
+      "copyLabel": "事前認証コマンド",
+      "viewCommand": "コマンド全文を表示",
+      "generatedToast": "15 分間の事前認証インストールコマンドを生成しました",
+      "revokedToast": "事前認証コマンドを取り消しました",
+      "activeAfterReload": "有効な事前認証トークンがあります（更新後はコマンド原文を表示しません）。下の登録状況の確認、再生成（旧トークンは即無効）、取り消しが可能です。",
+      "usageSummary": "このトークンで {{used}} 台登録済み · 残り {{remaining}} / {{max}} 回",
+      "enrolledNodesLabel": "登録済みノード：",
+      "nodeEnrolledToast": "事前認証でノードが自動登録されました：{{name}}",
+      "viewServers": "サーバー一覧を見る"
+    },
+    "lookup": {
+      "title": "ペアリングコードでバインド",
+      "description": "対象マシンで汎用インストールコマンドを実行後、端末に表示された 8 桁のペアリングコードを入力してください。",
+      "placeholder": "ABCD-EFGH",
+      "button": "コードを照会",
+      "notFound": "ペアリングコードが見つからないか期限切れです"
+    },
+    "enrollment": {
+      "title": "申請デバイスの詳細",
+      "hostname": "ホスト名：",
+      "os": "OS：",
+      "remoteIp": "接続元 IP：",
+      "fingerprint": "クライアント公開鍵フィンガープリント (SHA-256)",
+      "verifyNotice": "端末の情報と一致することを確認してから、新規ノードとして承認または既存ノードへバインドしてください。",
+      "alreadyHandled": "この申請は「{{state}}」状態のため承認できません。"
+    },
+    "newNode": {
+      "title": "新規ノードとして承認",
+      "description": "ノードを作成し「情報編集」→「請求設定」ウィザード（各ステップはスキップ可）を開き、完了後にサーバー一覧へ戻ります。",
+      "deny": "申請を拒否",
+      "approve": "新規ノードとして承認",
+      "createdToast": "ノードを作成しました：{{name}}",
+      "failedToast": "登録に失敗しました"
+    },
+    "migrate": {
+      "title": "指定ノードへ移行",
+      "notFound": "対象ノードが見つかりません",
+      "reviewAndBind": "確認してバインド"
+    },
+    "existing": {
+      "title": "既存ノードにバインド",
+      "description": "監視履歴と設定を保持したまま、申請クライアントを既存ノードに紐付けます。",
+      "recommended": "おすすめの候補：",
+      "fingerprintMatch": "フィンガープリント一致",
+      "bindHere": "このノードにバインド",
+      "manualSelect": "または手動で選択：",
+      "selectPlaceholder": "対象ノードを選択...",
+      "bindButton": "バインド",
+      "boundToast": "既存ノードにバインドしました",
+      "failedToast": "バインドに失敗しました"
+    },
+    "deny": {
+      "successToast": "申請を拒否しました",
+      "failedToast": "拒否に失敗しました"
+    },
+    "confirmBind": {
+      "title": "既存ノードへのバインド確認",
+      "description": "対象ノードの履歴と権限が申請デバイスに付与されます。対象ノードに誤りがないか確認してください。",
+      "cancel": "キャンセル",
+      "confirm": "確認してバインド"
+    },
+    "wizard": {
+      "editTitle": "1/2 ノード情報を編集",
+      "editSave": "保存して請求設定へ",
+      "editSkip": "スキップ",
+      "billingTitle": "2/2 請求設定",
+      "billingSave": "保存してサーバー一覧へ",
+      "billingSkip": "スキップして完了"
+    }
   }
 }

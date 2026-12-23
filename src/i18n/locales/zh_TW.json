@@ -1,5 +1,9 @@
 {
-  "api_tokens": {"delete_title": "刪除 {{name}}？", "delete_confirm": "此權杖將立即失效，且無法還原。", "empty": "沒有 API 權杖。"},
+  "api_tokens": {
+    "delete_title": "刪除 {{name}}？",
+    "delete_confirm": "此權杖將立即失效，且無法還原。",
+    "empty": "沒有 API 權杖。"
+  },
   "forensicArchives": {
     "installOnEnable": "首次啟用時，先在面板確認，再透過直連 SSH 執行頁面提供的命令並完成本機驗證。Host 會自動安裝內建的 QGA 稽核元件。",
     "setupHint": "請將 Agent 和 Host 工具更新至支援按需安裝 QGA 稽核的版本。",
@@ -349,7 +353,7 @@
       "dragToReorder": "長按拖拽重新排序",
       "editNodePrice": "編輯帳單",
       "emptyGuide": {
-        "description": "點選右上角的「新增節點」開始，或開啟自動發現批次接入伺服器。",
+        "description": "點選右上角的「新增節點」取得通用安裝命令，或前往綁定精靈產生 15 分鐘預授權命令一鍵批次接入伺服器。",
         "title": "還沒有任何伺服器"
       },
       "enableGpuMonitoring": "啟用詳細 GPU 監控",
@@ -386,7 +390,19 @@
       "serviceName_placeholder": "服務名稱，為空則使用預設名稱(komari-agent)",
       "setToLongTerm": "設定為長期",
       "submit": "提交",
-      "submitting": "等待"
+      "submitting": "等待",
+      "addDialog": {
+        "description": "在目標機器執行下方通用安裝命令（無需手動填寫指紋）。安裝完成後，將終端顯示的 8 位配對碼填入綁定精靈即可完成接入。",
+        "originError": "無法確定 HTTPS 接入位址，請在 HTTPS 網域下開啟管理台或檢查網路接入設定。",
+        "osLabel": "目標作業系統",
+        "copyButton": "複製通用安裝命令",
+        "copySuccess": "已複製通用安裝命令",
+        "copyUnconfirmed": "複製請求已送出，請貼上後核對",
+        "copyError": "無法存取剪貼簿，請手動複製",
+        "viewCommand": "檢視完整命令",
+        "preauthHint": "如果需要免審批一鍵批次接入，可前往綁定精靈產生 15 分鐘有效的預授權安裝命令。",
+        "openWizard": "開啟綁定精靈（配對碼 / 15 分鐘預授權）"
+      }
     },
     "notification": {
       "expire_enable": "是否啟用過期提醒",
@@ -2650,5 +2666,104 @@
     "invalid_page": "無效頁碼。",
     "proof_required": "需要重新驗證可信憑證。",
     "invalid_policy": "憑證期限設定無效。"
+  },
+  "bind": {
+    "title": "節點綁定與預授權",
+    "ticketRemaining": "授權有效剩餘時間：{{time}}",
+    "ticketExpiredHint": "綁定小票已過期（重新登入後可再產生或審批）",
+    "reloginAction": "重新登入",
+    "ticketExpiredToast": "綁定小票已過期，請重新登入",
+    "backToServers": "返回伺服器管理",
+    "statusLoadError": "暫時無法讀取綁定授權，請重新整理頁面重試。",
+    "state": {
+      "pending": "待批准",
+      "approved": "已批准",
+      "denied": "已拒絕",
+      "expired": "已過期",
+      "unknown": "未知"
+    },
+    "clipboard": {
+      "copied": "已複製{{label}}",
+      "unconfirmed": "複製請求已送出，請貼上後核對",
+      "error": "無法存取剪貼簿，請手動複製"
+    },
+    "preauth": {
+      "title": "15 分鐘預授權一鍵接入",
+      "remaining": "剩餘有效：{{time}}",
+      "description": "產生的命令自動攜帶面板 SHA-256 指紋與 15 分鐘有效的預授權碼，目標機執行後會自動完成接入並上線，無需再回來輸入配對碼。",
+      "generate": "產生 15 分鐘預授權命令",
+      "regenerate": "重新產生",
+      "revoke": "撤銷",
+      "osLabel": "目標作業系統",
+      "copyButton": "複製預授權安裝命令",
+      "copyLabel": "預授權安裝命令",
+      "viewCommand": "檢視完整命令",
+      "generatedToast": "已產生 15 分鐘預授權安裝命令",
+      "revokedToast": "已撤銷預授權命令",
+      "activeAfterReload": "目前存在有效的預授權權杖（重新整理後不回顯原文）。你仍可檢視下方接入回饋、重新產生（舊權杖立即作廢）或隨時撤銷。",
+      "usageSummary": "已透過本預授權接入 {{used}} 台 · 剩餘可用 {{remaining}} / {{max}} 次",
+      "enrolledNodesLabel": "已接入節點：",
+      "nodeEnrolledToast": "預授權已自動接入節點：{{name}}",
+      "viewServers": "檢視伺服器列表"
+    },
+    "lookup": {
+      "title": "配對碼綁定",
+      "description": "在目標機器執行通用安裝命令後，將終端顯示的 8 位配對碼填入此處。",
+      "placeholder": "ABCD-EFGH",
+      "button": "查詢配對碼",
+      "notFound": "驗證碼不存在或已過期"
+    },
+    "enrollment": {
+      "title": "申請裝置詳情",
+      "hostname": "主機名稱：",
+      "os": "系統：",
+      "remoteIp": "來源 IP：",
+      "fingerprint": "用戶端公鑰指紋 (SHA-256)",
+      "verifyNotice": "請確認裝置資訊與終端一致，再選擇接入為新節點或綁定到已有節點。",
+      "alreadyHandled": "該申請已處於「{{state}}」狀態，無法繼續審批。"
+    },
+    "newNode": {
+      "title": "接入為新節點",
+      "description": "點擊後立即建立節點並進入「編輯資訊」→「設定帳單」精靈（每步均可直接跳過），完成後自動返回伺服器列表。",
+      "deny": "拒絕申請",
+      "approve": "接入為新節點",
+      "createdToast": "節點已建立：{{name}}",
+      "failedToast": "註冊失敗"
+    },
+    "migrate": {
+      "title": "遷移到指定節點",
+      "notFound": "找不到目標節點",
+      "reviewAndBind": "核對並綁定"
+    },
+    "existing": {
+      "title": "綁定到已有節點",
+      "description": "將申請用戶端綁定到系統中已存在的節點，保留原有監控歷史與設定。",
+      "recommended": "推薦比對：",
+      "fingerprintMatch": "指紋比對成功",
+      "bindHere": "綁定到此節點",
+      "manualSelect": "或手動選擇：",
+      "selectPlaceholder": "選擇目標節點...",
+      "bindButton": "綁定",
+      "boundToast": "已成功綁定到已有節點",
+      "failedToast": "綁定失敗"
+    },
+    "deny": {
+      "successToast": "申請已拒絕",
+      "failedToast": "拒絕失敗"
+    },
+    "confirmBind": {
+      "title": "確認綁定到已有節點",
+      "description": "綁定操作會將目標節點的歷史紀錄及權限授予目前申請裝置。請確認目標節點無誤。",
+      "cancel": "取消",
+      "confirm": "確認並綁定"
+    },
+    "wizard": {
+      "editTitle": "1/2 編輯節點資訊",
+      "editSave": "儲存並設定帳單",
+      "editSkip": "跳過",
+      "billingTitle": "2/2 設定帳單",
+      "billingSave": "儲存並前往伺服器列表",
+      "billingSkip": "跳過並完成"
+    }
   }
 }

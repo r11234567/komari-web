@@ -104,3 +104,36 @@ test("the localized admin pages have their own translations in all supported lan
     }
   }
 });
+
+test("bind page and add-node dialog are fully localized and EULA dialog is not nested", () => {
+  const flatten = (obj: Catalog, prefix = ""): string[] =>
+    Object.entries(obj).flatMap(([k, v]) =>
+      typeof v === "string" ? [prefix ? `${prefix}.${k}` : k] : flatten(v, prefix ? `${prefix}.${k}` : k),
+    );
+  const placeholders = (value: string) =>
+    [...value.matchAll(/\{\{\s*(\w+)\s*\}\}/g)].map((match) => match[1]).sort();
+
+  const zh = catalog("zh_CN");
+  const required = [
+    ...flatten(zh.bind as Catalog, "bind"),
+    ...flatten(((zh.admin as Catalog).nodeTable as Catalog).addDialog as Catalog, "admin.nodeTable.addDialog"),
+    "admin.nodeTable.emptyGuide.title",
+    "admin.nodeTable.emptyGuide.description",
+  ];
+  for (const locale of locales) {
+    const messages = catalog(locale);
+    for (const key of required) {
+      const value = readKey(messages, key);
+      const original = readKey(zh, key);
+      assert.ok(typeof value === "string" && value.trim(), `${locale}: ${key}`);
+      assert.deepEqual(placeholders(value), placeholders(original as string), `${locale}: ${key}`);
+    }
+    const emptyDesc = readKey(messages, "admin.nodeTable.emptyGuide.description") as string;
+    assert.ok(!/auto discovery|自动发现|自動發現|自動検出|penemuan otomatis/i.test(emptyDesc), `${locale}: stale emptyGuide`);
+  }
+
+  const layout = readFileSync(new URL("../src/pages/admin/_layout.tsx", import.meta.url), "utf8");
+  const dialogOpens = layout.match(/<Dialog\.Content\b/g) ?? [];
+  assert.equal(dialogOpens.length, 1, "EULA dialog must not nest Dialog.Content");
+  assert.match(layout, /<Dialog\.Content[^>]*>\s*<Dialog\.Title>/);
+});
