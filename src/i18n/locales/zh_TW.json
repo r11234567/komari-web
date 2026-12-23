@@ -2765,5 +2765,38 @@
       "billingSave": "儲存並前往伺服器列表",
       "billingSkip": "跳過並完成"
     }
+  },
+  "agent_upgrade": {
+    "title": "簽章升級",
+    "description": "簽發一個 24 小時有效的簽章升級指令。已安裝 komari-host 的 Linux systemd 節點約每 2 分鐘自動拉取、驗簽並原子替換或回滾。",
+    "current_version": "目前版本",
+    "latest_version": "最新版本",
+    "target_version": "目標發佈標籤",
+    "confirm_title": "下發簽章升級指令",
+    "schedule": "下發升級",
+    "scheduled": "已簽發升級指令，等待 komari-host 拉取執行",
+    "cancel": "取消升級",
+    "cancelled": "已取消待執行的升級指令",
+    "pending": "已下發目標版本 {{version}}（過期時間：{{expires}}）",
+    "manual_hint": "如需立即生效，可在目標機器執行：",
+    "github_unavailable": "面板暫時無法連線至 GitHub Releases，請手動輸入精確的發佈標籤。",
+    "use_fallback": "使用 {{version}}",
+    "unsupported_non_linux": "不支援：面板自動升級僅支援 Linux systemd 節點。",
+    "unsupported_container": "不支援：容器部署請透過拉取新映像檔升級。",
+    "unsupported_legacy": "不支援：1.2.100 及更早版本尚未內建 komari-host 自動升級。",
+    "phase_checking": "檢查中",
+    "phase_downloading": "下載中",
+    "phase_verifying": "驗簽中",
+    "phase_applying": "替換中",
+    "phase_completed": "已完成",
+    "phase_rolled_back": "已回滾",
+    "phase_failed": "已失敗",
+    "batch_button": "批次升級 ({{count}})",
+    "batch_title": "批次簽章升級（已選 {{count}} 台）",
+    "batch_confirm_title": "為 {{count}} 台節點下發簽章升級",
+    "batch_eligible": "可升級：{{count}}",
+    "batch_skipped": "已跳過：{{count}}",
+    "batch_submit": "下發給 {{count}} 台節點",
+    "batch_scheduled": "已為 {{count}} 台節點下發簽章升級指令"
   }
 }

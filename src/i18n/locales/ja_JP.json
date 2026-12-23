@@ -2716,5 +2716,38 @@
       "billingSave": "保存してサーバー一覧へ",
       "billingSkip": "スキップして完了"
     }
+  },
+  "agent_upgrade": {
+    "title": "署名付きアップグレード",
+    "description": "24 時間有効な署名付きアップグレード指示を発行します。komari-host を導入した Linux systemd ノードは約 2 分ごとに取得・検証し、原子的に置換またはロールバックします。",
+    "current_version": "現在のバージョン",
+    "latest_version": "最新バージョン",
+    "target_version": "対象リリースタグ",
+    "confirm_title": "署名付きアップグレードを指示",
+    "schedule": "アップグレード指示",
+    "scheduled": "指示を発行しました。komari-host の取得を待機中です",
+    "cancel": "キャンセル",
+    "cancelled": "待機中のアップグレード指示をキャンセルしました",
+    "pending": "対象バージョン {{version}} を指示済み（期限：{{expires}}）",
+    "manual_hint": "対象マシンで即時実行する場合：",
+    "github_unavailable": "GitHub Releases に接続できません。正確なリリースタグを手入力してください。",
+    "use_fallback": "{{version}} を使用",
+    "unsupported_non_linux": "非対応：自動アップグレードは Linux systemd ノードのみ対応です。",
+    "unsupported_container": "非対応：コンテナ環境は新しいイメージで更新してください。",
+    "unsupported_legacy": "非対応：1.2.100 以前は komari-host 自動アップグレードに非対応です。",
+    "phase_checking": "確認中",
+    "phase_downloading": "ダウンロード中",
+    "phase_verifying": "検証中",
+    "phase_applying": "適用中",
+    "phase_completed": "完了",
+    "phase_rolled_back": "ロールバック済み",
+    "phase_failed": "失敗",
+    "batch_button": "一括アップグレード ({{count}})",
+    "batch_title": "一括署名付きアップグレード（{{count}} 台選択）",
+    "batch_confirm_title": "{{count}} 台のノードに署名付きアップグレードを指示",
+    "batch_eligible": "対象：{{count}}",
+    "batch_skipped": "スキップ：{{count}}",
+    "batch_submit": "{{count}} 台を更新",
+    "batch_scheduled": "{{count}} 台のノードにアップグレード指示を発行しました"
   }
 }

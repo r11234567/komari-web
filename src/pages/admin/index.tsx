@@ -24,6 +24,8 @@ import {
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import Loading from "@/components/loading";
+import { BatchAgentUpgradeDialog } from "@/components/admin/AgentUpgradeDialog";
+import type { NodeDetail } from "@/contexts/NodeDetailsContext";
 import { connectClients, connectUnary } from "@/api/connect/client";
 import { writeClipboardText } from "@/utils/clipboard";
 import {
@@ -52,6 +54,10 @@ const Layout = () => {
         )
         .sort((a, b) => a.weight - b.weight)
     : [];
+  const selectedNodeDetails = React.useMemo(
+    () => (Array.isArray(nodeDetail) ? nodeDetail.filter((node) => selectedNodes.includes(node.uuid)) : []),
+    [nodeDetail, selectedNodes],
+  );
 
   if (isLoading && (!nodeDetail || nodeDetail.length === 0)) return <Loading text="" />;
   if (error && (!nodeDetail || nodeDetail.length === 0)) return <div>{error}</div>;
@@ -64,6 +70,7 @@ const Layout = () => {
         searchTerm={searchTerm}
         setSearchTerm={setSearchTerm}
         selectedNodes={selectedNodes}
+        selectedNodeDetails={selectedNodeDetails}
       />
 
       {isEmpty ? (
@@ -116,10 +123,12 @@ const Header = ({
   searchTerm,
   setSearchTerm,
   selectedNodes,
+  selectedNodeDetails,
 }: {
   searchTerm: string;
   setSearchTerm: (term: string) => void;
   selectedNodes: string[];
+  selectedNodeDetails: NodeDetail[];
 }) => {
   const { t } = useTranslation();
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -184,7 +193,10 @@ const Header = ({
           <Text size="2">({selectedNodes.length} selected)</Text>
         )}
       </Flex>
-      <Flex gap="2">
+      <Flex gap="2" align="center" wrap="wrap">
+        {selectedNodeDetails.length > 0 && (
+          <BatchAgentUpgradeDialog nodes={selectedNodeDetails} />
+        )}
         <TextField.Root
           placeholder={t("admin.nodeTable.searchByName")}
           value={searchTerm}
