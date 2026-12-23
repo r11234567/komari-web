@@ -44,7 +44,7 @@ jobs:
           #I18N_AI_BATCH_SIZE: ${{ vars.I18N_AI_BATCH_SIZE }}
           #I18N_AI_MAX_INPUT_CHARS: ${{ vars.I18N_AI_MAX_INPUT_CHARS }}
         run: |
-          node script/i18n-sync.mjs
+          node scripts/i18n-sync.mjs
 
       - name: Check for changes
         id: diff

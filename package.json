@@ -7,13 +7,13 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
-    "build:system": "tsc -b && node ./script/build-system-ui.mjs",
+    "build:system": "tsc -b && node ./scripts/build-system-ui.mjs",
     "lint": "eslint .",
     "audit:security": "npm audit --include=dev --audit-level=low --json",
     "test": "node --test \"tests/*.test.ts\"",
     "preview": "vite preview",
-    "i18n:sync": "node ./script/i18n-sync.mjs",
-    "i18n:sync:dry": "node ./script/i18n-sync.mjs --dry-run",
+    "i18n:sync": "node ./scripts/i18n-sync.mjs",
+    "i18n:sync:dry": "node ./scripts/i18n-sync.mjs --dry-run",
     "preinstall": "node scripts/ci/check-protocol.cjs",
     "test:proto": "node --test scripts/ci/protocol-submodule.test.cjs",
     "test:dependency-security": "node --test tests/dependencySecurity.test.cjs",
@@ -75,7 +75,6 @@
     "zod": "^4.4.3"
   },
   "devDependencies": {
-    "@babel/core": "^7.29.7",
     "@eslint/js": "^9.25.0",
     "@playwright/test": "1.56.1",
     "@types/lodash": "^4.17.17",
