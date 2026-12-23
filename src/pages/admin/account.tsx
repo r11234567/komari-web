@@ -77,7 +77,7 @@ const InnerLayout = () => {
             signal,
             headers: {
               "Content-Type": "application/json",
-              [credentialHeader]: token,
+              ...(token ? { [credentialHeader]: token } : {}),
             },
             body: JSON.stringify({
               uuid: account.uuid,
@@ -126,7 +126,7 @@ const InnerLayout = () => {
     try {
       const response = await fetch("/api/admin/update/user", {
         method: "POST", credentials: "same-origin", signal,
-        headers: { "Content-Type": "application/json", [credentialHeader]: token },
+        headers: { "Content-Type": "application/json", ...(token ? { [credentialHeader]: token } : {}) },
         body: JSON.stringify({ uuid: account.uuid, password: passwordDraft.password }),
       });
       if (!response.ok) {
@@ -190,7 +190,7 @@ const InnerLayout = () => {
             method: "POST",
             credentials: "same-origin",
             signal,
-            headers: { [credentialHeader]: token },
+            headers: token ? { [credentialHeader]: token } : undefined,
           });
           if (!response.ok) {
             const error = await response.json().catch(() => ({}));
@@ -217,7 +217,7 @@ const InnerLayout = () => {
           method: "POST",
           credentials: "same-origin",
           signal,
-          headers: { [credentialHeader]: token },
+          headers: token ? { [credentialHeader]: token } : undefined,
         });
         if (!response.ok) {
           const error = await response.json().catch(() => ({}));
@@ -489,7 +489,7 @@ const TotpEnabled = () => {
     setSaving(true);
     try {
       const response = await fetch("/api/admin/2fa/disable", {
-        method: "POST", credentials: "same-origin", signal, headers: { [credentialHeader]: token },
+        method: "POST", credentials: "same-origin", signal, headers: token ? { [credentialHeader]: token } : undefined,
       });
       if (!response.ok) {
         const data = await response.json().catch(() => ({}));

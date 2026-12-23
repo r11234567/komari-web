@@ -1,8 +1,9 @@
 import Loading from "@/components/loading";
+import SensitiveActionDialog, { type SensitiveAction } from "@/components/SensitiveActionDialog";
 import ThemeOriginNotice from "@/components/admin/ThemeOriginNotice";
 import { useAdminNavigation } from "@/contexts/AdminNavigationContext";
 import { usePublicInfo } from "@/contexts/PublicInfoContext";
-import { useSettings } from "@/lib/api";
+import { updateSettingsWithToast, useSettings } from "@/lib/api";
 import { resolveI18nText, type I18nText } from "@/utils/i18nText";
 import { canActivateTheme, isSplitPanelMode } from "@/utils/themeConfiguration";
 import {
@@ -125,13 +126,14 @@ export default function ThemeMarketPage() {
   const [sourceToDelete, setSourceToDelete] = useState<MarketSource | null>(null);
   const [settingTheme, setSettingTheme] = useState<string | null>(null);
   const [deletingTheme, setDeletingTheme] = useState<string | null>(null);
+  const [sharedOriginConfirm, setSharedOriginConfirm] = useState<MarketTheme | null>(null);
+  const [sharedOriginAction, setSharedOriginAction] = useState<SensitiveAction | null>(null);
   const { settings, refetch: refetchSettings } = useSettings();
   const { refresh: refreshPublicInfo } = usePublicInfo();
   const { refreshNavigation } = useAdminNavigation();
   const configuredTheme = settings?.theme;
   const currentTheme = configuredTheme && (canActivateTheme(configuredTheme, settings) ? configuredTheme : "default");
   const split = isSplitPanelMode(settings);
-  const canActivate = (theme: MarketTheme) => canActivateTheme(theme.short, settings);
   const language = i18n.resolvedLanguage || i18n.language;
   const displayText = useCallback(
     (value: I18nText) => resolveI18nText(value, language) || "",
@@ -209,8 +211,7 @@ export default function ThemeMarketPage() {
     }
   };
 
-  const setActiveTheme = async (theme: MarketTheme) => {
-    if (!canActivate(theme)) return;
+  const activateThemeNow = async (theme: MarketTheme) => {
     setSettingTheme(theme.short);
     try {
       await request(`/api/admin/theme/set?theme=${encodeURIComponent(theme.short)}`, {
@@ -225,6 +226,35 @@ export default function ThemeMarketPage() {
     } finally {
       setSettingTheme(null);
     }
+  };
+
+  const setActiveTheme = (theme: MarketTheme) => {
+    if (
+      theme.short !== "default" &&
+      !isSplitPanelMode(settings) &&
+      settings?.shared_origin_themes_enabled !== true
+    ) {
+      setSharedOriginConfirm(theme);
+      return;
+    }
+    void activateThemeNow(theme);
+  };
+
+  const confirmSharedOriginTheme = () => {
+    const theme = sharedOriginConfirm;
+    if (!theme) return;
+    setSharedOriginConfirm(null);
+    setSharedOriginAction({
+      action: "settings:edit",
+      targets: ["shared_origin_themes_enabled", "bool:true"],
+      title: t("theme.shared_origin_enable_title", "允许第三方主题与管理台同源并切换"),
+      execute: async (token, signal) => {
+        await updateSettingsWithToast({ shared_origin_themes_enabled: true }, t, { token, signal });
+        if (!signal.aborted) {
+          await activateThemeNow(theme);
+        }
+      },
+    });
   };
 
   const uninstallTheme = async (theme: MarketTheme) => {
@@ -437,7 +467,7 @@ export default function ThemeMarketPage() {
                         </Button>
                       )}
                       {isInstalled && !isActive && (
-                        <Button size="1" variant="soft" onClick={() => setActiveTheme(theme)} disabled={!canActivate(theme) || settingTheme !== null}>
+                        <Button size="1" variant="soft" onClick={() => setActiveTheme(theme)} disabled={settingTheme !== null}>
                           <Settings2 size={14} />{t("theme.set_active", "Set theme")}
                         </Button>
                       )}
@@ -501,7 +531,7 @@ export default function ThemeMarketPage() {
                     </Button>
                   )}
                   {isInstalled && !isActive && (
-                    <Button variant="soft" onClick={() => setActiveTheme(selectedTheme)} disabled={!canActivate(selectedTheme) || settingTheme !== null}>
+                    <Button variant="soft" onClick={() => setActiveTheme(selectedTheme)} disabled={settingTheme !== null}>
                       <Settings2 size={15} />{t("theme.set_active", "Set theme")}
                     </Button>
                   )}
@@ -608,6 +638,20 @@ export default function ThemeMarketPage() {
           </Flex>
         </Dialog.Content>
       </Dialog.Root>
+
+      <Dialog.Root open={Boolean(sharedOriginConfirm)} onOpenChange={(open) => { if (!open) setSharedOriginConfirm(null); }}>
+        <Dialog.Content maxWidth="460px">
+          <Dialog.Title>{t("theme.shared_origin_enable_title", "允许第三方主题与管理台同源并切换")}</Dialog.Title>
+          <Dialog.Description>
+            {t("theme.shared_origin_enable_desc", "当前为单域名模式。启用第三方主题将同时开启“允许第三方主题与管理台同源”，其脚本可访问管理台同源权限。请确认该主题来源可信。")}
+          </Dialog.Description>
+          <Flex justify="end" gap="2" mt="4">
+            <Dialog.Close><Button variant="soft" color="gray">{t("common.cancel", "Cancel")}</Button></Dialog.Close>
+            <Button onClick={confirmSharedOriginTheme}>{t("theme.shared_origin_confirm", "确认开启并切换")}</Button>
+          </Flex>
+        </Dialog.Content>
+      </Dialog.Root>
+      <SensitiveActionDialog request={sharedOriginAction} onClose={() => setSharedOriginAction(null)} />
     </Box>
   );
 }

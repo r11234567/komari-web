@@ -358,13 +358,16 @@ const ExecContent = () => {
         return { status: "failed", color: "red" as const, text: t("common.error") };
     };
 
-    const cancelExecution = (result: TaskResult) => {
-        setCredentialAction({ action: "execution:cancel", targets: [result.task_id], title: t("exec.status.cancelRequested", "正在取消"), execute: async (authorizationToken, signal) => {
-            const response = await cancelRemoteExecution({ executionId: result.task_id, reason: "cancelled by administrator", authorizationToken, signal });
+    const cancelExecution = async (result: TaskResult) => {
+        try {
+            const controller = new AbortController();
+            const response = await cancelRemoteExecution({ executionId: result.task_id, reason: "cancelled by administrator", authorizationToken: "", signal: controller.signal });
             if (response.execution) {
                 setResults((current) => current.map((item) => item.task_id === result.task_id ? { ...item, state: response.execution?.state } : item));
             }
-        } });
+        } catch (error) {
+            toast.error(error instanceof Error ? error.message : String(error));
+        }
     };
 
     return (

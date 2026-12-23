@@ -28,6 +28,7 @@ import {
     SettingCardSwitch,
 } from "@/components/admin/SettingCard";
 import { AgentDeploymentDialog } from "@/components/admin/AgentDeploymentDialog";
+import { AgentUpgradeDialog } from "@/components/admin/AgentUpgradeDialog";
 
 
 export const ActionButtons = ({ node }: { node: NodeDetail }) => {
@@ -35,6 +36,7 @@ export const ActionButtons = ({ node }: { node: NodeDetail }) => {
   return (
     <div className="flex items-center gap-4">
       <AgentDeploymentDialog agentId={node.uuid} title="配置下发" />
+      <AgentUpgradeDialog agentId={node.uuid} agentName={node.name || node.uuid} currentVersion={node.version} />
       <TrafficSettingsDialog uuid={node.uuid} name={node.name} hasQuota={node.traffic_limit > 0 && isTrafficCountingType(node.traffic_limit_type)} />
       <IconButton
         title={t("terminal.title")}

@@ -4,6 +4,7 @@ import { CredentialPurpose, type TrustedCredentialProvider } from "@komari/proto
 import { trustedCredentialClient as client } from "@/api/connect/trustedCredential";
 import { requestTrustedPasskey } from "@/utils/trustedPasskey";
 import { otpFormat, validOTP } from "@/utils/otpInput";
+import { grantOptimisticSudo } from "@/utils/sudoState";
 
 // Each mounted form owns one action/challenge. A completed token is passed
 // directly to that action and never cached or persisted for another request.
@@ -47,6 +48,13 @@ export function useTrustedVerification(purpose: CredentialPurpose, resource: str
     pending.current = ""; setChallenge(""); setCode("");
     const token = result.authorization?.grantToken;
     if (!token) throw new Error("Missing credential authorization");
+    if (
+      purpose === CredentialPurpose.SENSITIVE_OPERATION ||
+      purpose === CredentialPurpose.UNLOCK_WORKSPACE ||
+      purpose === CredentialPurpose.LOGIN_SETTINGS
+    ) {
+      grantOptimisticSudo();
+    }
     await complete.current(token, signal);
   };
   const begin = () => run(async (signal) => {

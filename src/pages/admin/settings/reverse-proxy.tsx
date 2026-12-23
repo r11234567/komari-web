@@ -125,7 +125,7 @@ function TrustedProxySetting() {
   if (settings.trusted_proxy_locked && !settings.untrusted_https_proxy) return <div id="trusted-proxies" />;
   return (
     <div id="trusted-proxies">
-      <SettingCard title="受信任的反向代理" description="填写直接连接 Komari 的代理 IP 或 CIDR，以逗号分隔。留空恢复仅信任本机代理，填 none 可禁用代理信任。保存后重启 Komari。">
+      <SettingCard title="受信任的反向代理" description="填写直接连接 Komari 的代理 IP 或 CIDR，以逗号分隔。留空恢复仅信任本机代理，填 none 可禁用代理信任。保存后立即生效。">
         <div className="w-full min-w-0 space-y-2 pt-2">
           {settings.untrusted_https_proxy && (
             <Callout.Root color="orange" size="1">

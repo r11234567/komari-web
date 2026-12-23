@@ -7,7 +7,7 @@ import React from "react";
 import { useTranslation } from "react-i18next";
 import { SettingCard } from "./SettingCard";
 
-type Retention = { resource_hours: number; ping_hours: number; worker_available: boolean; worker_detected?: boolean };
+type Retention = { resource_hours: number; ping_hours: number; worker_available: boolean; worker_detected?: boolean; worker_mode?: string };
 const modes: ExportMode[] = ["summary", "raw", "sample30s"];
 const categories = ["resource", "network", "latency", "all"];
 const algorithms = ["avg", "min", "max", "sum", "count", "p95", "stddev"];
