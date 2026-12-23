@@ -86,13 +86,20 @@ export function trafficHealth({online, monitoring, iface, reason, coverage, thro
   return (iface && iface !== coverage.interfaceName) || coverageNeedsAttention(coverage) ? "degraded" : "fresh";
 }
 
-export function evidenceByteLabel(count: bigint | number, locale: string) {
+export function evidenceByteLabel(count: bigint | number, locale: string, unit: "GB" | "GiB" = "GB") {
   if (typeof count === "number" && (!Number.isFinite(count) || count < 0)) return "—";
+  if (unit === "GiB") {
+    const tiers = [
+      [1_073_741_824n, "GiB"], [1_048_576n, "MiB"], [1_024n, "KiB"], [1n, "B"],
+    ] as const;
+    const [divisor, name] = tiers.find(([factor]) => count >= factor) ?? tiers[3];
+    return `${(Number(count) / Number(divisor)).toLocaleString(locale, { maximumFractionDigits: 2 })} ${name}`;
+  }
   const tiers = [
     [1_000_000_000_000n, "TB"], [1_000_000_000n, "GB"], [1_000_000n, "MB"], [1_000n, "kB"], [1n, "B"],
   ] as const;
-  const [unit, name] = tiers.find(([factor]) => count >= factor) ?? tiers[4];
-  return `${(Number(count) / Number(unit)).toLocaleString(locale, { maximumFractionDigits: 2 })} ${name}`;
+  const [divisor, name] = tiers.find(([factor]) => count >= factor) ?? tiers[4];
+  return `${(Number(count) / Number(divisor)).toLocaleString(locale, { maximumFractionDigits: 2 })} ${name}`;
 }
 
 export function billingDayBounds(now: number) {

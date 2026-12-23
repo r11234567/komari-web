@@ -18,7 +18,8 @@ import {
     type MetricChartRow
 } from "@/utils/metricSeries";
 import { formatBytes } from "@/utils/unitHelper";
-import { formatTrafficGB } from "@/utils/trafficDisplay";
+import { formatTraffic } from "@/utils/trafficDisplay";
+import type { TrafficUnit } from "@/utils/trafficQuota";
 import type { RecordFormat } from "@/utils/RecordHelper";
 
 import { type ChartSize, type MetricKind, type DashboardChart, type NodeLike, type MetricDefinition, type RenderSeries, type BuiltChartData, type ChartAxis, type PreparedChartData, type TimeView, MAX_REALTIME_POINTS, fallbackCatalogMap } from "./loadChartCatalog";
@@ -76,7 +77,7 @@ const asMetricValue = (value: number | null | undefined) => {
   return value;
 };
 
-export const formatValue = (value: unknown, kind: MetricKind) => {
+export const formatValue = (value: unknown, kind: MetricKind, trafficUnit: TrafficUnit = "GB") => {
   if (typeof value !== "number" || !Number.isFinite(value)) return "-";
   switch (kind) {
     case "percent":
@@ -84,7 +85,7 @@ export const formatValue = (value: unknown, kind: MetricKind) => {
     case "bytes":
       return formatBytes(value);
     case "trafficBytes":
-      return formatTrafficGB(value);
+      return formatTraffic(value, trafficUnit);
     case "bytesPerSecond":
       return `${formatBytes(value)}/s`;
     case "count":
@@ -401,6 +402,7 @@ export const labelFormatter = (hours: number | undefined) => {
 export const getLatestText = (
   rows: Array<Record<string, string | number | null>>,
   series: RenderSeries[],
+  trafficUnit: TrafficUnit = "GB",
 ) => {
   for (let rowIndex = rows.length - 1; rowIndex >= 0; rowIndex--) {
     const row = rows[rowIndex];
@@ -408,7 +410,7 @@ export const getLatestText = (
       const item = series[seriesIndex];
       const value = row[item.dataKey];
       if (typeof value === "number" && Number.isFinite(value)) {
-        return `${item.label}: ${formatValue(value, item.kind)}`;
+        return `${item.label}: ${formatValue(value, item.kind, trafficUnit)}`;
       }
     }
   }

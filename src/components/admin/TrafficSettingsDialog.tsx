@@ -2,17 +2,19 @@ import { useEffect, useId, useRef, useState } from "react";
 import { Button, Dialog, Flex, IconButton, Select, Text, TextField } from "@radix-ui/themes";
 import { Gauge } from "lucide-react";
 import { toast } from "sonner";
-import { billableUsage, bytesToGB, calibrationTargets, calibrationTotalTarget, countingTypeLabels, localMinute, trafficCutoff, trafficRequest, trafficResetPayload } from "@/utils/trafficCalibration";
+import { billableUsage, bytesToTrafficUnit, calibrationTargets, calibrationTotalTarget, countingTypeLabels, localMinute, trafficCutoff, trafficRequest, trafficResetPayload } from "@/utils/trafficCalibration";
 import type { CalibrationResponse, CalibrationSnapshot, TrafficPolicy } from "@/utils/trafficCalibration";
 import { TRAFFIC_ACCOUNTING_CHANGED } from "@/utils/trafficDisplay";
-import { isTrafficCountingType } from "@/utils/trafficQuota";
+import { isTrafficCountingType, trafficUnitFromLimitBytes, type TrafficUnit } from "@/utils/trafficQuota";
 
 const utcOffsets = [...Array.from({ length: 27 }, (_, i) => {
   const hour = i - 12;
   return hour === 0 ? "UTC" : `UTC${hour < 0 ? "-" : "+"}${String(Math.abs(hour)).padStart(2, "0")}:00`;
 }), "UTC-09:30", "UTC-03:30", "UTC+03:30", "UTC+04:30", "UTC+05:30", "UTC+05:45", "UTC+06:30", "UTC+08:45", "UTC+09:30", "UTC+10:30", "UTC+12:45", "Asia/Shanghai"];
 
-export function TrafficSettingsDialog({ uuid, name, hasQuota }: { uuid: string; name: string; hasQuota: boolean }) {
+export function TrafficSettingsDialog({ uuid, name, hasQuota, trafficLimit }: { uuid: string; name: string; hasQuota: boolean; trafficLimit?: number }) {
+  const unit = trafficUnitFromLimitBytes(trafficLimit);
+  const unitBytesDesc = unit === "GiB" ? "1 GiB = 1,073,741,824 字节" : "1 GB = 1,000,000,000 字节";
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -37,9 +39,9 @@ export function TrafficSettingsDialog({ uuid, name, hasQuota }: { uuid: string; 
     setCalibration(value);
     if (value.snapshot) {
       const rule = hasQuota && isTrafficCountingType(value.counting_type) ? value.counting_type : undefined;
-      setUp(value.cutoff_enabled ? "" : bytesToGB(value.snapshot.effective.up));
-      setDown(value.cutoff_enabled ? "" : bytesToGB(value.snapshot.effective.down));
-      setTotal(rule && !value.cutoff_enabled ? bytesToGB(billableUsage(value.snapshot.effective, rule)) : "");
+      setUp(value.cutoff_enabled ? "" : bytesToTrafficUnit(value.snapshot.effective.up, unit));
+      setDown(value.cutoff_enabled ? "" : bytesToTrafficUnit(value.snapshot.effective.down, unit));
+      setTotal(rule && !value.cutoff_enabled ? bytesToTrafficUnit(billableUsage(value.snapshot.effective, rule), unit) : "");
       setEntryMode(rule && (value.snapshot.history[0]?.mode?.startsWith("total:") || !value.snapshot.history.length) ? "total" : "directions");
     }
   }
@@ -104,8 +106,8 @@ export function TrafficSettingsDialog({ uuid, name, hasQuota }: { uuid: string; 
     setError("");
     try {
       const values = entryMode === "total" && countingType
-        ? calibrationTotalTarget(snapshot, countingType, total)
-        : calibrationTargets(snapshot, up, down);
+        ? calibrationTotalTarget(snapshot, countingType, total, unit)
+        : calibrationTargets(snapshot, up, down, unit);
       const result = await trafficRequest<CalibrationResponse>(`${path}/traffic-calibration`, abort.signal, {
         ...values,
         note: reason.trim(),
@@ -158,7 +160,7 @@ export function TrafficSettingsDialog({ uuid, name, hasQuota }: { uuid: string; 
           <ul className="space-y-1 pt-2 text-sm">
             {policy.gaps.map((gap) => <li key={gap.end}>
               {displayTime(gap.start)} 至 {displayTime(gap.end)} · {gap.kind === "unallocated"
-                ? `待归属，上传 ${bytesToGB(gap.up_bytes)} GB、下载 ${bytesToGB(gap.down_bytes)} GB`
+                ? `待归属，上传 ${bytesToTrafficUnit(gap.up_bytes, unit)} ${unit}、下载 ${bytesToTrafficUnit(gap.down_bytes, unit)} ${unit}`
                 : gap.kind === "estimated" ? "跨账期按时间估算" : gap.kind === "long_interval" ? "长采样间隔" : "采样缺口"}
             </li>)}
           </ul>
@@ -166,8 +168,8 @@ export function TrafficSettingsDialog({ uuid, name, hasQuota }: { uuid: string; 
       </div>}
       <hr className="my-5" />
       <fieldset disabled={loading || saving || !snapshot} className="space-y-3">
-        <legend className="font-semibold">本期流量校准（GB）</legend>
-        <Text as="p" size="2" color="gray">输入提供商控制面板的真实本期已用流量。1 GB = 1,000,000,000 字节，最多两位小数；支持正负补偿，下期自动失效。</Text>
+        <legend className="font-semibold">本期流量校准（{unit}）</legend>
+        <Text as="p" size="2" color="gray">输入提供商控制面板的真实本期已用流量。{unitBytesDesc}，最多两位小数；支持正负补偿，下期自动失效。</Text>
         {calibration && !calibration.available && <Text as="p" size="2">{calibration.reason || "请先保存月度重置设置"}</Text>}
         {snapshot && <>
           <Text as="p" size="2">当前周期：{snapshot.cycle_start} 至 {snapshot.cycle_end}</Text>
@@ -178,10 +180,10 @@ export function TrafficSettingsDialog({ uuid, name, hasQuota }: { uuid: string; 
             <TextField.Root type="datetime-local" step={60} value={cutoff} max={localMinute(new Date())} onChange={(event) => setCutoff(event.target.value)} />
             <Text as="span" color="gray" size="2">可选本账期内最近 24 小时的时刻。</Text>
           </label>}
-          <table className="w-full text-right text-sm"><thead><tr><th className="text-left">GB</th><th>上传</th><th>下载</th>{countingType && <th>计费用量</th>}</tr></thead><tbody>
-            <UsageRow title="探针可用原始本期" value={snapshot.raw} billable={countingType ? billableUsage(snapshot.raw, countingType) : undefined} />
-            <UsageRow title="补偿值" value={snapshot.adjustment} billable={countingType ? billableUsage(snapshot.effective, countingType) - billableUsage(snapshot.raw, countingType) : undefined} />
-            <UsageRow title="校准后本期" value={snapshot.effective} billable={countingType ? billableUsage(snapshot.effective, countingType) : undefined} />
+          <table className="w-full text-right text-sm"><thead><tr><th className="text-left">{unit}</th><th>上传</th><th>下载</th>{countingType && <th>计费用量</th>}</tr></thead><tbody>
+            <UsageRow title="探针可用原始本期" value={snapshot.raw} unit={unit} billable={countingType ? billableUsage(snapshot.raw, countingType) : undefined} />
+            <UsageRow title="补偿值" value={snapshot.adjustment} unit={unit} billable={countingType ? billableUsage(snapshot.effective, countingType) - billableUsage(snapshot.raw, countingType) : undefined} />
+            <UsageRow title="校准后本期" value={snapshot.effective} unit={unit} billable={countingType ? billableUsage(snapshot.effective, countingType) : undefined} />
           </tbody></table>
           {allocatedDirections && <Text as="p" size="2" color="gray">当前按提供商总量校准，上下行校准值是记账分配，不能视为提供商分别测得的上下行流量。</Text>}
           {countingType && <label className="block text-sm">校准方式
@@ -194,15 +196,15 @@ export function TrafficSettingsDialog({ uuid, name, hasQuota }: { uuid: string; 
             </Select.Root>
           </label>}
           {entryMode === "total" && countingType ? <>
-            <label className="block text-sm">提供商本期计费已用总量（GB）<TextField.Root aria-label="提供商本期总量 GB" value={total} inputMode="decimal" onChange={(e) => setTotal(e.target.value)} /></label>
+            <label className="block text-sm">提供商本期计费已用总量（{unit}）<TextField.Root aria-label={`提供商本期总量 ${unit}`} value={total} inputMode="decimal" onChange={(e) => setTotal(e.target.value)} /></label>
             <Text as="p" size="2" color="gray">按“{countingTypeLabels[countingType]}”计算截点后的净增长，加到供应商用量上。</Text>
           </> : <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <label className="text-sm">提供商本期上传（GB）<TextField.Root aria-label="提供商本期上传 GB" value={up} inputMode="decimal" onChange={(e) => setUp(e.target.value)} /></label>
-            <label className="text-sm">提供商本期下载（GB）<TextField.Root aria-label="提供商本期下载 GB" value={down} inputMode="decimal" onChange={(e) => setDown(e.target.value)} /></label>
+            <label className="text-sm">提供商本期上传（{unit}）<TextField.Root aria-label={`提供商本期上传 ${unit}`} value={up} inputMode="decimal" onChange={(e) => setUp(e.target.value)} /></label>
+            <label className="text-sm">提供商本期下载（{unit}）<TextField.Root aria-label={`提供商本期下载 ${unit}`} value={down} inputMode="decimal" onChange={(e) => setDown(e.target.value)} /></label>
           </div>}
           <label className="block text-sm">校准说明（可选）<TextField.Root value={reason} maxLength={300} onChange={(e) => setReason(e.target.value)} /></label>
           <Button onClick={() => void saveCalibration()}>按提供商用量校准</Button>
-          {!!snapshot.history?.length && <details><summary className="cursor-pointer text-sm">最近校准记录</summary><ul className="space-y-2 pt-2 text-sm">{snapshot.history.map((item) => <li key={item.calibration_id}>{displayTime(item.created_at)}{item.cutoff && ` · 截至 ${displayTime(item.cutoff)}`} · {item.target_total != null ? `总量 ${bytesToGB(item.target_total)} GB（${item.mode?.slice(6)}）` : `上传 ${bytesToGB(item.target.up)} GB / 下载 ${bytesToGB(item.target.down)} GB`} · 操作人 {item.operator || "管理员"}{item.note && ` · ${item.note}`}</li>)}</ul></details>}
+          {!!snapshot.history?.length && <details><summary className="cursor-pointer text-sm">最近校准记录</summary><ul className="space-y-2 pt-2 text-sm">{snapshot.history.map((item) => <li key={item.calibration_id}>{displayTime(item.created_at)}{item.cutoff && ` · 截至 ${displayTime(item.cutoff)}`} · {item.target_total != null ? `总量 ${bytesToTrafficUnit(item.target_total, unit)} ${unit}（${item.mode?.slice(6)}）` : `上传 ${bytesToTrafficUnit(item.target.up, unit)} ${unit} / 下载 ${bytesToTrafficUnit(item.target.down, unit)} ${unit}`} · 操作人 {item.operator || "管理员"}{item.note && ` · ${item.note}`}</li>)}</ul></details>}
         </>}
       </fieldset>
       <Flex justify="end" mt="4"><Dialog.Close><Button variant="soft">关闭</Button></Dialog.Close></Flex>
@@ -214,6 +216,6 @@ function displayTime(value?: string) {
   return value ? new Date(value).toLocaleString() : "暂无";
 }
 
-function UsageRow({ title, value, billable }: { title: string; value: CalibrationSnapshot["raw"]; billable?: number }) {
-  return <tr><td className="py-1 text-left">{title}</td><td>{bytesToGB(value.up)}</td><td>{bytesToGB(value.down)}</td>{billable !== undefined && <td>{bytesToGB(billable)}</td>}</tr>;
+function UsageRow({ title, value, unit, billable }: { title: string; value: CalibrationSnapshot["raw"]; unit: TrafficUnit; billable?: number }) {
+  return <tr><td className="py-1 text-left">{title}</td><td>{bytesToTrafficUnit(value.up, unit)}</td><td>{bytesToTrafficUnit(value.down, unit)}</td>{billable !== undefined && <td>{bytesToTrafficUnit(billable, unit)}</td>}</tr>;
 }

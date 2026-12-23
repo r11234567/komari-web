@@ -15,7 +15,8 @@ import type { NodeBasicInfo } from "@/contexts/NodeListContext";
 import type { LiveData, Record } from "../types/LiveData";
 import { formatUptime } from "./Node";
 import { formatBytes } from "@/utils/unitHelper";
-import { formatTrafficGB } from "@/utils/trafficDisplay";
+import { formatTraffic } from "@/utils/trafficDisplay";
+import { trafficUnitFromLimitBytes } from "@/utils/trafficQuota";
 import TrafficUsageSummary from "./TrafficUsageSummary";
 import UsageBar from "./UsageBar";
 import Flag from "./Flag";
@@ -456,10 +457,10 @@ const NodeTable: React.FC<NodeTableProps> = ({ nodes, liveData, onlineSet }) => 
                     <label>↓{formatBytes(nodeData.network.down)}/s</label>
                   </TableCell>
                   <TableCell className="text-center min-w-[80px]">
-                    <label>↑{formatTrafficGB(nodeData.network.totalUp)}</label>
+                    <label>↑{formatTraffic(nodeData.network.totalUp, trafficUnitFromLimitBytes(node.traffic_limit))}</label>
                   </TableCell>
                   <TableCell className="text-center min-w-[80px]">
-                    <label>↓{formatTrafficGB(nodeData.network.totalDown)}</label>
+                    <label>↓{formatTraffic(nodeData.network.totalDown, trafficUnitFromLimitBytes(node.traffic_limit))}</label>
                   </TableCell>
                 </TableRow>
 

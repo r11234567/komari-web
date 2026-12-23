@@ -39,6 +39,7 @@ import {
     pingTaskId, formatChartTitle
 } from "@/utils/metricSeries";
 import type { RecordFormat } from "@/utils/RecordHelper";
+import { trafficUnitFromLimitBytes } from "@/utils/trafficQuota";
 
 import { type ChartSize, type DashboardChart, type MetricCatalogItem, type NodeLike, type MetricDefinition, type RenderSeries } from "./loadChartCatalog";
 import { formatValue, resolveMetricLabel, toChartConfig, buildRowsFromMetricSeries, buildRowsFromRealtime, mergeBuiltChartData, prepareChartData, labelFormatter, getLatestText, chartSizeClass } from "./loadChartProjection";
@@ -130,8 +131,9 @@ export function LoadChartCard({chart, pingStatsMap, metricSeries, definitionMap,
     built.series.map((item) => item.dataKey),
   );
   const chartTicks = metricChartBoundaryTicks(chartRows);
+  const trafficUnit = trafficUnitFromLimitBytes(node?.traffic_limit);
   const chartConfig = toChartConfig(built.series);
-  const latestText = getLatestText(chartRows, built.series);
+  const latestText = getLatestText(chartRows, built.series, trafficUnit);
   const allHidden = built.series.length > 0 && built.series.every((item) => isSeriesHidden(chart.id, item));
 
   return (
@@ -315,7 +317,7 @@ export function LoadChartCard({chart, pingStatsMap, metricSeries, definitionMap,
                 axisLine={false}
                 domain={axis.kind === "percent" ? [0, 100] : undefined}
                 tickFormatter={(value) =>
-                  formatValue(Number(value), axis.kind).replace(
+                  formatValue(Number(value), axis.kind, trafficUnit).replace(
                     / /g,
                     "\u00a0",
                   )
@@ -331,7 +333,7 @@ export function LoadChartCard({chart, pingStatsMap, metricSeries, definitionMap,
               cursor={false}
               formatter={(value, name) => {
                 const item = built.series.find((series) => series.dataKey === name);
-                return formatValue(value, item?.kind ?? "raw");
+                return formatValue(value, item?.kind ?? "raw", trafficUnit);
               }}
               content={
                 <ChartTooltipContent

@@ -14,7 +14,8 @@ import { useTranslation } from "react-i18next";
 import Tips from "./ui/tips";
 
 import { formatBytes } from "@/utils/unitHelper";
-import { formatTrafficGB } from "@/utils/trafficDisplay";
+import { formatTraffic } from "@/utils/trafficDisplay";
+import { trafficUnitFromLimitBytes } from "@/utils/trafficQuota";
 import TrafficUsageSummary from "./TrafficUsageSummary";
 import { trafficResetRemaining } from "@/utils/trafficDisplay";
 
@@ -68,10 +69,11 @@ const Node = React.memo(
     ? (liveData.disk.used / basic.disk_total) * 100
     : 0;
 
+  const trafficUnit = trafficUnitFromLimitBytes(basic.traffic_limit);
   const uploadSpeed = formatBytes(liveData.network.up);
   const downloadSpeed = formatBytes(liveData.network.down);
-  const totalUpload = formatTrafficGB(liveData.network.totalUp);
-  const totalDownload = formatTrafficGB(liveData.network.totalDown);
+  const totalUpload = formatTraffic(liveData.network.totalUp, trafficUnit);
+  const totalDownload = formatTraffic(liveData.network.totalDown, trafficUnit);
   //const totalTraffic = formatBytes(liveData.network.totalUp + liveData.network.totalDown);
   return (
     <Card
@@ -214,7 +216,7 @@ const Node = React.memo(
                   {basic.traffic_limit_type &&
                     basic.traffic_limit_type.charAt(0).toUpperCase() +
                       basic.traffic_limit_type.slice(1)}
-                  ({formatTrafficGB(basic.traffic_limit)})
+                  ({formatTraffic(basic.traffic_limit, trafficUnit)})
                   {basic.trafficAccounting?.nextReset && (
                     <span className="ml-1 text-[var(--accent-11)] font-medium">
                       · 还有 {trafficResetRemaining(basic.trafficAccounting.nextReset)}
@@ -259,7 +261,7 @@ const Node = React.memo(
           </Flex>
           {basic.traffic_limit > 0 && basic.traffic_limit_type && isMobile && (
             <UsageBar
-              label={`${basic.traffic_limit_type && basic.traffic_limit_type.charAt(0).toUpperCase() + basic.traffic_limit_type.slice(1)}(${formatTrafficGB(basic.traffic_limit)})${basic.trafficAccounting?.nextReset ? ` · 还有 ${trafficResetRemaining(basic.trafficAccounting.nextReset)}` : ""}`}
+              label={`${basic.traffic_limit_type && basic.traffic_limit_type.charAt(0).toUpperCase() + basic.traffic_limit_type.slice(1)}(${formatTraffic(basic.traffic_limit, trafficUnit)})${basic.trafficAccounting?.nextReset ? ` · 还有 ${trafficResetRemaining(basic.trafficAccounting.nextReset)}` : ""}`}
               max={Infinity}
               value={getTrafficPercentage(
                 liveData.network.totalUp,

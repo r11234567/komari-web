@@ -43,7 +43,7 @@ export const ActionButtons = ({ node }: { node: NodeDetail }) => {
         os={node.os}
         virtualization={node.virtualization}
       />
-      <TrafficSettingsDialog uuid={node.uuid} name={node.name} hasQuota={node.traffic_limit > 0 && isTrafficCountingType(node.traffic_limit_type)} />
+      <TrafficSettingsDialog uuid={node.uuid} name={node.name} hasQuota={node.traffic_limit > 0 && isTrafficCountingType(node.traffic_limit_type)} trafficLimit={node.traffic_limit} />
       <IconButton
         title={t("terminal.title")}
         variant="ghost"
@@ -307,7 +307,7 @@ export function EditNodeDialog({
             <SettingCardShortTextInput
               bordless
               title={t("admin.nodeEdit.trafficLimit")}
-              description="流量额度：1 GB = 1,000,000,000 字节；例如 550 GB。若提供商使用二进制单位，请明确输入 GiB。旧额度保留原始字节数，不自动缩减。"
+              description="流量额度：设为 GB/TB 按十进制 GB 显示，设为 GiB/TiB 按二进制 GiB 显示（例如 550 GB、1 TB、550 GiB、1 TiB）。"
               value={trafficLimitText}
               showSaveButton={false}
               onChange={(e) => {
