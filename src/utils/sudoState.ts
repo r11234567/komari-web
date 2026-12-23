@@ -37,6 +37,7 @@ export function isStrictFreshAction(action: string, resource?: string): boolean 
     resource.startsWith("account:password:") ||
     resource === "login-settings:unlock" ||
     resource === "rest:POST:/api/admin/2fa/disable" ||
+    resource === "rest:POST:/api/admin/agent-upgrades" ||
     resource === "rest:POST:/api/admin/upload/backup" ||
     resource === "rest:POST:/api/admin/upload/init"
   );
