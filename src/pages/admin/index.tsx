@@ -1,4 +1,5 @@
 import { NodeTable } from "./NodeTable";
+import * as React from "react";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import {
@@ -8,15 +9,28 @@ import {
 import {
     Flex,
     TextField,
-    Button, Text,
-    Dialog
+    Button,
+    Text,
+    Dialog,
+    Select,
+    Callout,
 } from "@radix-ui/themes";
 import {
+    Copy,
     CornerRightUp,
-    Plus, UserPlus
+    Plus,
+    UserPlus,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { toast } from "sonner";
 import Loading from "@/components/loading";
+import { connectClients, connectUnary } from "@/api/connect/client";
+import { writeClipboardText } from "@/utils/clipboard";
+import {
+    agentInstallEndpoint,
+    genericAgentInstallCommand,
+    type InstallPlatform,
+} from "@/utils/agentInstallCommand";
 
 
 const NodeDetailsPage = () => {
@@ -109,6 +123,57 @@ const Header = ({
 }) => {
   const { t } = useTranslation();
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [platform, setPlatform] = useState<InstallPlatform>("linux");
+  const [installOrigin, setInstallOrigin] = useState<string>("");
+  const [originError, setOriginError] = useState("");
+
+  React.useEffect(() => {
+    if (!dialogOpen) return;
+    const controller = new AbortController();
+    setOriginError("");
+    void connectUnary({ signal: controller.signal }, (signal, timeoutMs) =>
+      connectClients.enrollment.getTrustBundle({}, {
+        signal,
+        timeoutMs,
+        onHeader: (headers) => {
+          if (controller.signal.aborted) return;
+          const raw = headers.get("X-Komari-Agent-Origin") ?? "";
+          const resolved = agentInstallEndpoint(raw, window.location.origin);
+          if (resolved) setInstallOrigin(resolved);
+        },
+      }),
+    ).then(
+      () => {
+        if (!controller.signal.aborted) {
+          setInstallOrigin((prev) => prev || agentInstallEndpoint("", window.location.origin) || "");
+        }
+      },
+      () => {
+        if (controller.signal.aborted) return;
+        const fallback = agentInstallEndpoint("", window.location.origin);
+        if (fallback) {
+          setInstallOrigin(fallback);
+        } else {
+          setOriginError("无法确定 HTTPS 接入地址，请在 HTTPS 域名下打开管理台或检查网络接入设置。");
+        }
+      },
+    );
+    return () => controller.abort();
+  }, [dialogOpen]);
+
+  const command = installOrigin ? genericAgentInstallCommand(platform, installOrigin) : "";
+
+  const copyCommand = async () => {
+    if (!command) return;
+    try {
+      const result = await writeClipboardText(command);
+      if (result.confirmed) toast.success("已复制通用安装命令");
+      else toast.info("复制请求已发出，请粘贴后核对");
+    } catch {
+      toast.error("无法访问剪贴板，请手动复制");
+    }
+  };
+
   return (
     <Flex justify="between" align="center" gap="4" wrap="wrap">
       <Flex gap="2" align="center">
@@ -132,12 +197,46 @@ const Header = ({
               {t("admin.nodeTable.addNode", "添加节点")}
             </Button>
           </Dialog.Trigger>
-          <Dialog.Content style={{ maxWidth: "560px" }}>
+          <Dialog.Content style={{ maxWidth: "600px" }}>
             <Dialog.Title>{t("admin.nodeTable.addNode", "添加节点")}</Dialog.Title>
-            <Dialog.Description>通过绑定向导复制含面板指纹的安装命令，并批准目标机的设备码。</Dialog.Description>
-            <Flex justify="end" mt="4">
+            <Dialog.Description size="2" color="gray">
+              在目标机器运行下方通用安装命令（无需手工填写指纹）。安装完成后，将终端显示的 8 位配对码填入绑定向导即可完成接入。
+            </Dialog.Description>
+            <Flex direction="column" gap="3" mt="4">
+              {originError && (
+                <Callout.Root color="amber" size="1">
+                  <Callout.Text>{originError}</Callout.Text>
+                </Callout.Root>
+              )}
+              <Flex gap="2" wrap="wrap" align="center">
+                <Select.Root value={platform} onValueChange={(value) => setPlatform(value as InstallPlatform)}>
+                  <Select.Trigger aria-label="目标操作系统" />
+                  <Select.Content>
+                    <Select.Item value="linux">Linux</Select.Item>
+                    <Select.Item value="macos">macOS</Select.Item>
+                    <Select.Item value="windows">Windows</Select.Item>
+                  </Select.Content>
+                </Select.Root>
+                <Button disabled={!command} onClick={() => void copyCommand()}>
+                  <Copy size={14} /> 复制通用安装命令
+                </Button>
+              </Flex>
+              {command && (
+                <details>
+                  <summary className="cursor-pointer text-sm text-gray-500">查看完整命令</summary>
+                  <pre className="mt-2 rounded bg-[var(--gray-a3)] p-3 text-xs whitespace-pre-wrap break-all">{command}</pre>
+                </details>
+              )}
+              <Text size="2" color="gray">
+                如果需要免审批一键批量接入，可前往绑定向导生成 15 分钟有效的预授权安装命令。
+              </Text>
+            </Flex>
+            <Flex justify="end" gap="2" mt="4" wrap="wrap">
+              <Dialog.Close>
+                <Button variant="soft" color="gray">{t("common.cancel", "取消")}</Button>
+              </Dialog.Close>
               <Button asChild>
-                <Link to="/bind"><UserPlus size={14} /> 打开绑定向导</Link>
+                <Link to="/bind"><UserPlus size={14} /> 打开绑定向导（配对码 / 15 分钟预授权）</Link>
               </Button>
             </Flex>
           </Dialog.Content>

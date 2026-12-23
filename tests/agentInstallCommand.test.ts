@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { agentInstallCommand, agentInstallEndpoint } from "../src/utils/agentInstallCommand.ts";
+import { agentInstallCommand, agentInstallEndpoint, genericAgentInstallCommand } from "../src/utils/agentInstallCommand.ts";
 import pqInstaller from "../src/config/agent-pq-installer.json" with { type: "json" };
 import agentRelease from "../src/config/agent-release.json" with { type: "json" };
 import { quotePowerShellArg, quoteShellArg } from "../src/utils/shellQuote.ts";
@@ -58,4 +58,20 @@ test("the authenticated binding command pins the PQ installer and passes the pan
     assert.doesNotMatch(command, /--install-version|--legacy/);
   }
   assert.throws(() => agentInstallCommand("linux", "https://panel.example", "a".repeat(63)), /fingerprint/);
+});
+
+test("generic and pre-authorized commands use the updated PQ installer", () => {
+  const endpoint = "https://panel.example";
+  const fp = "b2".repeat(32);
+  const preauth = "preauth_token_1234567890";
+  for (const platform of ["linux", "macos", "windows"] as const) {
+    const generic = genericAgentInstallCommand(platform, endpoint);
+    assert.ok(generic.includes(`komari-agent/${pqInstaller.sha}/install.`));
+    assert.doesNotMatch(generic, /--panel-fingerprint|--preauth-token|--install-version/);
+
+    const cmd = agentInstallCommand(platform, endpoint, fp, preauth);
+    assert.ok(cmd.includes(`--panel-fingerprint '${fp}'`));
+    assert.ok(cmd.includes(`--preauth-token '${preauth}'`));
+  }
+  assert.throws(() => agentInstallCommand("linux", endpoint, fp, "bad token!"), /pre-authorization token/);
 });
