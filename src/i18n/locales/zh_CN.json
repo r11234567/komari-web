@@ -486,7 +486,7 @@
       "dragToReorder": "长按拖拽重新排序",
       "editNodePrice": "编辑账单",
       "emptyGuide": {
-        "description": "点击右上角的“添加节点”开始，或开启自动发现批量接入服务器。",
+        "description": "点击右上角的“添加节点”获取通用安装命令，或前往绑定向导生成 15 分钟预授权命令一键批量接入服务器。",
         "title": "还没有任何服务器"
       },
       "enableGpuMonitoring": "启用详细 GPU 监控",
@@ -523,7 +523,19 @@
       "serviceName_placeholder": "服务名称，为空则使用默认名称(komari-agent)",
       "setToLongTerm": "设置为长期",
       "submit": "提交",
-      "submitting": "等待"
+      "submitting": "等待",
+      "addDialog": {
+        "description": "在目标机器运行下方通用安装命令（无需手工填写指纹）。安装完成后，将终端显示的 8 位配对码填入绑定向导即可完成接入。",
+        "originError": "无法确定 HTTPS 接入地址，请在 HTTPS 域名下打开管理台或检查网络接入设置。",
+        "osLabel": "目标操作系统",
+        "copyButton": "复制通用安装命令",
+        "copySuccess": "已复制通用安装命令",
+        "copyUnconfirmed": "复制请求已发出，请粘贴后核对",
+        "copyError": "无法访问剪贴板，请手动复制",
+        "viewCommand": "查看完整命令",
+        "preauthHint": "如果需要免审批一键批量接入，可前往绑定向导生成 15 分钟有效的预授权安装命令。",
+        "openWizard": "打开绑定向导（配对码 / 15 分钟预授权）"
+      }
     },
     "notification": {
       "expire_enable": "是否启用过期提醒",
@@ -3205,5 +3217,104 @@
     "invalid_page": "无效页码",
     "proof_required": "需要新的可信凭据验证",
     "invalid_policy": "凭据期限设置无效"
+  },
+  "bind": {
+    "title": "节点绑定与预授权",
+    "ticketRemaining": "授权有效剩余时间：{{time}}",
+    "ticketExpiredHint": "绑定小票已过期（重新登录后可再生成或审批）",
+    "reloginAction": "重新登录",
+    "ticketExpiredToast": "绑定小票已过期，请重新登录",
+    "backToServers": "返回服务器管理",
+    "statusLoadError": "暂时无法读取绑定授权，请刷新页面重试。",
+    "state": {
+      "pending": "待批准",
+      "approved": "已批准",
+      "denied": "已拒绝",
+      "expired": "已过期",
+      "unknown": "未知"
+    },
+    "clipboard": {
+      "copied": "已复制{{label}}",
+      "unconfirmed": "复制请求已发出，请粘贴后核对",
+      "error": "无法访问剪贴板，请手动复制"
+    },
+    "preauth": {
+      "title": "15 分钟预授权一键接入",
+      "remaining": "剩余有效：{{time}}",
+      "description": "生成的命令自动携带面板 SHA-256 指纹与 15 分钟有效的预授权码，目标机运行后会自动完成接入并上线，无需再回来输入配对码。",
+      "generate": "生成 15 分钟预授权命令",
+      "regenerate": "重新生成",
+      "revoke": "撤销",
+      "osLabel": "目标操作系统",
+      "copyButton": "复制预授权安装命令",
+      "copyLabel": "预授权安装命令",
+      "viewCommand": "查看完整命令",
+      "generatedToast": "已生成 15 分钟预授权安装命令",
+      "revokedToast": "已撤销预授权命令",
+      "activeAfterReload": "当前存在有效的预授权令牌（页面刷新后不回显原文）。你仍可查看下方接入反馈、重新生成（旧令牌立即作废）或随时撤销。",
+      "usageSummary": "已通过本预授权接入 {{used}} 台 · 剩余可用 {{remaining}} / {{max}} 次",
+      "enrolledNodesLabel": "已接入节点：",
+      "nodeEnrolledToast": "预授权已自动接入节点：{{name}}",
+      "viewServers": "查看服务器列表"
+    },
+    "lookup": {
+      "title": "配对码绑定",
+      "description": "在目标机器运行通用安装命令后，将终端显示的 8 位配对码填入此处。",
+      "placeholder": "ABCD-EFGH",
+      "button": "查询配对码",
+      "notFound": "验证码不存在或已过期"
+    },
+    "enrollment": {
+      "title": "申请设备详情",
+      "hostname": "主机名：",
+      "os": "系统：",
+      "remoteIp": "来源 IP：",
+      "fingerprint": "客户端公钥指纹 (SHA-256)",
+      "verifyNotice": "请确认设备信息与终端一致，再选择接入为新节点或绑定到已有节点。",
+      "alreadyHandled": "该申请已处于「{{state}}」状态，无法继续审批。"
+    },
+    "newNode": {
+      "title": "接入为新节点",
+      "description": "点击后立即创建节点并进入「编辑信息」→「设置账单」向导（每步均可直接跳过），完成后自动返回服务器列表。",
+      "deny": "拒绝申请",
+      "approve": "接入为新节点",
+      "createdToast": "节点已创建：{{name}}",
+      "failedToast": "注册失败"
+    },
+    "migrate": {
+      "title": "迁移到指定节点",
+      "notFound": "目标节点未找到",
+      "reviewAndBind": "核对并绑定"
+    },
+    "existing": {
+      "title": "绑定到已有节点",
+      "description": "将申请客户端绑定到系统中已存在的节点，保留原有监控历史与配置。",
+      "recommended": "推荐匹配：",
+      "fingerprintMatch": "指纹匹配",
+      "bindHere": "绑定到此节点",
+      "manualSelect": "或手动选择：",
+      "selectPlaceholder": "选择目标节点...",
+      "bindButton": "绑定",
+      "boundToast": "已成功绑定到已有节点",
+      "failedToast": "绑定失败"
+    },
+    "deny": {
+      "successToast": "申请已拒绝",
+      "failedToast": "拒绝失败"
+    },
+    "confirmBind": {
+      "title": "确认绑定到已有节点",
+      "description": "绑定操作会将目标节点的历史记录及权限授予当前申请设备。请确认目标节点无误。",
+      "cancel": "取消",
+      "confirm": "确认并绑定"
+    },
+    "wizard": {
+      "editTitle": "1/2 编辑节点信息",
+      "editSave": "保存并设置账单",
+      "editSkip": "跳过",
+      "billingTitle": "2/2 设置账单",
+      "billingSave": "保存并前往服务器列表",
+      "billingSkip": "跳过并完成"
+    }
   }
 }

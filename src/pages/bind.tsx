@@ -27,10 +27,12 @@ import {
   UserPlus,
   XCircle,
 } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { connectClients, connectUnary } from "@/api/connect/client";
 import { listAdminNodes } from "@/api/connect/admin";
+import i18n from "@/i18n/config";
 import {
   EnrollmentState,
   type EnrollmentCandidate,
@@ -67,18 +69,18 @@ function describeBindError(error: unknown, fallback: string) {
   };
 }
 
-function stateLabel(state: EnrollmentState) {
+function stateBadge(state: EnrollmentState, t: (key: string) => string) {
   switch (state) {
     case EnrollmentState.PENDING:
-      return { label: "待批准", color: "orange" as const };
+      return { label: t("bind.state.pending"), color: "orange" as const };
     case EnrollmentState.APPROVED:
-      return { label: "已批准", color: "green" as const };
+      return { label: t("bind.state.approved"), color: "green" as const };
     case EnrollmentState.DENIED:
-      return { label: "已拒绝", color: "red" as const };
+      return { label: t("bind.state.denied"), color: "red" as const };
     case EnrollmentState.EXPIRED:
-      return { label: "已过期", color: "gray" as const };
+      return { label: t("bind.state.expired"), color: "gray" as const };
     default:
-      return { label: "未知", color: "gray" as const };
+      return { label: t("bind.state.unknown"), color: "gray" as const };
   }
 }
 
@@ -93,6 +95,42 @@ type PreauthState = {
   endpoint: string;
   expiresAtMs: number;
 };
+
+type PreauthEnrolledNode = {
+  agent_id: string;
+  name: string;
+  enrolled_at: string;
+};
+
+type PreauthStatus = {
+  active: boolean;
+  expiresAtMs: number;
+  usedCount: number;
+  remainingUses: number;
+  maxUses: number;
+  enrolledNodes: PreauthEnrolledNode[];
+};
+
+function parsePreauthStatus(data: unknown): PreauthStatus | null {
+  if (!data || typeof data !== "object") return null;
+  const raw = data as {
+    active?: boolean;
+    expires_at?: string;
+    used_count?: number;
+    remaining_uses?: number;
+    max_uses?: number;
+    enrolled_nodes?: PreauthEnrolledNode[];
+  };
+  const expiresAtMs = raw.expires_at ? Date.parse(raw.expires_at) : 0;
+  return {
+    active: Boolean(raw.active),
+    expiresAtMs: Number.isFinite(expiresAtMs) ? expiresAtMs : 0,
+    usedCount: typeof raw.used_count === "number" ? raw.used_count : 0,
+    remainingUses: typeof raw.remaining_uses === "number" ? raw.remaining_uses : 0,
+    maxUses: typeof raw.max_uses === "number" ? raw.max_uses : 32,
+    enrolledNodes: Array.isArray(raw.enrolled_nodes) ? raw.enrolled_nodes : [],
+  };
+}
 
 function makeFallbackNode(uuid: string, name: string): NodeDetail {
   return {
@@ -135,6 +173,7 @@ interface BindPageContentProps {
 }
 
 const BindPageContent = ({ expiresAt }: BindPageContentProps) => {
+  const { t } = useTranslation();
   const [params] = useSearchParams();
   const location = useLocation();
   const navigate = useNavigate();
@@ -154,13 +193,18 @@ const BindPageContent = ({ expiresAt }: BindPageContentProps) => {
   const requestedNode = candidates.find((candidate) => candidate.agentId === requestedAgentId);
 
   // Reusable two-minute authorization window created after a completed login.
-  const [ticketTimeLeft, setTicketTimeLeft] = React.useState(() => Math.ceil((expiresAt - Date.now()) / 1000));
+  const [ticketTimeLeft, setTicketTimeLeft] = React.useState(() =>
+    Math.max(0, Math.ceil((expiresAt - Date.now()) / 1000)),
+  );
 
-  // 15-minute pre-authorization install command
+  // 15-minute pre-authorization install command + live enrollment status
   const [platform, setPlatform] = React.useState<InstallPlatform>("linux");
   const [preauth, setPreauth] = React.useState<PreauthState | null>(null);
+  const [preauthStatus, setPreauthStatus] = React.useState<PreauthStatus | null>(null);
   const [preauthBusy, setPreauthBusy] = React.useState(false);
   const [preauthLeft, setPreauthLeft] = React.useState(0);
+  const seenPreauthNodesRef = React.useRef<Set<string>>(new Set());
+  const preauthStatusInitializedRef = React.useRef(false);
 
   // existing-machine binding
   const [bindTarget, setBindTarget] = React.useState("");
@@ -170,41 +214,113 @@ const BindPageContent = ({ expiresAt }: BindPageContentProps) => {
   const initialLookupDoneRef = React.useRef(false);
   const abortRef = React.useRef<AbortController | null>(null);
 
-  // Ticket live countdown timer (pause redirecting while the post-approval wizard is open)
+  const effectivePreauthExpiresAtMs =
+    preauth?.expiresAtMs ?? (preauthStatus?.active ? preauthStatus.expiresAtMs : 0);
+  const hasActivePreauth =
+    effectivePreauthExpiresAtMs > Date.now() &&
+    Boolean(preauth || preauthStatus?.active);
+
+  const fetchPreauthStatus = React.useCallback(async (signal?: AbortSignal) => {
+    try {
+      const response = await fetch("/api/admin/bind/preauth", {
+        method: "GET",
+        credentials: "same-origin",
+        cache: "no-store",
+        signal,
+      });
+      if (!response.ok) return;
+      const payload = await response.json().catch(() => null);
+      if (payload?.status !== "success") return;
+      const parsed = parsePreauthStatus(payload.data);
+      if (!parsed || signal?.aborted) return;
+
+      if (!parsed.active) {
+        setPreauthStatus(null);
+        setPreauth(null);
+        seenPreauthNodesRef.current.clear();
+        preauthStatusInitializedRef.current = true;
+        return;
+      }
+
+      if (preauthStatusInitializedRef.current) {
+        for (const node of parsed.enrolledNodes) {
+          if (!seenPreauthNodesRef.current.has(node.agent_id)) {
+            seenPreauthNodesRef.current.add(node.agent_id);
+            toast.success(i18n.t("bind.preauth.nodeEnrolledToast", { name: node.name }));
+          }
+        }
+      } else {
+        seenPreauthNodesRef.current = new Set(parsed.enrolledNodes.map((n) => n.agent_id));
+        preauthStatusInitializedRef.current = true;
+      }
+      setPreauthStatus(parsed);
+    } catch {
+      // Ignore transient polling failures
+    }
+  }, []);
+
+  // Load existing active preauth status on mount (survives page reload)
+  React.useEffect(() => {
+    const controller = new AbortController();
+    void fetchPreauthStatus(controller.signal);
+    return () => controller.abort();
+  }, [fetchPreauthStatus]);
+
+  // Preauth countdown timer (works for both newly issued and reloaded preauths)
+  React.useEffect(() => {
+    if (!effectivePreauthExpiresAtMs) {
+      setPreauthLeft(0);
+      return;
+    }
+    const tick = () => {
+      const remaining = Math.max(0, Math.ceil((effectivePreauthExpiresAtMs - Date.now()) / 1000));
+      setPreauthLeft(remaining);
+      if (remaining <= 0) {
+        setPreauth(null);
+        setPreauthStatus(null);
+      }
+    };
+    tick();
+    const interval = setInterval(tick, 1000);
+    return () => clearInterval(interval);
+  }, [effectivePreauthExpiresAtMs]);
+
+  // Poll preauth enrollment status every 2s while an active preauth token exists
+  React.useEffect(() => {
+    if (!hasActivePreauth) return;
+    const controller = new AbortController();
+    const interval = setInterval(() => {
+      if (document.hidden) return;
+      void fetchPreauthStatus(controller.signal);
+    }, 2000);
+    return () => {
+      controller.abort();
+      clearInterval(interval);
+    };
+  }, [fetchPreauthStatus, hasActivePreauth]);
+
+  // Ticket live countdown timer (pause kicking out while wizard is open or a preauth token is active)
   React.useEffect(() => {
     if (wizardStep !== null) return;
     const updateCountdown = () => {
       const remaining = Math.max(0, Math.ceil((expiresAt - Date.now()) / 1000));
       setTicketTimeLeft(remaining);
-      if (remaining <= 0) {
-        toast.warning("绑定小票已过期，请重新登录");
+      if (remaining <= 0 && !hasActivePreauth) {
+        toast.warning(i18n.t("bind.ticketExpiredToast"));
         navigate(bindLoginPath(location.pathname, location.search, location.hash), { replace: true });
       }
     };
     updateCountdown();
     const interval = setInterval(updateCountdown, 1000);
     return () => clearInterval(interval);
-  }, [expiresAt, location.hash, location.pathname, location.search, navigate, wizardStep]);
-
-  // Preauth countdown timer
-  React.useEffect(() => {
-    if (!preauth) {
-      setPreauthLeft(0);
-      return;
-    }
-    const tick = () => {
-      const remaining = Math.max(0, Math.ceil((preauth.expiresAtMs - Date.now()) / 1000));
-      setPreauthLeft(remaining);
-      if (remaining <= 0) {
-        setPreauth(null);
-      }
-    };
-    tick();
-    const interval = setInterval(tick, 1000);
-    return () => clearInterval(interval);
-  }, [preauth]);
+  }, [expiresAt, hasActivePreauth, location.hash, location.pathname, location.search, navigate, wizardStep]);
 
   const generatePreauth = async () => {
+    if (Date.now() >= expiresAt) {
+      toast.warning(t("bind.ticketExpiredToast"));
+      navigate(bindLoginPath(location.pathname, location.search, location.hash), { replace: true });
+      return;
+    }
     setPreauthBusy(true);
     try {
       const response = await fetch("/api/admin/bind/preauth", {
@@ -214,7 +330,7 @@ const BindPageContent = ({ expiresAt }: BindPageContentProps) => {
       });
       const payload = await response.json().catch(() => ({}));
       if (response.status === 401 || response.status === 403) {
-        toast.error(payload?.message || "绑定小票已过期，请重新登录");
+        toast.error(payload?.message || t("bind.ticketExpiredToast"));
         navigate(bindLoginPath(location.pathname, location.search, location.hash), { replace: true });
         return;
       }
@@ -227,17 +343,33 @@ const BindPageContent = ({ expiresAt }: BindPageContentProps) => {
         endpoint: string;
         expires_at?: string;
         expires_in?: number;
+        used_count?: number;
+        remaining_uses?: number;
+        max_uses?: number;
+        enrolled_nodes?: PreauthEnrolledNode[];
       };
       const expiresAtMs = data.expires_at
         ? Date.parse(data.expires_at)
         : Date.now() + (data.expires_in ?? 900) * 1000;
+      const safeExpiry = Number.isFinite(expiresAtMs) ? expiresAtMs : Date.now() + 900_000;
       setPreauth({
         token: data.token,
         fingerprint: data.fingerprint,
         endpoint: data.endpoint,
-        expiresAtMs: Number.isFinite(expiresAtMs) ? expiresAtMs : Date.now() + 900_000,
+        expiresAtMs: safeExpiry,
       });
-      toast.success("已生成 15 分钟预授权安装命令");
+      const nodes = Array.isArray(data.enrolled_nodes) ? data.enrolled_nodes : [];
+      seenPreauthNodesRef.current = new Set(nodes.map((n) => n.agent_id));
+      preauthStatusInitializedRef.current = true;
+      setPreauthStatus({
+        active: true,
+        expiresAtMs: safeExpiry,
+        usedCount: typeof data.used_count === "number" ? data.used_count : 0,
+        remainingUses: typeof data.remaining_uses === "number" ? data.remaining_uses : 32,
+        maxUses: typeof data.max_uses === "number" ? data.max_uses : 32,
+        enrolledNodes: nodes,
+      });
+      toast.success(t("bind.preauth.generatedToast"));
     } catch (error) {
       toast.error(error instanceof Error ? error.message : String(error));
     } finally {
@@ -257,7 +389,9 @@ const BindPageContent = ({ expiresAt }: BindPageContentProps) => {
         throw new Error(payload?.message || `HTTP ${response.status}`);
       }
       setPreauth(null);
-      toast.success("已撤销预授权命令");
+      setPreauthStatus(null);
+      seenPreauthNodesRef.current.clear();
+      toast.success(t("bind.preauth.revokedToast"));
     } catch (error) {
       toast.error(error instanceof Error ? error.message : String(error));
     } finally {
@@ -277,10 +411,10 @@ const BindPageContent = ({ expiresAt }: BindPageContentProps) => {
   const copyText = async (value: string, label: string) => {
     try {
       const result = await writeClipboardText(value);
-      if (result.confirmed) toast.success(`已复制${label}`);
-      else toast.info("复制请求已发出，请粘贴后核对");
+      if (result.confirmed) toast.success(t("bind.clipboard.copied", { label }));
+      else toast.info(t("bind.clipboard.unconfirmed"));
     } catch {
-      toast.error("无法访问剪贴板，请手动复制");
+      toast.error(t("bind.clipboard.error"));
     }
   };
 
@@ -309,7 +443,7 @@ const BindPageContent = ({ expiresAt }: BindPageContentProps) => {
       }
     } catch (err) {
       if (!controller.signal.aborted) {
-        const failure = describeBindError(err, "验证码不存在或已过期");
+        const failure = describeBindError(err, i18n.t("bind.lookup.notFound"));
         setLookupError(failure.message);
         toast.error(failure.message);
         if (failure.invalidatesTicket) {
@@ -369,7 +503,7 @@ const BindPageContent = ({ expiresAt }: BindPageContentProps) => {
   const approveNew = async () => {
     if (!enrollment || requestedAgentId) return;
     if (Date.now() >= expiresAt) {
-      toast.error("绑定小票已过期，请重新登录");
+      toast.error(t("bind.ticketExpiredToast"));
       navigate(bindLoginPath(location.pathname, location.search, location.hash), { replace: true });
       return;
     }
@@ -393,12 +527,12 @@ const BindPageContent = ({ expiresAt }: BindPageContentProps) => {
           { signal, timeoutMs },
         ),
       );
-      toast.success(`节点已创建：${defaultName}`);
+      toast.success(t("bind.newNode.createdToast", { name: defaultName }));
       const node = await refreshWizardNode(response.agentId, defaultName);
       setWizardNode(node);
       setWizardStep("edit");
     } catch (err) {
-      const failure = describeBindError(err, "注册失败");
+      const failure = describeBindError(err, t("bind.newNode.failedToast"));
       toast.error(failure.message);
       if (failure.invalidatesTicket) {
         navigate(bindLoginPath(location.pathname, location.search, location.hash), { replace: true });
@@ -412,7 +546,7 @@ const BindPageContent = ({ expiresAt }: BindPageContentProps) => {
     const target = requestedAgentId || bindTarget;
     if (!enrollment || !target || (requestedAgentId && !requestedNode)) return;
     if (Date.now() >= expiresAt) {
-      toast.error("绑定小票已过期，请重新登录");
+      toast.error(t("bind.ticketExpiredToast"));
       navigate(bindLoginPath(location.pathname, location.search, location.hash), { replace: true });
       return;
     }
@@ -429,10 +563,10 @@ const BindPageContent = ({ expiresAt }: BindPageContentProps) => {
           { signal, timeoutMs },
         ),
       );
-      toast.success("已成功绑定到已有节点");
+      toast.success(t("bind.existing.boundToast"));
       navigate("/admin/servers");
     } catch (err) {
-      const failure = describeBindError(err, "绑定失败");
+      const failure = describeBindError(err, t("bind.existing.failedToast"));
       toast.error(failure.message);
       if (failure.invalidatesTicket) {
         navigate(bindLoginPath(location.pathname, location.search, location.hash), { replace: true });
@@ -445,7 +579,7 @@ const BindPageContent = ({ expiresAt }: BindPageContentProps) => {
   const deny = async () => {
     if (!enrollment) return;
     if (Date.now() >= expiresAt) {
-      toast.error("绑定小票已过期，请重新登录");
+      toast.error(t("bind.ticketExpiredToast"));
       navigate(bindLoginPath(location.pathname, location.search, location.hash), { replace: true });
       return;
     }
@@ -457,10 +591,10 @@ const BindPageContent = ({ expiresAt }: BindPageContentProps) => {
           { signal, timeoutMs },
         ),
       );
-      toast.success("申请已拒绝");
+      toast.success(t("bind.deny.successToast"));
       setEnrollment(null);
     } catch (err) {
-      const failure = describeBindError(err, "拒绝失败");
+      const failure = describeBindError(err, t("bind.deny.failedToast"));
       toast.error(failure.message);
       if (failure.invalidatesTicket) {
         navigate(bindLoginPath(location.pathname, location.search, location.hash), { replace: true });
@@ -482,20 +616,44 @@ const BindPageContent = ({ expiresAt }: BindPageContentProps) => {
     setWizardStep("billing");
   };
 
-  const st = enrollment ? stateLabel(enrollment.state) : null;
+  const st = enrollment ? stateBadge(enrollment.state, t) : null;
   const isPending = enrollment?.state === EnrollmentState.PENDING;
+  const showPreauthControls = Boolean(preauth || (preauthStatus?.active && preauthLeft > 0));
+  const usedCount = preauthStatus?.usedCount ?? 0;
+  const remainingUses = preauthStatus?.remainingUses ?? 32;
+  const maxUses = preauthStatus?.maxUses ?? 32;
+  const enrolledNodes = preauthStatus?.enrolledNodes ?? [];
 
   return (
     <div className="max-w-2xl mx-auto p-6 flex flex-col gap-6">
       <Flex justify="between" align="center" wrap="wrap" gap="2">
-        <Flex align="center" gap="3">
+        <Flex align="center" gap="3" wrap="wrap">
           <UserPlus size={22} className="text-blue-500" />
-          <Text size="5" weight="bold">节点绑定与预授权</Text>
+          <Text size="5" weight="bold">{t("bind.title")}</Text>
           {ticketTimeLeft > 0 && wizardStep === null && (
             <Badge color={ticketTimeLeft > 30 ? "green" : "red"} variant="soft" size="2">
               <Clock size={12} className="mr-1" />
-              授权有效剩余时间：{formatTicketTime(ticketTimeLeft)}
+              {t("bind.ticketRemaining", { time: formatTicketTime(ticketTimeLeft) })}
             </Badge>
+          )}
+          {ticketTimeLeft <= 0 && hasActivePreauth && wizardStep === null && (
+            <Flex align="center" gap="2" wrap="wrap">
+              <Badge color="amber" variant="soft" size="2">
+                <Clock size={12} className="mr-1" />
+                {t("bind.ticketExpiredHint")}
+              </Badge>
+              <Button
+                size="1"
+                variant="soft"
+                onClick={() =>
+                  navigate(bindLoginPath(location.pathname, location.search, location.hash), {
+                    replace: true,
+                  })
+                }
+              >
+                {t("bind.reloginAction")}
+              </Button>
+            </Flex>
           )}
         </Flex>
         <Flex align="center" gap="2">
@@ -506,7 +664,7 @@ const BindPageContent = ({ expiresAt }: BindPageContentProps) => {
             </Badge>
           )}
           <Button size="1" variant="ghost" color="gray" onClick={() => navigate("/admin/servers")}>
-            返回服务器管理
+            {t("bind.backToServers")}
           </Button>
         </Flex>
       </Flex>
@@ -517,52 +675,96 @@ const BindPageContent = ({ expiresAt }: BindPageContentProps) => {
           <Flex align="center" justify="between" wrap="wrap" gap="2">
             <Flex align="center" gap="2">
               <KeyRound size={18} className="text-blue-500" />
-              <Text size="3" weight="bold">15 分钟预授权一键接入</Text>
+              <Text size="3" weight="bold">{t("bind.preauth.title")}</Text>
             </Flex>
-            {preauth && preauthLeft > 0 && (
+            {showPreauthControls && preauthLeft > 0 && (
               <Badge color={preauthLeft > 120 ? "green" : "amber"} variant="soft" size="2">
                 <Clock size={12} className="mr-1" />
-                剩余有效：{formatTicketTime(preauthLeft)}
+                {t("bind.preauth.remaining", { time: formatTicketTime(preauthLeft) })}
               </Badge>
             )}
           </Flex>
           <Text size="2" color="gray">
-            生成的命令自动携带面板 SHA-256 指纹与 15 分钟有效的预授权码，目标机运行后会自动完成接入并上线，无需再回来输入配对码。
+            {t("bind.preauth.description")}
           </Text>
-          {!preauth ? (
+          {!showPreauthControls ? (
             <Flex gap="2" wrap="wrap">
               <Button disabled={preauthBusy} onClick={() => void generatePreauth()}>
                 {preauthBusy ? <RefreshCw size={14} className="animate-spin" /> : <KeyRound size={14} />}
-                生成 15 分钟预授权命令
+                {t("bind.preauth.generate")}
               </Button>
             </Flex>
           ) : (
-            <Flex direction="column" gap="2">
+            <Flex direction="column" gap="3">
+              {!preauth && preauthStatus?.active && (
+                <Callout.Root color="blue" size="1">
+                  <Callout.Text>{t("bind.preauth.activeAfterReload")}</Callout.Text>
+                </Callout.Root>
+              )}
               <Flex gap="2" wrap="wrap" align="center">
-                <Select.Root value={platform} onValueChange={(value) => setPlatform(value as InstallPlatform)}>
-                  <Select.Trigger aria-label="目标操作系统" />
-                  <Select.Content>
-                    <Select.Item value="linux">Linux</Select.Item>
-                    <Select.Item value="macos">macOS</Select.Item>
-                    <Select.Item value="windows">Windows</Select.Item>
-                  </Select.Content>
-                </Select.Root>
-                <Button disabled={!preauthCommand} onClick={() => void copyText(preauthCommand, "预授权安装命令")}>
-                  <Copy size={14} /> 复制预授权安装命令
-                </Button>
+                {preauth && (
+                  <>
+                    <Select.Root value={platform} onValueChange={(value) => setPlatform(value as InstallPlatform)}>
+                      <Select.Trigger aria-label={t("bind.preauth.osLabel")} />
+                      <Select.Content>
+                        <Select.Item value="linux">Linux</Select.Item>
+                        <Select.Item value="macos">macOS</Select.Item>
+                        <Select.Item value="windows">Windows</Select.Item>
+                      </Select.Content>
+                    </Select.Root>
+                    <Button
+                      disabled={!preauthCommand}
+                      onClick={() => void copyText(preauthCommand, t("bind.preauth.copyLabel"))}
+                    >
+                      <Copy size={14} /> {t("bind.preauth.copyButton")}
+                    </Button>
+                  </>
+                )}
                 <Button variant="soft" color="gray" disabled={preauthBusy} onClick={() => void generatePreauth()}>
-                  <RefreshCw size={14} /> 重新生成
+                  <RefreshCw size={14} /> {t("bind.preauth.regenerate")}
                 </Button>
                 <Button variant="soft" color="red" disabled={preauthBusy} onClick={() => void revokePreauth()}>
-                  <Trash2 size={14} /> 撤销
+                  <Trash2 size={14} /> {t("bind.preauth.revoke")}
                 </Button>
               </Flex>
               {preauthCommand && (
                 <details>
-                  <summary className="cursor-pointer text-sm text-gray-500">查看完整命令</summary>
+                  <summary className="cursor-pointer text-sm text-gray-500">{t("bind.preauth.viewCommand")}</summary>
                   <pre className="mt-2 rounded bg-[var(--gray-a3)] p-3 text-xs whitespace-pre-wrap break-all">{preauthCommand}</pre>
                 </details>
               )}
+              <Flex
+                direction="column"
+                gap="2"
+                p="3"
+                className="rounded-md bg-[var(--gray-a2)] border border-[var(--gray-a4)]"
+              >
+                <Flex align="center" justify="between" wrap="wrap" gap="2">
+                  <Text size="2" weight="medium">
+                    {t("bind.preauth.usageSummary", {
+                      used: usedCount,
+                      remaining: remainingUses,
+                      max: maxUses,
+                    })}
+                  </Text>
+                  {enrolledNodes.length > 0 && (
+                    <Button size="1" variant="soft" onClick={() => navigate("/admin/servers")}>
+                      {t("bind.preauth.viewServers")}
+                    </Button>
+                  )}
+                </Flex>
+                {enrolledNodes.length > 0 && (
+                  <Flex align="center" gap="2" wrap="wrap">
+                    <Text size="1" color="gray">{t("bind.preauth.enrolledNodesLabel")}</Text>
+                    {enrolledNodes.map((node) => (
+                      <Badge key={node.agent_id} color="green" variant="soft" size="1">
+                        <CheckCircle2 size={11} className="mr-1" />
+                        {node.name}
+                      </Badge>
+                    ))}
+                  </Flex>
+                )}
+              </Flex>
             </Flex>
           )}
         </Flex>
@@ -571,13 +773,13 @@ const BindPageContent = ({ expiresAt }: BindPageContentProps) => {
       {/* ── code lookup ── */}
       <Card>
         <Flex direction="column" gap="3" p="4">
-          <Text size="3" weight="bold">配对码绑定</Text>
+          <Text size="3" weight="bold">{t("bind.lookup.title")}</Text>
           <Text size="2" color="gray">
-            在目标机器运行通用安装命令后，将终端显示的 8 位配对码填入此处。
+            {t("bind.lookup.description")}
           </Text>
           <Flex gap="2" align="center">
             <TextField.Root
-              placeholder="ABCD-EFGH"
+              placeholder={t("bind.lookup.placeholder")}
               value={inputCode}
               onChange={(e) => setInputCode(e.target.value.toUpperCase())}
               onKeyDown={(e) => {
@@ -596,7 +798,7 @@ const BindPageContent = ({ expiresAt }: BindPageContentProps) => {
               }}
               disabled={loading || !inputCode.trim()}
             >
-              {loading ? <RefreshCw size={14} className="animate-spin" /> : "查询配对码"}
+              {loading ? <RefreshCw size={14} className="animate-spin" /> : t("bind.lookup.button")}
             </Button>
           </Flex>
           {lookupError && (
@@ -615,26 +817,26 @@ const BindPageContent = ({ expiresAt }: BindPageContentProps) => {
             <Flex align="center" justify="between">
               <Flex align="center" gap="2">
                 <MonitorSmartphone size={18} className="text-blue-500" />
-                <Text size="3" weight="bold">申请设备详情</Text>
+                <Text size="3" weight="bold">{t("bind.enrollment.title")}</Text>
               </Flex>
               {st && <Badge color={st.color} size="2">{st.label}</Badge>}
             </Flex>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm bg-[var(--gray-a2)] p-3 rounded-md">
               {enrollment.device?.hostname && (
-                <div><span className="text-gray-500">主机名：</span><code>{enrollment.device.hostname}</code></div>
+                <div><span className="text-gray-500">{t("bind.enrollment.hostname")}</span><code>{enrollment.device.hostname}</code></div>
               )}
               {enrollment.device?.operatingSystem && (
-                <div><span className="text-gray-500">系统：</span>{enrollment.device.operatingSystem} ({enrollment.device?.architecture})</div>
+                <div><span className="text-gray-500">{t("bind.enrollment.os")}</span>{enrollment.device.operatingSystem} ({enrollment.device?.architecture})</div>
               )}
               {enrollment.remoteIp && (
-                <div><span className="text-gray-500">来源 IP：</span><code>{enrollment.remoteIp}</code></div>
+                <div><span className="text-gray-500">{t("bind.enrollment.remoteIp")}</span><code>{enrollment.remoteIp}</code></div>
               )}
             </div>
 
             {enrollment.agentKeyFingerprint && (
               <Flex direction="column" gap="1">
-                <Text size="1" color="gray">客户端公钥指纹 (SHA-256)</Text>
+                <Text size="1" color="gray">{t("bind.enrollment.fingerprint")}</Text>
                 <div className="p-2 bg-[var(--gray-a3)] rounded font-mono text-xs break-all">
                   {enrollment.agentKeyFingerprint}
                 </div>
@@ -644,13 +846,13 @@ const BindPageContent = ({ expiresAt }: BindPageContentProps) => {
             <Callout.Root color="blue" size="1">
               <Callout.Icon><ShieldAlert size={14} /></Callout.Icon>
               <Callout.Text>
-                请确认设备信息与终端一致，再选择接入为新节点或绑定到已有节点。
+                {t("bind.enrollment.verifyNotice")}
               </Callout.Text>
             </Callout.Root>
 
             {!isPending && (
               <Callout.Root color="gray" size="1">
-                <Callout.Text>该申请已处于「{st?.label}」状态，无法继续审批。</Callout.Text>
+                <Callout.Text>{t("bind.enrollment.alreadyHandled", { state: st?.label ?? "" })}</Callout.Text>
               </Callout.Root>
             )}
           </Flex>
@@ -663,18 +865,18 @@ const BindPageContent = ({ expiresAt }: BindPageContentProps) => {
           <Flex direction="column" gap="3" p="4">
             <Flex align="center" gap="2">
               <Server size={18} className="text-green-600" />
-              <Text size="3" weight="bold">接入为新节点</Text>
+              <Text size="3" weight="bold">{t("bind.newNode.title")}</Text>
             </Flex>
             <Text size="2" color="gray">
-              点击后立即创建节点并进入「编辑信息」→「设置账单」向导（每步均可直接跳过），完成后自动返回服务器列表。
+              {t("bind.newNode.description")}
             </Text>
             <Flex gap="2" justify="end">
               <Button color="red" variant="soft" onClick={() => void deny()} disabled={approving}>
-                <XCircle size={14} />拒绝申请
+                <XCircle size={14} />{t("bind.newNode.deny")}
               </Button>
               <Button onClick={() => void approveNew()} disabled={approving}>
                 {approving ? <RefreshCw size={14} className="animate-spin" /> : <CheckCircle2 size={14} />}
-                接入为新节点
+                {t("bind.newNode.approve")}
               </Button>
             </Flex>
           </Flex>
@@ -685,12 +887,12 @@ const BindPageContent = ({ expiresAt }: BindPageContentProps) => {
       {isPending && requestedAgentId && (
         <Card>
           <Flex direction="column" gap="3" p="4">
-            <Text size="3" weight="bold">迁移到指定节点</Text>
-            <Text size="2">{requestedNode?.name || "目标节点未找到"}</Text>
+            <Text size="3" weight="bold">{t("bind.migrate.title")}</Text>
+            <Text size="2">{requestedNode?.name || t("bind.migrate.notFound")}</Text>
             <code className="break-all text-xs">{requestedAgentId}</code>
             <Flex gap="2" justify="end">
-              <Button color="red" variant="soft" onClick={() => void deny()} disabled={approving}>拒绝申请</Button>
-              <Button onClick={() => setConfirmBindOpen(true)} disabled={approving || !requestedNode}>核对并绑定</Button>
+              <Button color="red" variant="soft" onClick={() => void deny()} disabled={approving}>{t("bind.newNode.deny")}</Button>
+              <Button onClick={() => setConfirmBindOpen(true)} disabled={approving || !requestedNode}>{t("bind.migrate.reviewAndBind")}</Button>
             </Flex>
           </Flex>
         </Card>
@@ -701,22 +903,22 @@ const BindPageContent = ({ expiresAt }: BindPageContentProps) => {
           <Flex direction="column" gap="3" p="4">
             <Flex align="center" gap="2">
               <Lock size={18} className="text-orange-500" />
-              <Text size="3" weight="bold">绑定到已有节点</Text>
+              <Text size="3" weight="bold">{t("bind.existing.title")}</Text>
             </Flex>
             <Text size="2" color="gray">
-              将申请客户端绑定到系统中已存在的节点，保留原有监控历史与配置。
+              {t("bind.existing.description")}
             </Text>
             <Separator size="4" />
 
             {candidates.length > 0 && (
               <Flex direction="column" gap="2">
-                <Text size="2" weight="medium">推荐匹配：</Text>
+                <Text size="2" weight="medium">{t("bind.existing.recommended")}</Text>
                 {candidates.map((c) => (
                   <Flex key={c.agentId} align="center" justify="between" gap="2" p="2" className="border rounded-md">
                     <Flex direction="column" gap="1">
                       <Flex align="center" gap="2">
                         <Text size="2" weight="bold">{c.name}</Text>
-                        {c.fingerprintMatch && <Badge color="green" size="1">指纹匹配</Badge>}
+                        {c.fingerprintMatch && <Badge color="green" size="1">{t("bind.existing.fingerprintMatch")}</Badge>}
                       </Flex>
                       <Text size="1" color="gray">{c.matchReason || c.agentId}</Text>
                     </Flex>
@@ -730,7 +932,7 @@ const BindPageContent = ({ expiresAt }: BindPageContentProps) => {
                       }}
                       disabled={approving}
                     >
-                      绑定到此节点
+                      {t("bind.existing.bindHere")}
                     </Button>
                   </Flex>
                 ))}
@@ -739,10 +941,10 @@ const BindPageContent = ({ expiresAt }: BindPageContentProps) => {
 
             {allServers.length > 0 && (
               <Flex direction="column" gap="2" mt="2">
-                <Text size="2" weight="medium">或手动选择：</Text>
+                <Text size="2" weight="medium">{t("bind.existing.manualSelect")}</Text>
                 <Flex gap="2" align="center" wrap="wrap">
                   <Select.Root value={bindTarget || undefined} onValueChange={setBindTarget}>
-                    <Select.Trigger placeholder="选择目标节点..." style={{ minWidth: "220px" }} />
+                    <Select.Trigger placeholder={t("bind.existing.selectPlaceholder")} style={{ minWidth: "220px" }} />
                     <Select.Content>
                       {allServers.map((s) => (
                         <Select.Item key={s.uuid} value={s.uuid}>
@@ -757,7 +959,7 @@ const BindPageContent = ({ expiresAt }: BindPageContentProps) => {
                     disabled={!bindTarget || approving}
                     onClick={() => setConfirmBindOpen(true)}
                   >
-                    绑定
+                    {t("bind.existing.bindButton")}
                   </Button>
                 </Flex>
               </Flex>
@@ -769,17 +971,17 @@ const BindPageContent = ({ expiresAt }: BindPageContentProps) => {
       {/* ── bind confirm dialog ── */}
       <Dialog.Root open={confirmBindOpen} onOpenChange={setConfirmBindOpen}>
         <Dialog.Content maxWidth="420px">
-          <Dialog.Title>确认绑定到已有节点</Dialog.Title>
+          <Dialog.Title>{t("bind.confirmBind.title")}</Dialog.Title>
           <Dialog.Description size="2" color="gray">
-            绑定操作会将目标节点的历史记录及权限授予当前申请设备。请确认目标节点无误。
+            {t("bind.confirmBind.description")}
           </Dialog.Description>
           {requestedNode && <Text as="p" size="2" mt="2">{requestedNode.name} · <code>{requestedAgentId}</code></Text>}
           <Flex gap="2" justify="end" mt="4">
             <Dialog.Close>
-              <Button variant="soft" color="gray">取消</Button>
+              <Button variant="soft" color="gray">{t("bind.confirmBind.cancel")}</Button>
             </Dialog.Close>
             <Button color="red" onClick={() => void approveBind()} disabled={approving}>
-              {approving ? <RefreshCw size={14} className="animate-spin" /> : "确认并绑定"}
+              {approving ? <RefreshCw size={14} className="animate-spin" /> : t("bind.confirmBind.confirm")}
             </Button>
           </Flex>
         </Dialog.Content>
@@ -790,9 +992,9 @@ const BindPageContent = ({ expiresAt }: BindPageContentProps) => {
         <EditNodeDialog
           node={wizardNode}
           open
-          title="1/2 编辑节点信息"
-          saveLabel="保存并设置账单"
-          skipLabel="跳过"
+          title={t("bind.wizard.editTitle")}
+          saveLabel={t("bind.wizard.editSave")}
+          skipLabel={t("bind.wizard.editSkip")}
           onOpenChange={(open) => { if (!open) finishWizard(); }}
           onSaved={() => void advanceToBilling()}
           onSkip={() => void advanceToBilling()}
@@ -802,9 +1004,9 @@ const BindPageContent = ({ expiresAt }: BindPageContentProps) => {
         <BillingNodeDialog
           node={wizardNode}
           open
-          title="2/2 设置账单"
-          saveLabel="保存并前往服务器列表"
-          skipLabel="跳过并完成"
+          title={t("bind.wizard.billingTitle")}
+          saveLabel={t("bind.wizard.billingSave")}
+          skipLabel={t("bind.wizard.billingSkip")}
           onOpenChange={(open) => { if (!open) finishWizard(); }}
           onSaved={finishWizard}
           onSkip={finishWizard}
@@ -815,6 +1017,7 @@ const BindPageContent = ({ expiresAt }: BindPageContentProps) => {
 };
 
 const BindAuthGate = () => {
+  const { t } = useTranslation();
   const { account, loading: accountLoading } = useAccount();
   const location = useLocation();
   const loggedIn = account?.logged_in === true;
@@ -832,7 +1035,7 @@ const BindAuthGate = () => {
   }, [loggedIn]);
 
   if (statusError) {
-    return <Text as="p" role="alert" className="p-6">暂时无法读取绑定授权，请刷新页面重试。</Text>;
+    return <Text as="p" role="alert" className="p-6">{t("bind.statusLoadError")}</Text>;
   }
   if (accountLoading || (loggedIn && expiresAt === undefined)) {
     return (

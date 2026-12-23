@@ -486,7 +486,7 @@
       "dragToReorder": "Long press and drag to reorder",
       "editNodePrice": "Edit Price",
       "emptyGuide": {
-        "description": "Click \"Add\" in the top right to get started, or enable auto discovery to onboard servers in bulk.",
+        "description": "Click \"Add\" in the top right for the generic install command, or open the bind wizard to generate a 15-minute pre-authorized command for one-step bulk onboarding.",
         "title": "No servers yet"
       },
       "enableGpuMonitoring": "Enable detailed GPU monitoring",
@@ -523,7 +523,19 @@
       "serviceName_placeholder": "Service name, leave empty to use the default name (komari-agent)",
       "setToLongTerm": "Set to Long term",
       "submit": "submit",
-      "submitting": "wait"
+      "submitting": "wait",
+      "addDialog": {
+        "description": "Run the generic install command below on the target machine (no manual fingerprint required). Once installed, enter the 8-character pairing code shown in the terminal into the bind wizard.",
+        "originError": "Unable to determine the HTTPS endpoint. Open the panel over HTTPS or check network settings.",
+        "osLabel": "Target operating system",
+        "copyButton": "Copy generic install command",
+        "copySuccess": "Copied generic install command",
+        "copyUnconfirmed": "Copy requested; paste to verify.",
+        "copyError": "Unable to access clipboard. Please copy manually.",
+        "viewCommand": "View full command",
+        "preauthHint": "For one-step approval-free bulk onboarding, open the bind wizard to generate a 15-minute pre-authorized install command.",
+        "openWizard": "Open bind wizard (pairing code / 15-min preauth)"
+      }
     },
     "notification": {
       "expire_enable": "Enable Expiration Reminder",
@@ -3211,5 +3223,104 @@
     "invalid_page": "Invalid page number.",
     "proof_required": "New trusted credential verification is required.",
     "invalid_policy": "Invalid credential lifetime settings."
+  },
+  "bind": {
+    "title": "Node Binding & Pre-authorization",
+    "ticketRemaining": "Auth valid: {{time}}",
+    "ticketExpiredHint": "Bind ticket expired (re-login to generate or approve)",
+    "reloginAction": "Re-login",
+    "ticketExpiredToast": "Bind ticket expired. Please sign in again.",
+    "backToServers": "Back to Servers",
+    "statusLoadError": "Unable to read bind authorization status. Refresh and try again.",
+    "state": {
+      "pending": "Pending",
+      "approved": "Approved",
+      "denied": "Denied",
+      "expired": "Expired",
+      "unknown": "Unknown"
+    },
+    "clipboard": {
+      "copied": "Copied {{label}}",
+      "unconfirmed": "Copy requested; paste to verify.",
+      "error": "Unable to access clipboard. Please copy manually."
+    },
+    "preauth": {
+      "title": "15-min Pre-authorized One-line Install",
+      "remaining": "Expires in: {{time}}",
+      "description": "The generated command embeds the panel SHA-256 fingerprint and a 15-minute pre-authorization token. Machines running it will enroll automatically without manual pairing approval.",
+      "generate": "Generate 15-min preauth command",
+      "regenerate": "Regenerate",
+      "revoke": "Revoke",
+      "osLabel": "Target operating system",
+      "copyButton": "Copy preauth install command",
+      "copyLabel": "preauth install command",
+      "viewCommand": "View full command",
+      "generatedToast": "Generated a 15-minute pre-authorized install command",
+      "revokedToast": "Pre-authorization command revoked",
+      "activeAfterReload": "An active pre-authorization token exists (the raw command is hidden after refresh). You can monitor enrolled nodes below, regenerate (invalidating the old token), or revoke it.",
+      "usageSummary": "Enrolled {{used}} node(s) · {{remaining}} of {{max}} uses remaining",
+      "enrolledNodesLabel": "Enrolled via this token:",
+      "nodeEnrolledToast": "Node enrolled via preauth: {{name}}",
+      "viewServers": "View Servers"
+    },
+    "lookup": {
+      "title": "Pairing Code Binding",
+      "description": "After running the generic install command on the target machine, enter the 8-character pairing code shown in the terminal.",
+      "placeholder": "ABCD-EFGH",
+      "button": "Look up code",
+      "notFound": "Pairing code not found or expired"
+    },
+    "enrollment": {
+      "title": "Device Request Details",
+      "hostname": "Hostname: ",
+      "os": "OS: ",
+      "remoteIp": "Source IP: ",
+      "fingerprint": "Client public key fingerprint (SHA-256)",
+      "verifyNotice": "Verify the device details match the terminal before approving as a new node or binding to an existing one.",
+      "alreadyHandled": "This request is already in state \"{{state}}\" and cannot be approved."
+    },
+    "newNode": {
+      "title": "Approve as New Node",
+      "description": "Creates the node immediately and opens Edit Info → Billing (each step can be skipped), then returns to the server list.",
+      "deny": "Deny Request",
+      "approve": "Approve as New Node",
+      "createdToast": "Node created: {{name}}",
+      "failedToast": "Registration failed"
+    },
+    "migrate": {
+      "title": "Migrate to Target Node",
+      "notFound": "Target node not found",
+      "reviewAndBind": "Review and Bind"
+    },
+    "existing": {
+      "title": "Bind to Existing Node",
+      "description": "Links this device to an existing node while preserving its monitoring history and settings.",
+      "recommended": "Recommended matches:",
+      "fingerprintMatch": "Fingerprint match",
+      "bindHere": "Bind here",
+      "manualSelect": "Or choose manually:",
+      "selectPlaceholder": "Select target node...",
+      "bindButton": "Bind",
+      "boundToast": "Bound to existing node",
+      "failedToast": "Binding failed"
+    },
+    "deny": {
+      "successToast": "Request denied",
+      "failedToast": "Failed to deny request"
+    },
+    "confirmBind": {
+      "title": "Confirm Binding to Existing Node",
+      "description": "This grants the target node identity and history to the requesting device. Double-check the target node.",
+      "cancel": "Cancel",
+      "confirm": "Confirm & Bind"
+    },
+    "wizard": {
+      "editTitle": "1/2 Edit Node Info",
+      "editSave": "Save & Set Billing",
+      "editSkip": "Skip",
+      "billingTitle": "2/2 Set Billing",
+      "billingSave": "Save & Go to Server List",
+      "billingSkip": "Skip & Finish"
+    }
   }
 }
