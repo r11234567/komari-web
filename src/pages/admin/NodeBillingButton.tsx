@@ -23,13 +23,31 @@ import {
 import { SelectOrInput } from "@/components/ui/select-or-input";
 
 
-export function BillingButton({ node }: { node: NodeDetail }) {
+export function BillingNodeDialog({
+  node,
+  open,
+  onOpenChange,
+  onRefresh,
+  onSaved,
+  onSkip,
+  saveLabel,
+  skipLabel,
+  title,
+}: {
+  node: NodeDetail;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onRefresh?: () => void;
+  onSaved?: () => void;
+  onSkip?: () => void;
+  saveLabel?: string;
+  skipLabel?: string;
+  title?: string;
+}) {
   const { t } = useTranslation();
-  const { refresh } = useNodeDetails();
-  const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [billingCycle, setBillingCycle] = React.useState<string>(
-    node.billing_cycle.toString()
+    (node.billing_cycle ?? 0).toString()
   );
   const [autoRenewal, setAutoRenewal] = React.useState<boolean>(
     node.auto_renewal || false
@@ -44,7 +62,7 @@ export function BillingButton({ node }: { node: NodeDetail }) {
     if (!open) return;
     const controller = new AbortController();
     setPolicy(null); setPolicyError("");
-    setBillingCycle(String(node.billing_cycle)); setCurrency(node.currency || "$"); setAutoRenewal(node.auto_renewal || false);
+    setBillingCycle(String(node.billing_cycle ?? 0)); setCurrency(node.currency || "$"); setAutoRenewal(node.auto_renewal || false);
     void billingRequest<BillingPolicy>(`/api/admin/client/${node.uuid}/billing-policy`, { signal: controller.signal }).then((value) => {
       if (controller.signal.aborted) return;
       setPolicy(value); setExpiryLocal(value.expiry_local_datetime); setExpiryZone(value.expiry_timezone);
@@ -87,8 +105,12 @@ export function BillingButton({ node }: { node: NodeDetail }) {
       const result = await response.json();
       if (!response.ok || result.status !== "success") throw new Error(result.message || `HTTP ${response.status}`);
       resetBillingCache();
-      refresh();
-      setOpen(false);
+      onRefresh?.();
+      if (onSaved) {
+        onSaved();
+      } else {
+        onOpenChange(false);
+      }
     } catch (error) {
       toast.error("Failed to save billing information:" + error);
     } finally {
@@ -97,17 +119,9 @@ export function BillingButton({ node }: { node: NodeDetail }) {
   };
 
   return (
-    <Dialog.Root open={open} onOpenChange={setOpen}>
-      <Dialog.Trigger>
-        <IconButton
-          variant="ghost"
-          title={t("admin.nodeTable.billing", "账单")}
-        >
-          <CircleDollarSign size="18" />
-        </IconButton>
-      </Dialog.Trigger>
+    <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Content>
-        <Dialog.Title>{t("admin.nodeTable.billing", "账单")}</Dialog.Title>
+        <Dialog.Title>{title || t("admin.nodeTable.billing", "账单")}</Dialog.Title>
         <form onSubmit={handleSave}>
           <Flex direction="column" gap="2">
             <label className="font-bold">
@@ -116,7 +130,7 @@ export function BillingButton({ node }: { node: NodeDetail }) {
                 {t("admin.nodeTable.priceTips")}
               </label>
             </label>
-            <TextField.Root name="price" defaultValue={node.price} />
+            <TextField.Root name="price" defaultValue={node.price ?? 0} />
 
             <label className="font-bold">
               <label>{t("admin.nodeTable.currency", "货币")}</label>
@@ -167,12 +181,37 @@ export function BillingButton({ node }: { node: NodeDetail }) {
               defaultChecked={node.auto_renewal || false}
               onChange={setAutoRenewal}
             />
-            <Button type="submit" disabled={saving || !policy || !expiryZone.trim()}>
-              {t("common.save")}
-            </Button>
+            <Flex gap="2" justify="end" mt="2">
+              {onSkip && (
+                <Button type="button" variant="soft" color="gray" disabled={saving} onClick={onSkip}>
+                  {skipLabel || t("common.skip", "跳过")}
+                </Button>
+              )}
+              <Button type="submit" className={onSkip ? "flex-1" : "w-full"} disabled={saving || !policy || !expiryZone.trim()}>
+                {saveLabel || t("common.save")}
+              </Button>
+            </Flex>
           </Flex>
         </form>
       </Dialog.Content>
     </Dialog.Root>
+  );
+}
+
+export function BillingButton({ node }: { node: NodeDetail }) {
+  const { t } = useTranslation();
+  const { refresh } = useNodeDetails();
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <IconButton
+        variant="ghost"
+        title={t("admin.nodeTable.billing", "账单")}
+        onClick={() => setOpen(true)}
+      >
+        <CircleDollarSign size="18" />
+      </IconButton>
+      <BillingNodeDialog node={node} open={open} onOpenChange={setOpen} onRefresh={refresh} />
+    </>
   );
 }

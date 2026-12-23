@@ -7,7 +7,7 @@ import * as quota from "../src/utils/trafficQuota.ts";
 
 // Execute the actual machine EditButton: text input -> blur -> save payload.
 // No browser, production node, network or database is used.
-const source = ts.transpileModule(readFileSync(new URL("../src/pages/admin/NodeActions.tsx", import.meta.url), "utf8") + "\nexport { EditButton as TestEditButton };", {
+const source = ts.transpileModule(readFileSync(new URL("../src/pages/admin/NodeActions.tsx", import.meta.url), "utf8") + "\nexport { EditNodeDialog as TestEditNodeDialog };", {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX },
 }).outputText;
 function harness(initialBytes = 590_558_003_200, initialRule = "sum") {
@@ -32,7 +32,7 @@ function harness(initialBytes = 590_558_003_200, initialRule = "sum") {
     },
   });
   const node = { uuid: "synthetic-node", traffic_limit: initialBytes, traffic_limit_type: initialRule, hidden: false };
-  const render = () => { si = ri = ei = 0; return exports.TestEditButton({ node }); };
+  const render = () => { si = ri = ei = 0; return exports.TestEditNodeDialog({ node, open: true, onOpenChange() {}, onRefresh() {} }); };
   render();
   const nodes = (node: any): any[] => !node || typeof node !== "object" ? [] : [node, ...(Array.isArray(node.props?.children) ? node.props.children : [node.props?.children]).flatMap(nodes)];
   return { requests,

@@ -9,8 +9,9 @@ test("Audit P0 Bug 1: /bind page prevents input wipe, deadlock on abort, and wor
     source,
     /lookup\s*=\s*React\.useCallback\([\s\S]*?\},\s*\[location\.hash,\s*location\.pathname,\s*location\.search,\s*navigate\]\)/,
   );
-  // setNewName should preserve user typed value if present
-  assert.match(source, /setNewName\(\(prev\)\s*=>\s*prev\s*\|\|\s*response\.enrollment\?\.device\?\.hostname\s*\|\|\s*""\)/);
+  // Approving a new node chains EditNodeDialog -> BillingNodeDialog -> /admin/servers
+  assert.match(source, /EditNodeDialog/);
+  assert.match(source, /BillingNodeDialog/);
   // finally block should reset loading without being blocked by signal.aborted
   assert.match(source, /if\s*\(abortRef\.current\s*===\s*controller\)\s*\{\s*setLoading\(false\);\s*\}/);
   // Radix UI Select must use bindTarget || undefined to avoid empty string value bug

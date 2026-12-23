@@ -101,10 +101,28 @@ function DeleteButton({ node }: { node: NodeDetail }) {
     </Dialog.Root>
   );
 }
-function EditButton({ node }: { node: NodeDetail }) {
+export function EditNodeDialog({
+  node,
+  open,
+  onOpenChange,
+  onRefresh,
+  onSaved,
+  onSkip,
+  saveLabel,
+  skipLabel,
+  title,
+}: {
+  node: NodeDetail;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onRefresh?: () => void;
+  onSaved?: () => void;
+  onSkip?: () => void;
+  saveLabel?: string;
+  skipLabel?: string;
+  title?: string;
+}) {
   const { t } = useTranslation();
-  const [open, setOpen] = useState(false);
-  const { refresh } = useNodeDetails();
   const nameRef = React.useRef<HTMLInputElement>(null);
   const groupRef = React.useRef<HTMLInputElement>(null);
   const tagsRef = React.useRef<HTMLInputElement>(null);
@@ -120,11 +138,11 @@ function EditButton({ node }: { node: NodeDetail }) {
   const requiresTrafficRule = missingTrafficRule && parsedLimit !== node.traffic_limit;
 
   React.useEffect(() => {
-    setHidden(node.hidden);
+    setHidden(Boolean(node.hidden));
     setTrafficLimitText(trafficQuotaInput(node.traffic_limit || 0));
     setTrafficLimitInvalid(false);
     setTrafficLimitType(node.traffic_limit > 0 && isTrafficCountingType(node.traffic_limit_type) ? node.traffic_limit_type : "");
-  }, [node.hidden, node.traffic_limit, node.traffic_limit_type]);
+  }, [node.uuid, node.hidden, node.traffic_limit, node.traffic_limit_type]);
 
   const save = async () => {
     if (parsedLimit === null) { setTrafficLimitInvalid(true); return; }
@@ -148,9 +166,13 @@ function EditButton({ node }: { node: NodeDetail }) {
         },
       });
       if (!response.ok) throw new Error(await response.text());
-      refresh();
-      setOpen(false);
+      onRefresh?.();
       toast.success(t("admin.nodeEdit.saveSuccess", "保存成功"));
+      if (onSaved) {
+        onSaved();
+      } else {
+        onOpenChange(false);
+      }
     } catch (error) {
       console.error("Error updating client:", error);
       toast.error(t("common.saveFailed", "保存失败"));
@@ -158,39 +180,35 @@ function EditButton({ node }: { node: NodeDetail }) {
       setSaving(false);
     }
   };
+
   return (
-    <Dialog.Root open={open} onOpenChange={setOpen}>
-      <Dialog.Trigger>
-        <IconButton
-          variant="ghost"
-          title={t("admin.nodeEdit.editInfo", "编辑信息")}
-        >
-          <Pencil size="18" />
-        </IconButton>
-      </Dialog.Trigger>
+    <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Content>
-        <Dialog.Title>{t("admin.nodeEdit.editInfo", "编辑信息")}</Dialog.Title>
+        <Dialog.Title>{title || t("admin.nodeEdit.editInfo", "编辑信息")}</Dialog.Title>
         <div className="flex flex-col gap-4">
           <div>
             <label className="block mb-1 text-sm font-medium text-muted-foreground">
               {t("admin.nodeEdit.name", "名称")}
             </label>
             <TextField.Root
+              key={`name-${node.uuid}`}
               defaultValue={node.name}
               placeholder={t("admin.nodeEdit.namePlaceholder", "请输入名称")}
               ref={nameRef}
             />
           </div>
-          <div>
-            <label className="block mb-1 text-sm font-medium text-muted-foreground">
-              {t("admin.nodeEdit.token", "Token 令牌")}
-            </label>
-            <TextField.Root
-              value={node.token}
-              placeholder={t("admin.nodeEdit.tokenPlaceholder", "请输入 Token")}
-              readOnly
-            />
-          </div>
+          {node.token && (
+            <div>
+              <label className="block mb-1 text-sm font-medium text-muted-foreground">
+                {t("admin.nodeEdit.token", "Token 令牌")}
+              </label>
+              <TextField.Root
+                value={node.token}
+                placeholder={t("admin.nodeEdit.tokenPlaceholder", "请输入 Token")}
+                readOnly
+              />
+            </div>
+          )}
           <div>
             <label className="mb-1 text-sm font-medium text-muted-foreground flex items-center">
               {t("common.tags")}
@@ -203,19 +221,20 @@ function EditButton({ node }: { node: NodeDetail }) {
                 />
               </Tips>
             </label>
-            <TextField.Root defaultValue={node.tags} ref={tagsRef} />
+            <TextField.Root key={`tags-${node.uuid}`} defaultValue={node.tags} ref={tagsRef} />
           </div>
           <div>
             <label className="block mb-1 text-sm font-medium text-muted-foreground">
               {t("common.group")}
             </label>
-            <TextField.Root defaultValue={node.group} ref={groupRef} />
+            <TextField.Root key={`group-${node.uuid}`} defaultValue={node.group} ref={groupRef} />
           </div>
           <div>
             <label className="block mb-1 text-sm font-medium text-muted-foreground">
               {t("admin.nodeEdit.remark", "私有备注")}
             </label>
             <TextArea
+              key={`remark-${node.uuid}`}
               defaultValue={node.remark}
               ref={privateRemarkRef}
               resize={"vertical"}
@@ -230,6 +249,7 @@ function EditButton({ node }: { node: NodeDetail }) {
               {t("admin.nodeEdit.publicRemark", "公开备注")}
             </label>
             <TextArea
+              key={`pubremark-${node.uuid}`}
               defaultValue={node.public_remark}
               resize={"vertical"}
               placeholder={t(
@@ -300,18 +320,41 @@ function EditButton({ node }: { node: NodeDetail }) {
           </SettingCardCollapse>
         </div>
         <Flex gap="2" justify={"end"} className="mt-4">
+          {onSkip && (
+            <Button type="button" variant="soft" color="gray" disabled={saving} onClick={onSkip}>
+              {skipLabel || t("common.skip", "跳过")}
+            </Button>
+          )}
           <Button
             type="submit"
-            className="w-full"
+            className={onSkip ? "flex-1" : "w-full"}
             disabled={saving || trafficLimitInvalid || requiresTrafficRule}
             onClick={save}
           >
             {saving
               ? t("admin.nodeEdit.waiting", "等待...")
-              : t("common.save", "保存")}
+              : (saveLabel || t("common.save", "保存"))}
           </Button>
         </Flex>
       </Dialog.Content>
     </Dialog.Root>
+  );
+}
+
+function EditButton({ node }: { node: NodeDetail }) {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+  const { refresh } = useNodeDetails();
+  return (
+    <>
+      <IconButton
+        variant="ghost"
+        title={t("admin.nodeEdit.editInfo", "编辑信息")}
+        onClick={() => setOpen(true)}
+      >
+        <Pencil size="18" />
+      </IconButton>
+      <EditNodeDialog node={node} open={open} onOpenChange={setOpen} onRefresh={refresh} />
+    </>
   );
 }
