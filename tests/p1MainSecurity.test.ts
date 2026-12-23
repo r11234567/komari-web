@@ -155,3 +155,13 @@ test("ChartContainer sanitizes React 19 useId values and safely emits CSS variab
   assert.equal(buildChartStyleCss("chart-«r1»", { up: { color: "#fff" } }), null);
   assert.equal(buildChartStyleCss("chart-r1", { injected: { color: "url(https://evil.test/x)" } }), null);
 });
+
+test("Login.tsx sanitizes React 19 useId and instance page ignores canceled fetches", () => {
+  const loginSource = readFileSync(new URL("../src/components/Login.tsx", import.meta.url), "utf8");
+  assert.match(loginSource, /React\.useId\(\)\.replace\(\/\[\^a-zA-Z0-9_-\]\/g,\s*""\)/);
+  assert.doesNotMatch(loginSource, /React\.useId\(\)\.replace\(\/:\//);
+
+  const instanceSource = readFileSync(new URL("../src/pages/instance/index.tsx", import.meta.url), "utf8");
+  assert.match(instanceSource, /!controller\.signal\.aborted\s*&&\s*!isAbortError\(err\)/);
+  assert.match(instanceSource, /console\.error\("Failed to fetch recent data:", err\)/);
+});
