@@ -107,7 +107,7 @@ export async function updateSettings(
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      ...(proof && "token" in proof && { [credentialHeader]: proof.token }),
+      ...(proof && "token" in proof && proof.token && { [credentialHeader]: proof.token }),
     },
     signal: proof?.signal,
     body: JSON.stringify(proof && "passkeySetupPassword" in proof

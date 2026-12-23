@@ -37,7 +37,7 @@ export async function startCloudflared(
     method: "POST",
     signal,
     headers: {
-      [credentialHeader]: authorization,
+      ...(authorization ? { [credentialHeader]: authorization } : {}),
       "Content-Type": "application/json",
     },
     body: JSON.stringify({ token }),
@@ -54,7 +54,7 @@ export async function stopCloudflared(
     method: "POST",
     signal,
     headers: {
-      [credentialHeader]: authorization,
+      ...(authorization ? { [credentialHeader]: authorization } : {}),
       "Content-Type": "application/json",
     },
     body: JSON.stringify({
@@ -69,7 +69,7 @@ export async function removeCloudflaredToken({ authorization, signal }: Cloudfla
   const response = await fetch("/api/admin/settings/cloudflared/remove-token", {
     method: "POST",
     signal,
-    headers: { [credentialHeader]: authorization },
+    headers: authorization ? { [credentialHeader]: authorization } : undefined,
   });
   return parseResponse<CloudflaredStatus>(response);
 }

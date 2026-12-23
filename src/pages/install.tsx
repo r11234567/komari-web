@@ -51,7 +51,7 @@ export default function Install() {
   const [step, setStep] = useState(0);
   const [username, setUsername] = useState("");
   const [installToken, setInstallToken] = useState("");
-  const [tokenRequired, setTokenRequired] = useState(true);
+  const [tokenRequired, setTokenRequired] = useState(false);
   const [password, setPassword] = useState("");
   const [passwordAgain, setPasswordAgain] = useState("");
   const [sitename, setSitename] = useState("Komari");
@@ -67,7 +67,7 @@ export default function Install() {
     void request<InstallStatus>("/status")
       .then((status) => {
         setReady(status.required);
-        setTokenRequired(status.token_required ?? true);
+        setTokenRequired(status.token_required ?? false);
       })
       .catch((reason) =>
         setError(

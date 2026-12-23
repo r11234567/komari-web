@@ -95,7 +95,7 @@ export default function SiteSettings() {
           method: "GET",
           credentials: "same-origin",
           signal,
-          headers: { [credentialHeader]: token },
+          headers: token ? { [credentialHeader]: token } : undefined,
         });
         if (!response.ok) {
           const payload = await response.json().catch(() => ({}));

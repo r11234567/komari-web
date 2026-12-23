@@ -295,9 +295,11 @@ export function RescueConsole({ agentId }: { agentId?: string }) {
         {
           sessionId: session.sessionId,
           reason: "cancelled by administrator",
-          twoFactor: create(TwoFactorProofSchema, {
-            authorizationToken,
-          }),
+          ...(authorizationToken ? {
+            twoFactor: create(TwoFactorProofSchema, {
+              authorizationToken,
+            }),
+          } : {}),
         },
         { signal, timeoutMs },
       ),
@@ -434,8 +436,13 @@ export function RescueConsole({ agentId }: { agentId?: string }) {
         )}
         <Flex gap="2" justify="end" wrap="wrap">
           {session && !terminal ? (
-            <Button color="red" variant="soft" disabled={session.action === RescueAction.REVOKE_TEMPORARY_SSH_ACCESS}
-              onClick={() => setCredentialAction({ action: "rescue:cancel", targets: [session.sessionId], title: t("rescue.cancel_task"), execute: cancel })}>
+            <Button color="red" variant="soft" disabled={busy || session.action === RescueAction.REVOKE_TEMPORARY_SSH_ACCESS}
+              onClick={() => {
+                const controller = new AbortController();
+                void cancel("", controller.signal).catch((error: unknown) => {
+                  toast.error(error instanceof Error ? error.message : String(error));
+                });
+              }}>
               <Square size="15" />{t("rescue.cancel_task")}
             </Button>
           ) : (

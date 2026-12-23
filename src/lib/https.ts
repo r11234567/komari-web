@@ -140,7 +140,7 @@ export async function updateHTTPSSettings(
 ): Promise<HTTPSPayload> {
   const response = await fetch("/api/admin/settings/https", {
     method: "POST",
-    headers: { "Content-Type": "application/json", [credentialHeader]: token },
+    headers: { "Content-Type": "application/json", ...(token ? { [credentialHeader]: token } : {}) },
     signal,
     body: JSON.stringify(settings),
   });
@@ -150,7 +150,7 @@ export async function updateHTTPSSettings(
 export async function reloadHTTPSCertificate(token: string, signal: AbortSignal): Promise<HTTPSStatus> {
   const response = await fetch("/api/admin/settings/https/reload", {
     method: "POST",
-    headers: { [credentialHeader]: token },
+    headers: token ? { [credentialHeader]: token } : undefined,
     signal,
   });
   const payload = await parseResponse<{ status: HTTPSStatus }>(response);

@@ -26,6 +26,7 @@ export default function DatabaseMigration() {
   const [source, setSource] = useState<(typeof sources)[number]>("komari125");
   const [file, setFile] = useState<File>();
   const [installToken, setInstallToken] = useState("");
+  const [tokenRequired, setTokenRequired] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
   const [progress, setProgress] = useState<number>();
   const [action, setAction] = useState<SensitiveAction | null>(null);
@@ -76,6 +77,23 @@ export default function DatabaseMigration() {
     return () => { controller.abort(); window.clearTimeout(timer); };
   }, [baseline, status?.mode, t]);
 
+  useEffect(() => {
+    if (status?.mode !== "import") {
+      setTokenRequired(false);
+      return;
+    }
+    const controller = new AbortController();
+    void fetch("/api/install/status", { cache: "no-store", signal: controller.signal })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((body) => {
+        if (!controller.signal.aborted && body?.data) {
+          setTokenRequired(Boolean(body.data.token_required));
+        }
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [status?.mode]);
+
   const upload = async (selected: File, current: Status, token?: string, signal?: AbortSignal) => {
     setProgress(0);
     setError("");
@@ -98,14 +116,16 @@ export default function DatabaseMigration() {
           xhr.onerror = () => reject(new Error(t("install.restore_failed")));
           xhr.onabort = () => reject(new DOMException("Upload cancelled", "AbortError"));
           xhr.open("POST", "/api/install/restore");
-          xhr.setRequestHeader("X-Install-Token", installToken.trim());
+          if (installToken.trim()) {
+            xhr.setRequestHeader("X-Install-Token", installToken.trim());
+          }
           xhr.send(form);
         });
       } else if (token && current.mode === "ready") {
         const task = createChunkUploadTask("/api/admin/upload");
         cancel.current = task.cancel;
         signal?.addEventListener("abort", task.cancel, { once: true });
-        try { await task.upload("backup", selected, setProgress, { [credentialHeader]: token }); }
+        try { await task.upload("backup", selected, setProgress, token ? { [credentialHeader]: token } : undefined); }
         finally { signal?.removeEventListener("abort", task.cancel); }
       } else {
         throw new Error(t("migration_center.unavailable"));
@@ -125,7 +145,7 @@ export default function DatabaseMigration() {
   const submit = () => {
     if (!file || !status || !confirmed || progress !== undefined || baseline) return;
     if (status.mode === "import") {
-      if (!installToken.trim()) return;
+      if (tokenRequired && !installToken.trim()) return;
       void upload(file, status);
       return;
     }
@@ -165,7 +185,7 @@ export default function DatabaseMigration() {
                 </label>)}
               </fieldset>
               <Text>{t(`migration_center.sources.${source}.description`)}</Text>
-              {status.mode === "import" && (
+              {status.mode === "import" && tokenRequired && (
                 <label className="block">
                   <Text as="div" weight="bold" mb="1">{t("install.token")}</Text>
                   <TextField.Root
@@ -198,7 +218,7 @@ export default function DatabaseMigration() {
               {error && <Text role="alert" color="red">{error}</Text>}
               {progress !== undefined && <Progress value={progress} aria-label={t("migration_center.import")} />}
               <Flex gap="3" wrap="wrap">
-                <Button onClick={submit} disabled={!file || !confirmed || (status.mode === "import" && !installToken.trim()) || busy || probeError}>{t("migration_center.import")}</Button>
+                <Button onClick={submit} disabled={!file || !confirmed || (status.mode === "import" && tokenRequired && !installToken.trim()) || busy || probeError}>{t("migration_center.import")}</Button>
                 {progress !== undefined && <Button variant="soft" onClick={() => cancel.current?.()}>{t("common.cancel")}</Button>}
               </Flex>
             </Flex>

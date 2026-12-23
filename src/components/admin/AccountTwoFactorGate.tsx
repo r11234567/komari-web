@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { CredentialPurpose } from "@komari/proto/komari/credential/v1/credential_pb";
 import TrustedCredentialVerification from "@/components/TrustedCredentialVerification";
 import { credentialHeader } from "@/api/connect/trustedCredential";
+import { grantOptimisticSudo } from "@/utils/sudoState";
 
 export default function AccountTwoFactorGate({ onVerified, endpoint = "/api/admin/2fa/verify" }: {
   onVerified: () => void | Promise<void>;
@@ -16,8 +17,9 @@ export default function AccountTwoFactorGate({ onVerified, endpoint = "/api/admi
       <Flex direction="column" gap="4">
         <Flex align="center" gap="3"><ShieldCheck className="size-5" /><Heading size="5">{t("login.two_factor")}</Heading></Flex>
         <TrustedCredentialVerification purpose={signOn ? CredentialPurpose.LOGIN_SETTINGS : CredentialPurpose.SENSITIVE_OPERATION} resource={signOn ? "login-settings:unlock" : "account:entry"} onAuthorized={async (token, signal) => {
-          const response = await fetch(endpoint, { method: "POST", credentials: "same-origin", signal, headers: { [credentialHeader]: token } });
+          const response = await fetch(endpoint, { method: "POST", credentials: "same-origin", signal, headers: token ? { [credentialHeader]: token } : undefined });
           if (!response.ok) { const data = await response.json().catch(() => ({})); throw new Error(data.message || "Verification failed"); }
+          grantOptimisticSudo();
           await onVerified();
         }} />
         <Button type="button" variant="soft" onClick={() => window.history.back()}>{t("common.cancel")}</Button>

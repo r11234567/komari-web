@@ -35,7 +35,7 @@ import { useNavigate } from "react-router-dom";
 import { useAdminNavigation } from "@/contexts/AdminNavigationContext";
 import { usePublicInfo } from "@/contexts/PublicInfoContext";
 import Loading from "@/components/loading";
-import { useSettings } from "@/lib/api";
+import { useSettings, updateSettingsWithToast } from "@/lib/api";
 import UploadDialog from "@/components/UploadDialog";
 import { createChunkUploadTask, type ChunkUploadTask } from "@/lib/chunkUpload";
 import {
@@ -108,6 +108,13 @@ const ThemePage = () => {
     exists: boolean;
   } | null>(null);
   const [importError, setImportError] = useState<string | null>(null);
+  const [sharedOriginConfirm, setSharedOriginConfirm] = useState<string | null>(null);
+  const [sharedOriginAction, setSharedOriginAction] = useState<{
+    action: string;
+    targets: string[];
+    title: string;
+    execute: (token: string, signal: AbortSignal) => Promise<void>;
+  } | null>(null);
   const {
     settings,
     loading: settingsLoading,
@@ -207,7 +214,7 @@ const ThemePage = () => {
   const cancelUpload = () => uploadTaskRef.current?.cancel();
 
   // 设置主题
-  const setActiveTheme = async (themeShort: string) => {
+  const activateThemeNow = async (themeShort: string) => {
     try {
       setSettingTheme(themeShort);
 
@@ -243,6 +250,35 @@ const ThemePage = () => {
     } finally {
       setSettingTheme(null);
     }
+  };
+
+  const setActiveTheme = (themeShort: string) => {
+    if (
+      themeShort !== "default" &&
+      !isSplitPanelMode(settings) &&
+      settings?.shared_origin_themes_enabled !== true
+    ) {
+      setSharedOriginConfirm(themeShort);
+      return;
+    }
+    void activateThemeNow(themeShort);
+  };
+
+  const confirmSharedOriginTheme = () => {
+    const themeShort = sharedOriginConfirm;
+    if (!themeShort) return;
+    setSharedOriginConfirm(null);
+    setSharedOriginAction({
+      action: "settings:edit",
+      targets: ["shared_origin_themes_enabled", "bool:true"],
+      title: t("theme.shared_origin_enable_title", "允许第三方主题与管理台同源并切换"),
+      execute: async (token, signal) => {
+        await updateSettingsWithToast({ shared_origin_themes_enabled: true }, t, { token, signal });
+        if (!signal.aborted) {
+          await activateThemeNow(themeShort);
+        }
+      },
+    });
   };
 
   // 更新主题
@@ -532,7 +568,7 @@ const ThemePage = () => {
                     size="2"
                     variant="soft"
                     onClick={() => setActiveTheme(theme.short)}
-                    disabled={settingTheme !== null || !canActivateTheme(theme.short, settings)}
+                    disabled={settingTheme !== null}
                   >
                     {settingTheme === theme.short && <Loader2 size={16} className="animate-spin" />}
                     {t("theme.set_active")}
@@ -632,7 +668,7 @@ const ThemePage = () => {
             </Dialog.Close>
             {selectedTheme && !selectedTheme.active && (
               <Button
-                disabled={settingTheme !== null || !canActivateTheme(selectedTheme.short, settings)}
+                disabled={settingTheme !== null}
                 onClick={() => {
                   setActiveTheme(selectedTheme.short);
                   setPreviewDialogOpen(false);
@@ -892,6 +928,20 @@ const ThemePage = () => {
           {t("market.themes")}
         </a>
       </label>
+
+      <Dialog.Root open={Boolean(sharedOriginConfirm)} onOpenChange={(open) => { if (!open) setSharedOriginConfirm(null); }}>
+        <Dialog.Content maxWidth="460px">
+          <Dialog.Title>{t("theme.shared_origin_enable_title", "允许第三方主题与管理台同源并切换")}</Dialog.Title>
+          <Dialog.Description>
+            {t("theme.shared_origin_enable_desc", "当前为单域名模式。启用第三方主题将同时开启“允许第三方主题与管理台同源”，其脚本可访问管理台同源权限。请确认该主题来源可信。")}
+          </Dialog.Description>
+          <Flex justify="end" gap="2" mt="4">
+            <Dialog.Close><Button variant="soft" color="gray">{t("common.cancel")}</Button></Dialog.Close>
+            <Button onClick={confirmSharedOriginTheme}>{t("theme.shared_origin_confirm", "确认开启并切换")}</Button>
+          </Flex>
+        </Dialog.Content>
+      </Dialog.Root>
+      <SensitiveActionDialog request={sharedOriginAction} onClose={() => setSharedOriginAction(null)} />
     </Box>
   );
 };

@@ -1,4 +1,5 @@
 import React from "react";
+import { setSudoExpiresAt } from "@/utils/sudoState";
 
 // 账户数据类型
 type Account = {
@@ -12,6 +13,7 @@ type Account = {
   passkey_setup_available?: boolean;
   passkey_untrusted_proxy?: boolean;
   passkey_synced_password_confirmation?: boolean;
+  sudo_expires_at?: string;
 };
 
 // Context
@@ -41,6 +43,7 @@ export const AccountProvider: React.FC<{ children: React.ReactNode }> = ({ child
             throw new Error("Failed to fetch account data");
         }
         const data: Account = await response.json();
+        setSudoExpiresAt(data.sudo_expires_at ?? null);
         setAccount(data);
         } catch (err) {
         setError(err as Error);
