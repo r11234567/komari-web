@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button, Dialog, Text } from "@radix-ui/themes";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
@@ -22,6 +22,8 @@ export default function SensitiveActionDialog({ request, onClose }: { request: S
   const [scope, setScope] = useState<{ request: SensitiveAction; resource: string }>();
   const [error, setError] = useState("");
   const [mode, setMode] = useState<"idle" | "auto" | "prompt">("idle");
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
   useEffect(() => {
     if (!request) {
@@ -54,7 +56,7 @@ export default function SensitiveActionDialog({ request, onClose }: { request: S
       setMode("auto");
       void request.execute("", controller.signal)
         .then(() => {
-          if (active && !controller.signal.aborted) onClose();
+          if (active && !controller.signal.aborted) onCloseRef.current();
         })
         .catch((reason: unknown) => {
           if (!active || controller.signal.aborted) return;
@@ -65,7 +67,7 @@ export default function SensitiveActionDialog({ request, onClose }: { request: S
           }
           const message = reason instanceof Error ? reason.message : String(reason ?? "Operation failed");
           toast.error(message);
-          onClose();
+          onCloseRef.current();
         });
     } else {
       startPrompt();
@@ -75,7 +77,7 @@ export default function SensitiveActionDialog({ request, onClose }: { request: S
       active = false;
       controller.abort();
     };
-  }, [request, onClose]);
+  }, [request]);
 
   return (
     <Dialog.Root open={Boolean(request) && mode === "prompt"} onOpenChange={(open) => { if (!open) onClose(); }}>
