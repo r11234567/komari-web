@@ -6,6 +6,7 @@ import test from "node:test";
 import { buildPluginPageSrc } from "../src/utils/pluginPage.ts";
 import { buildEnableTwoFactorRequest } from "../src/utils/accountTwoFactor.ts";
 import { sanitizeBridgeHttpHeaders } from "../src/utils/legacyPluginPageBridge.ts";
+import { SAFE_CHART_IDENT, buildChartStyleCss, sanitizeChartId } from "../src/utils/chartStyle.ts";
 
 test("plugin iframe helpers drop allow-same-origin and reject traversal/query injection", () => {
   const adminPageSource = readFileSync(new URL("../src/pages/admin/plugin_page.tsx", import.meta.url), "utf8");
@@ -122,4 +123,35 @@ test("index.html uses external appearance init assets instead of inline script o
   }
   assert.match(indexHtml, /<script\s+src="%BASE_URL%appearance-init\.js"><\/script>/);
   assert.match(indexHtml, /<link\s+rel="stylesheet"\s+href="%BASE_URL%appearance-init\.css"\s*\/>/);
+});
+
+test("ChartContainer sanitizes React 19 useId values and safely emits CSS variables", () => {
+  assert.equal(sanitizeChartId("«r1»"), "chart-r1");
+  assert.equal(sanitizeChartId(":r2:"), "chart-r2");
+  assert.equal(sanitizeChartId("_r_3_"), "chart-_r_3_");
+  for (const unsafe of ["«r1»;body{}", "foo/bar?x=1", "«»"]) {
+    const sanitized = sanitizeChartId(unsafe);
+    assert.match(sanitized, SAFE_CHART_IDENT, `expected safe chart id for ${unsafe}`);
+  }
+
+  const css = buildChartStyleCss("chart-r1", {
+    average: { color: "var(--accent-9)" },
+    up: { color: "var(--accent-9)" },
+    down: { color: "var(--orange-9)" },
+    nested: { color: "hsl(var(--chart-1))" },
+    mixed: { color: "color-mix(in srgb, var(--accent-9) 80%, transparent)" },
+    "bad;key": { color: "#fff" },
+    injected: { color: "red; } body { display:none" },
+    external: { color: "url(https://evil.test/x)" },
+  });
+  assert.ok(css, "expected generated CSS string");
+  assert.match(css, /\[data-chart=chart-r1\]/);
+  assert.match(css, /--color-average:\s*var\(--accent-9\);/);
+  assert.match(css, /--color-up:\s*var\(--accent-9\);/);
+  assert.match(css, /--color-down:\s*var\(--orange-9\);/);
+  assert.match(css, /--color-nested:\s*hsl\(var\(--chart-1\)\);/);
+  assert.match(css, /--color-mixed:\s*color-mix\(in srgb, var\(--accent-9\) 80%, transparent\);/);
+  assert.doesNotMatch(css, /bad;key|display:none|url\(/);
+  assert.equal(buildChartStyleCss("chart-«r1»", { up: { color: "#fff" } }), null);
+  assert.equal(buildChartStyleCss("chart-r1", { injected: { color: "url(https://evil.test/x)" } }), null);
 });

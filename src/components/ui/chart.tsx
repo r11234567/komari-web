@@ -4,6 +4,7 @@ import * as React from "react";
 import * as RechartsPrimitive from "recharts";
 
 import { cn } from "@/lib/utils";
+import { buildChartStyleCss, sanitizeChartId } from "@/utils/chartStyle";
 
 // Format: { THEME_NAME: CSS_SELECTOR }
 const THEMES = { light: "", dark: ".dark" } as const;
@@ -47,7 +48,7 @@ function ChartContainer({
   >["children"];
 }) {
   const uniqueId = React.useId();
-  const chartId = `chart-${id || uniqueId.replace(/:/g, "")}`;
+  const chartId = sanitizeChartId(id || uniqueId);
 
   return (
     <ChartContext.Provider value={{ config }}>
@@ -70,49 +71,13 @@ function ChartContainer({
   );
 }
 
-const SAFE_CHART_IDENT = /^[a-zA-Z0-9_-]+$/;
-const SAFE_CHART_COLOR =
-  /^(#[0-9a-fA-F]{3,8}|[a-zA-Z]{1,32}|(?:rgb|rgba|hsl|hsla|oklch|lab|lch|color-mix|var)\([a-zA-Z0-9_.,%\s/-]+\))$/;
-
 const ChartStyle = ({ id, config }: { id: string; config: ChartConfig }) => {
-  if (!SAFE_CHART_IDENT.test(id)) {
-    return null;
-  }
-  const colorConfig = Object.entries(config).filter(
-    ([key, itemConfig]) =>
-      SAFE_CHART_IDENT.test(key) && (itemConfig.theme || itemConfig.color)
-  );
-
-  if (!colorConfig.length) {
+  const css = buildChartStyleCss(id, config);
+  if (!css) {
     return null;
   }
 
-  return (
-    <style
-      dangerouslySetInnerHTML={{
-        __html: Object.entries(THEMES)
-          .map(
-            ([theme, prefix]) => `
-${prefix} [data-chart=${id}] {
-${colorConfig
-  .map(([key, itemConfig]) => {
-    const rawColor =
-      itemConfig.theme?.[theme as keyof typeof itemConfig.theme] ||
-      itemConfig.color;
-    const color = typeof rawColor === "string" ? rawColor.trim() : "";
-    return color && SAFE_CHART_COLOR.test(color)
-      ? `  --color-${key}: ${color};`
-      : null;
-  })
-  .filter(Boolean)
-  .join("\n")}
-}
-`
-          )
-          .join("\n"),
-      }}
-    />
-  );
+  return <style dangerouslySetInnerHTML={{ __html: css }} />;
 };
 
 const ChartTooltip = RechartsPrimitive.Tooltip;
