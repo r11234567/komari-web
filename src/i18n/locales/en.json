@@ -3322,5 +3322,38 @@
       "billingSave": "Save & Go to Server List",
       "billingSkip": "Skip & Finish"
     }
+  },
+  "agent_upgrade": {
+    "title": "Signed Upgrade",
+    "description": "Issues a 24-hour signed upgrade intent. Linux systemd nodes with komari-host poll roughly every 2 minutes, verify signatures, and atomically swap or roll back.",
+    "current_version": "Current version",
+    "latest_version": "Latest version",
+    "target_version": "Target release tag",
+    "confirm_title": "Schedule signed Agent upgrade",
+    "schedule": "Schedule upgrade",
+    "scheduled": "Upgrade intent issued; waiting for komari-host to pull and apply",
+    "cancel": "Cancel upgrade",
+    "cancelled": "Pending upgrade intent canceled",
+    "pending": "Scheduled target {{version}} (expires: {{expires}})",
+    "manual_hint": "To trigger immediately on the target host, run:",
+    "github_unavailable": "Panel could not reach GitHub Releases. Enter an exact release tag manually.",
+    "use_fallback": "Use {{version}}",
+    "unsupported_non_linux": "Unsupported: panel-triggered upgrades only support Linux systemd hosts.",
+    "unsupported_container": "Unsupported: container deployments should be upgraded via image pull.",
+    "unsupported_legacy": "Unsupported: Agent version 1.2.100 or older lacks komari-host auto-upgrade support.",
+    "phase_checking": "Checking",
+    "phase_downloading": "Downloading",
+    "phase_verifying": "Verifying",
+    "phase_applying": "Applying",
+    "phase_completed": "Completed",
+    "phase_rolled_back": "Rolled back",
+    "phase_failed": "Failed",
+    "batch_button": "Batch Upgrade ({{count}})",
+    "batch_title": "Batch Signed Upgrade ({{count}} selected)",
+    "batch_confirm_title": "Schedule signed upgrade for {{count}} node(s)",
+    "batch_eligible": "Eligible: {{count}}",
+    "batch_skipped": "Skipped: {{count}}",
+    "batch_submit": "Upgrade {{count}} node(s)",
+    "batch_scheduled": "Scheduled signed upgrade for {{count}} node(s)"
   }
 }

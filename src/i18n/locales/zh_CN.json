@@ -3316,5 +3316,38 @@
       "billingSave": "保存并前往服务器列表",
       "billingSkip": "跳过并完成"
     }
+  },
+  "agent_upgrade": {
+    "title": "签名升级",
+    "description": "签发一个 24 小时有效的签名升级指令。已安装 komari-host 的 Linux systemd 节点约每 2 分钟自动拉取、验签并原子替换或回滚。",
+    "current_version": "当前版本",
+    "latest_version": "最新版本",
+    "target_version": "目标发布标签",
+    "confirm_title": "下发签名升级指令",
+    "schedule": "下发升级",
+    "scheduled": "已签发升级指令，等待 komari-host 拉取执行",
+    "cancel": "取消升级",
+    "cancelled": "已取消待执行的升级指令",
+    "pending": "已下发目标版本 {{version}}（过期时间：{{expires}}）",
+    "manual_hint": "如需立即生效，可在目标机器执行：",
+    "github_unavailable": "面板暂时无法访问 GitHub Releases，请手动输入精确的发布标签。",
+    "use_fallback": "使用 {{version}}",
+    "unsupported_non_linux": "不支持：面板自动升级仅支持 Linux systemd 节点。",
+    "unsupported_container": "不支持：容器部署请通过拉取新镜像升级。",
+    "unsupported_legacy": "不支持：1.2.100 及更早版本尚未内置 komari-host 自动升级。",
+    "phase_checking": "检查中",
+    "phase_downloading": "下载中",
+    "phase_verifying": "验签中",
+    "phase_applying": "替换中",
+    "phase_completed": "已完成",
+    "phase_rolled_back": "已回滚",
+    "phase_failed": "已失败",
+    "batch_button": "批量升级 ({{count}})",
+    "batch_title": "批量签名升级（已选 {{count}} 台）",
+    "batch_confirm_title": "为 {{count}} 台节点下发签名升级",
+    "batch_eligible": "可升级：{{count}}",
+    "batch_skipped": "已跳过：{{count}}",
+    "batch_submit": "下发给 {{count}} 台节点",
+    "batch_scheduled": "已为 {{count}} 台节点下发签名升级指令"
   }
 }

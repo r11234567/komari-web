@@ -36,7 +36,13 @@ export const ActionButtons = ({ node }: { node: NodeDetail }) => {
   return (
     <div className="flex items-center gap-4">
       <AgentDeploymentDialog agentId={node.uuid} title="配置下发" />
-      <AgentUpgradeDialog agentId={node.uuid} agentName={node.name || node.uuid} currentVersion={node.version} />
+      <AgentUpgradeDialog
+        agentId={node.uuid}
+        agentName={node.name || node.uuid}
+        currentVersion={node.version}
+        os={node.os}
+        virtualization={node.virtualization}
+      />
       <TrafficSettingsDialog uuid={node.uuid} name={node.name} hasQuota={node.traffic_limit > 0 && isTrafficCountingType(node.traffic_limit_type)} />
       <IconButton
         title={t("terminal.title")}

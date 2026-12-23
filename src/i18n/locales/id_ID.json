@@ -2716,5 +2716,38 @@
       "billingSave": "Simpan & ke Daftar Server",
       "billingSkip": "Lewati & Selesai"
     }
+  },
+  "agent_upgrade": {
+    "title": "Peningkatan Bertanda Tangan",
+    "description": "Menerbitkan instruksi peningkatan bertanda tangan yang berlaku 24 jam. Node Linux systemd dengan komari-host akan memeriksa sekitar setiap 2 menit, memverifikasi tanda tangan, dan mengganti atau rollback secara atomik.",
+    "current_version": "Versi saat ini",
+    "latest_version": "Versi terbaru",
+    "target_version": "Tag rilis target",
+    "confirm_title": "Jadwalkan peningkatan bertanda tangan",
+    "schedule": "Jadwalkan",
+    "scheduled": "Instruksi peningkatan diterbitkan; menunggu komari-host mengambilnya",
+    "cancel": "Batalkan peningkatan",
+    "cancelled": "Instruksi peningkatan yang tertunda dibatalkan",
+    "pending": "Target terjadwal {{version}} (kedaluwarsa: {{expires}})",
+    "manual_hint": "Untuk memicu segera di host target, jalankan:",
+    "github_unavailable": "Panel tidak dapat menjangkau GitHub Releases. Masukkan tag rilis secara manual.",
+    "use_fallback": "Gunakan {{version}}",
+    "unsupported_non_linux": "Tidak didukung: peningkatan otomatis hanya mendukung host Linux systemd.",
+    "unsupported_container": "Tidak didukung: penerapan kontainer harus diperbarui lewat image baru.",
+    "unsupported_legacy": "Tidak didukung: versi 1.2.100 atau lebih lama belum mendukung peningkatan otomatis komari-host.",
+    "phase_checking": "Memeriksa",
+    "phase_downloading": "Mengunduh",
+    "phase_verifying": "Memverifikasi",
+    "phase_applying": "Menerapkan",
+    "phase_completed": "Selesai",
+    "phase_rolled_back": "Rollback",
+    "phase_failed": "Gagal",
+    "batch_button": "Tingkatkan Massal ({{count}})",
+    "batch_title": "Peningkatan Massal ({{count}} dipilih)",
+    "batch_confirm_title": "Jadwalkan peningkatan untuk {{count}} node",
+    "batch_eligible": "Didukung: {{count}}",
+    "batch_skipped": "Dilewati: {{count}}",
+    "batch_submit": "Tingkatkan {{count}} node",
+    "batch_scheduled": "Peningkatan bertanda tangan dijadwalkan untuk {{count}} node"
   }
 }
