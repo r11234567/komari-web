@@ -15,12 +15,12 @@ import { TwoFactorProofSchema } from "@komari/proto/komari/common/v1/common_pb";
 import { PrivilegeMode } from "@komari/proto/komari/report/v1/report_pb";
 import { HostAction, HostOperationPhase } from "@komari/proto/komari/host/v1/host_pb";
 import { connectClients, connectUnary } from "@/api/connect/client";
-import { acceptState, appliedSnapshot, confirmationStillCurrent, boundedRemoteSettings, needsRescueInstall, needsRootExecutionApproval } from "@/utils/privilegedDelivery";
+import { acceptState, appliedSnapshot, confirmationStillCurrent, boundedRemoteSettings, needsHostApproval, needsPanelTwoFactor, needsRescueInstall, needsRootExecutionApproval } from "@/utils/privilegedDelivery";
 import { unsupportedHostPlatform } from "@/utils/deploymentObservation";
 
 const labels: Record<State, string> = {
   [State.UNSPECIFIED]: "尚未建立特权配置基线",
-  [State.NEEDS_CONFIRMATION]: "等待面板 2FA 确认",
+  [State.NEEDS_CONFIRMATION]: "等待面板确认",
   [State.NEEDS_MANUAL_AUTHORIZATION]: "等待本机管理员操作",
   [State.DELIVERED]: "已应用",
   [State.ROLLED_BACK]: "已回滚",
@@ -119,6 +119,8 @@ export function PrivilegedDeliveryPanel({ agentId, history = false, operatingSys
   const rescueInstallSupported = state?.supportedHostActions.includes(HostAction.INSTALL_RESCUE_HELPER);
   const rootExecutionNeeded = state && needsRootExecutionApproval(state);
   const rootExecutionSupported = state?.supportedHostActions.includes(HostAction.ENABLE_ROOT_EXECUTION);
+  const hostApprovalNeeded = Boolean(state && needsHostApproval(state));
+  const panelTwoFactorNeeded = Boolean(state && needsPanelTwoFactor(state));
   const qgaInstallSupported = state?.supportedHostActions.includes(HostAction.INSTALL_QGA_AUDIT);
   const qgaPending = desired?.privileged?.qgaAuditEnabled && !applied?.privileged?.qgaAuditEnabled && desired.revision !== state?.appliedRevision;
   const qgaApplied = applied?.privileged?.qgaAuditEnabled && state?.qgaAuditAuthorized;
@@ -154,15 +156,28 @@ export function PrivilegedDeliveryPanel({ agentId, history = false, operatingSys
         toast.error("配置状态已变化，已刷新，请核对当前版本");
         throw new Error("配置状态已变化，已刷新，请核对当前版本");
       }
+      if (!authorizationToken && needsPanelTwoFactor(fresh)) {
+        setState(fresh);
+        setCredentialAction({ action: "privileged:confirm", targets: [agentId, desired.revision.toString()], title: `确认特权配置版本 ${desired.revision}`, execute: confirm });
+        return;
+      }
       const confirmation = await connectUnary({ signal: AbortSignal.any([controller.signal, signal]) }, (signal, timeoutMs) =>
         connectClients.privilegedDelivery.confirmPrivilegedDelivery({ agentId, revision: desired.revision,
-          twoFactor: create(TwoFactorProofSchema, { authorizationToken }) }, { signal, timeoutMs }));
+          ...(authorizationToken ? { twoFactor: create(TwoFactorProofSchema, { authorizationToken }) } : {}) }, { signal, timeoutMs }));
       if (confirmation.revision?.state === State.NEEDS_MANUAL_AUTHORIZATION) {
         toast.info("面板已确认。请复制本机授权命令，在目标节点完成 SSH 和 PAM 确认。");
       } else {
         toast.success("已批准，等待 Agent 应用");
       }
     } finally { setBusy(false); await load(controller.signal); }
+  };
+  const confirmWithoutTwoFactor = async () => {
+    const controller = new AbortController();
+    try {
+      await confirm("", controller.signal);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "确认失败");
+    }
   };
   const save = async () => {
     if (!state || busy) return;
@@ -172,7 +187,7 @@ export function PrivilegedDeliveryPanel({ agentId, history = false, operatingSys
       await connectUnary({ signal: controller.signal }, (signal, timeoutMs) =>
         connectClients.privilegedDelivery.updatePrivilegedDelivery({ agentId, privileged: boundedRemoteSettings(draft),
           expectedRevision: state.desired?.revision ?? 0n, reason: reason.trim(), protocolVersion: 2 }, { signal, timeoutMs }));
-      setEditing(false); setReason(""); toast.success("已保存，等待 2FA 确认");
+      setEditing(false); setReason(""); toast.success("已保存，等待确认");
     } catch (err) { toast.error(err instanceof Error ? err.message : "保存失败"); }
     finally { setBusy(false); await load(controller.signal); }
   };
@@ -185,7 +200,7 @@ export function PrivilegedDeliveryPanel({ agentId, history = false, operatingSys
         ? `${unsupportedPlatform} 当前不支持特权配置协议及主机操作；仅监控节点无需建立特权基线，普通配置通过独立通道下发。`
         : "尚未收到此节点的特权协议协商。普通配置通过独立通道下发；Linux systemd 节点如需特权配置，请核对本机安装清单、Host 工具与初始化日志。"}</Text>}
       {ready && !desired && <Text size="2" color="orange">Agent 已协商新版协议，但尚未提交特权基线。请检查 Agent 的初始化日志；普通配置通过独立通道加载，此状态不能代表普通配置的下发结果。</Text>}
-      <Badge color={desired?.state === State.DELIVERED ? "green" : "orange"}>{desired?.installationBaseline && state.appliedRevision === 0n ? "基线初始化中，等待 Agent 确认" : labels[desired?.state ?? State.UNSPECIFIED]}</Badge>
+      <Badge color={desired?.state === State.DELIVERED ? "green" : "orange"}>{desired?.installationBaseline && state.appliedRevision === 0n ? "基线初始化中，等待 Agent 确认" : desired?.state === State.NEEDS_CONFIRMATION ? (panelTwoFactorNeeded ? "等待面板 2FA 确认" : hostApprovalNeeded ? "等待面板确认（需本机 PAM 授权）" : "等待面板确认（无需 2FA）") : labels[desired?.state ?? State.UNSPECIFIED]}</Badge>
       <Text size="2">期望版本：{desired?.revision.toString() ?? "0"}；已应用版本：{state.appliedRevision.toString()}</Text>
       {state.observation && <Text size="2">运行中的 Agent：{modeLabels[state.observation.privilegeMode]}；服务：{state.observation.serviceId}</Text>}
       {state.hostOperation && <Flex direction="column" gap="1">
@@ -215,7 +230,7 @@ export function PrivilegedDeliveryPanel({ agentId, history = false, operatingSys
           <Flex direction="column" gap="1">
             <Text>此配置需要安装救援组件。救援作为独立的 root 服务运行，安装救援不会把 Agent 改成 root；Agent 按上方目标身份运行。</Text>
             <Text>{rescueInstallSupported
-              ? "面板 2FA 确认后，页面会显示本机命令；执行该命令并完成 PAM 认证，Host 会自动下载同版本组件、验证发布者签名并安装，无需提前运行安装脚本或 fetch-helper。"
+              ? "面板确认后，页面会显示本机命令；执行该命令并完成 PAM 认证，Host 会自动下载同版本组件、验证发布者签名并安装，无需提前运行安装脚本或 fetch-helper。"
               : "此节点尚未声明救援安装能力。请先更新 Agent 和 Host，并准备发布者信任密钥及 PAM；本机明确禁止救援时需先由管理员调整策略。"}</Text>
           </Flex>
         </Callout.Text></Callout.Root>}
@@ -227,7 +242,13 @@ export function PrivilegedDeliveryPanel({ agentId, history = false, operatingSys
         </Callout.Text></Callout.Root>}
         {(desired.state === State.NEEDS_CONFIRMATION || desired.state === State.EXPIRED) && ready && <Flex gap="2" wrap="wrap">
           <Button disabled={busy || !!rescueInstallNeeded && !rescueInstallSupported || !!rootExecutionNeeded && !rootExecutionSupported}
-            onClick={() => setCredentialAction({ action: "privileged:confirm", targets: [agentId, desired.revision.toString()], title: `确认特权配置版本 ${desired.revision}`, execute: confirm })}>
+            onClick={() => {
+              if (panelTwoFactorNeeded) {
+                setCredentialAction({ action: "privileged:confirm", targets: [agentId, desired.revision.toString()], title: `确认特权配置版本 ${desired.revision}`, execute: confirm });
+              } else {
+                void confirmWithoutTwoFactor();
+              }
+            }}>
             {desired.state === State.EXPIRED ? "重新授权此版本" : "确认此版本"}
           </Button>
         </Flex>}

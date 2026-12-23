@@ -36,3 +36,29 @@ export function needsRootExecutionApproval(state: GetNodeConfigStateResponse) {
     !!target.websshEnabled && !applied.websshEnabled ||
     !!target.executionEnabled && !applied.executionEnabled);
 }
+
+export function needsHostApproval(state: GetNodeConfigStateResponse) {
+  const target = state.desired?.privileged;
+  if (!target) return false;
+  const installedMode = state.observation?.privilegeMode || state.desired?.plan?.fromPrivilegeMode || 0;
+  if (installedMode !== 0 && target.requiredPrivilegeMode !== 0 && target.requiredPrivilegeMode !== installedMode) {
+    return true;
+  }
+  if (Boolean(target.rescueHelperEnabled) !== rescueIsInstalled(state)) {
+    return true;
+  }
+  if (needsRootExecutionApproval(state)) {
+    return true;
+  }
+  return Boolean(target.qgaAuditEnabled) && !state.qgaAuditAuthorized;
+}
+
+export function needsPanelTwoFactor(state: GetNodeConfigStateResponse) {
+  const target = state.desired?.privileged;
+  if (!target || needsHostApproval(state)) return false;
+  const previous = appliedSnapshot(state)?.privileged;
+  return (Boolean(target.remoteControlEnabled) && !previous?.remoteControlEnabled) ||
+    (Boolean(target.websshEnabled) && !previous?.websshEnabled) ||
+    (Boolean(target.executionEnabled) && !previous?.executionEnabled) ||
+    (Boolean(target.rootExecutionAllowed) && !previous?.rootExecutionAllowed);
+}
