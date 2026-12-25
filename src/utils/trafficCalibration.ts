@@ -26,7 +26,7 @@ export type CalibrationSnapshot = {
   effective: TrafficUsage;
   history_complete?: boolean;
   calibration_warning?: string;
-  history: Array<{
+  history?: Array<{
     calibration_id: string;
     mode?: string;
     billable_offset?: number;
@@ -37,8 +37,17 @@ export type CalibrationSnapshot = {
     created_at: string;
     cutoff?: string;
     note?: string;
-  }>;
+  }> | null;
 };
+
+export function defaultCalibrationEntryMode(snapshot: CalibrationSnapshot | undefined, hasRule: boolean): "total" | "directions" {
+  const history = snapshot?.history ?? [];
+  return hasRule && (history[0]?.mode?.startsWith("total:") || history.length === 0) ? "total" : "directions";
+}
+
+export function isAllocatedTotalCalibration(snapshot: CalibrationSnapshot | undefined): boolean {
+  return Boolean(snapshot?.history?.[0]?.mode?.startsWith("total:") && !snapshot.calibration_warning);
+}
 export type CalibrationResponse = {
   available: boolean;
   cutoff_enabled?: boolean;

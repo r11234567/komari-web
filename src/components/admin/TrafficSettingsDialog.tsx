@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { Button, Dialog, Flex, IconButton, Select, Text, TextField } from "@radix-ui/themes";
 import { Gauge } from "lucide-react";
 import { toast } from "sonner";
-import { billableUsage, bytesToTrafficUnit, calibrationTargets, calibrationTotalTarget, countingTypeLabels, localMinute, trafficCutoff, trafficRequest, trafficResetPayload } from "@/utils/trafficCalibration";
+import { billableUsage, bytesToTrafficUnit, calibrationTargets, calibrationTotalTarget, countingTypeLabels, defaultCalibrationEntryMode, isAllocatedTotalCalibration, localMinute, trafficCutoff, trafficRequest, trafficResetPayload } from "@/utils/trafficCalibration";
 import type { CalibrationResponse, CalibrationSnapshot, TrafficPolicy } from "@/utils/trafficCalibration";
 import { TRAFFIC_ACCOUNTING_CHANGED } from "@/utils/trafficDisplay";
 import { isTrafficCountingType, trafficUnitFromLimitBytes, type TrafficUnit } from "@/utils/trafficQuota";
@@ -42,7 +42,7 @@ export function TrafficSettingsDialog({ uuid, name, hasQuota, trafficLimit }: { 
       setUp(value.cutoff_enabled ? "" : bytesToTrafficUnit(value.snapshot.effective.up, unit));
       setDown(value.cutoff_enabled ? "" : bytesToTrafficUnit(value.snapshot.effective.down, unit));
       setTotal(rule && !value.cutoff_enabled ? bytesToTrafficUnit(billableUsage(value.snapshot.effective, rule), unit) : "");
-      setEntryMode(rule && (value.snapshot.history[0]?.mode?.startsWith("total:") || !value.snapshot.history.length) ? "total" : "directions");
+      setEntryMode(defaultCalibrationEntryMode(value.snapshot, Boolean(rule)));
     }
   }
 
@@ -124,7 +124,7 @@ export function TrafficSettingsDialog({ uuid, name, hasQuota, trafficLimit }: { 
   }
 
   const snapshot = calibration?.snapshot;
-  const allocatedDirections = snapshot?.history[0]?.mode?.startsWith("total:") && !snapshot.calibration_warning;
+  const allocatedDirections = isAllocatedTotalCalibration(snapshot);
   return <Dialog.Root open={open} onOpenChange={setOpen}>
     <Dialog.Trigger><IconButton variant="ghost" title="流量重置与校准" aria-label="流量重置与校准"><Gauge size="18" /></IconButton></Dialog.Trigger>
     <Dialog.Content maxWidth="760px">
