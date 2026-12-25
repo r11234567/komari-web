@@ -298,8 +298,6 @@ export function RescueConsole({ agentId }: { agentId?: string }) {
     cancelController.current?.abort();
     const controller = new AbortController();
     cancelController.current = controller;
-    statusController.current?.abort();
-    statusController.current = controller;
     setCancelling(true);
     try {
       const response = await connectUnary({ signal: AbortSignal.any([controller.signal, verificationSignal]) }, (signal, timeoutMs) =>
@@ -317,6 +315,11 @@ export function RescueConsole({ agentId }: { agentId?: string }) {
         ),
       );
       if (response.session) setSession(response.session);
+    } catch (error) {
+      if (controller.signal.aborted || verificationSignal.aborted) {
+        return;
+      }
+      throw error;
     } finally {
       if (cancelController.current === controller) {
         setCancelling(false);
@@ -460,9 +463,14 @@ export function RescueConsole({ agentId }: { agentId?: string }) {
               onClick={() => {
                 const controller = new AbortController();
                 void cancel("", controller.signal).catch((error: unknown) => {
-                  if (!controller.signal.aborted) {
-                    toast.error(error instanceof Error ? error.message : String(error));
+                  if (
+                    controller.signal.aborted ||
+                    (error instanceof DOMException && error.name === "AbortError") ||
+                    (error instanceof Error && error.name === "AbortError")
+                  ) {
+                    return;
                   }
+                  toast.error(error instanceof Error ? error.message : String(error));
                 });
               }}>
               <Square size="15" />{t("rescue.cancel_task")}

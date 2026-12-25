@@ -28,13 +28,14 @@ const AgentStatus = {
   OFFLINE: 2,
 } as const;
 
-function loadModule(relPath: string, mocks: Record<string, unknown>) {
+function loadModule(relPath: string, mocks: Record<string, unknown>, globals: Record<string, unknown> = {}) {
   const code = ts.transpileModule(
     readFileSync(new URL(relPath, import.meta.url), "utf8"),
     { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } },
   ).outputText;
   const exports: Record<string, any> = {};
   vm.runInNewContext(code, {
+    ...globals,
     exports,
     require(name: string) {
       if (name in mocks) return mocks[name];
@@ -172,4 +173,185 @@ test("applyAgentStatusUpdate handles online, offline, and tombstone frames", () 
     () => makeRecord(0),
   );
   assert.equal(repeated.changed, false);
+});
+
+function loadRemoteModule(overrides: {
+  watchExecution?: (req: unknown, options: { signal: AbortSignal; timeoutMs: number }) => AsyncIterable<any>;
+  watchSession?: (req: unknown, options: { signal: AbortSignal; timeoutMs: number }) => AsyncIterable<any>;
+  maxFailures?: number;
+  recordedDelays?: number[];
+}) {
+  const maxFailures = overrides.maxFailures ?? 3;
+  const recordedDelays = overrides.recordedDelays ?? [];
+  return loadModule(
+    "../src/api/connect/remote.ts",
+    {
+      "./workspace": {
+        workspaceAccess: async () => ({ headers: {}, signal: new AbortController().signal }),
+        rememberWorkspaceSession: () => {},
+        workspaceSessionAccess: (_id: string, signal: AbortSignal) => ({ signal, headers: {} }),
+        workspaceSessionValid: () => true,
+        forgetWorkspaceSession: () => {},
+      },
+      "@bufbuild/protobuf/wkt": { durationFromMs: (ms: number) => ms },
+      "@connectrpc/connect": {
+        Code: { Canceled: 1, DeadlineExceeded: 4, Unavailable: 14, Unknown: 2 },
+        ConnectError: class ConnectError extends Error {
+          code: number;
+          rawMessage: string;
+          constructor(message: string, code: number) {
+            super(message);
+            this.code = code;
+            this.rawMessage = message;
+          }
+        },
+      },
+      "./client": {
+        connectClients: {
+          execution: {
+            watchExecution: overrides.watchExecution ?? (async function* () {}),
+          },
+          webssh: {
+            watchSession: overrides.watchSession ?? (async function* () {}),
+          },
+        },
+        connectUnary: async (_opts: unknown, fn: (signal: AbortSignal, timeoutMs: number) => Promise<any>) =>
+          fn(new AbortController().signal, 1_000),
+      },
+      "../../utils/terminalTransport": {
+        createTerminalEventAcknowledger: () => ({ accept: () => {}, dispose: () => {} }),
+      },
+      "../../utils/credentialAction": {
+        resolveExecutionDefaults: (input: any) => input,
+      },
+      "./deadline": {
+        DEFAULT_STREAM_DEADLINE_MS: 15,
+      },
+      "../../utils/reconnectBackoff": {
+        RECONNECT_INITIAL_DELAY_MS: 500,
+        RECONNECT_MAX_CONSECUTIVE_FAILURES: maxFailures,
+        computeReconnectDelayMs: (attempt: number) => computeReconnectDelayMs(attempt, () => 0.5),
+        waitWithBackoff: async (_signal: AbortSignal, delayMs: number) => {
+          recordedDelays.push(delayMs);
+        },
+      },
+    },
+    { AbortController, AbortSignal, DOMException, Date, Math, setTimeout, clearTimeout },
+  );
+}
+
+function hangUntilAbort(signal: AbortSignal): Promise<never> {
+  return new Promise((_resolve, reject) => {
+    const abortErr = () => new DOMException("aborted", "AbortError");
+    if (signal.aborted) {
+      reject(abortErr());
+      return;
+    }
+    signal.addEventListener("abort", () => reject(abortErr()), { once: true });
+  });
+}
+
+function hangingStream(signal: AbortSignal): AsyncIterable<any> {
+  return {
+    [Symbol.asyncIterator]() {
+      return {
+        async next() {
+          await hangUntilAbort(signal);
+          return { done: true, value: undefined };
+        },
+      };
+    },
+  };
+}
+
+test("watchRemoteExecution applies backoff and exhausts retries on silent deadline timeouts", async () => {
+  const delays: number[] = [];
+  let attempts = 0;
+  const maxFailures = 3;
+  const emitted: any[] = [];
+  const { watchRemoteExecution } = loadRemoteModule({
+    maxFailures,
+    recordedDelays: delays,
+    watchExecution: (_req, options) => {
+      attempts += 1;
+      return hangingStream(options.signal);
+    },
+  });
+
+  const controller = new AbortController();
+  await assert.rejects(async () => {
+    for await (const item of watchRemoteExecution({
+      executionId: "exec-1",
+      signal: controller.signal,
+      timeoutMs: 15,
+    })) {
+      emitted.push(item);
+    }
+  });
+
+  assert.equal(attempts, maxFailures + 1);
+  assert.deepEqual(delays, [500, 1000, 2000]);
+  assert.equal(emitted.length, 0);
+});
+
+test("watchRemoteExecution resets backoff on deadline rotation after receiving heartbeat", async () => {
+  const delays: number[] = [];
+  let attempts = 0;
+  const maxFailures = 3;
+  const emitted: any[] = [];
+  const { watchRemoteExecution } = loadRemoteModule({
+    maxFailures,
+    recordedDelays: delays,
+    watchExecution: async function* (_req, options) {
+      attempts += 1;
+      if (attempts <= maxFailures + 2) {
+        yield { heartbeat: true };
+        await hangUntilAbort(options.signal);
+      }
+    },
+  });
+
+  const controller = new AbortController();
+  for await (const item of watchRemoteExecution({
+    executionId: "exec-2",
+    signal: controller.signal,
+    timeoutMs: 15,
+  })) {
+    emitted.push(item);
+  }
+
+  assert.equal(attempts, maxFailures + 3);
+  assert.deepEqual(delays, Array(maxFailures + 2).fill(500));
+  assert.equal(emitted.length, 0);
+});
+
+test("watchRemoteSession applies backoff, exhausts retries, and skips final reconnecting frame on silent deadline", async () => {
+  const delays: number[] = [];
+  let attempts = 0;
+  const maxFailures = 3;
+  const emitted: any[] = [];
+  const { watchRemoteSession } = loadRemoteModule({
+    maxFailures,
+    recordedDelays: delays,
+    watchSession: (_req, options) => {
+      attempts += 1;
+      return hangingStream(options.signal);
+    },
+  });
+
+  const controller = new AbortController();
+  await assert.rejects(async () => {
+    for await (const item of watchRemoteSession({
+      sessionId: "sess-1",
+      signal: controller.signal,
+      timeoutMs: 15,
+    })) {
+      emitted.push(item);
+    }
+  });
+
+  assert.equal(attempts, maxFailures + 1);
+  assert.deepEqual(delays, [500, 1000, 2000]);
+  assert.equal(emitted.length, maxFailures);
+  assert.ok(emitted.every((item) => item.reconnecting === true));
 });
