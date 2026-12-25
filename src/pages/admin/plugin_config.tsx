@@ -43,6 +43,7 @@ export default function PluginConfigPage() {
   const selectControllerRef = useRef<AbortController | null>(null);
   const selectRequestIdRef = useRef(0);
   const selectedShortRef = useRef<string | null>(null);
+  const mountedRef = useRef(true);
 
   const displayText = useCallback(
     (value: I18nText | undefined) => resolveI18nText(value, language) || "",
@@ -69,11 +70,13 @@ export default function PluginConfigPage() {
   }, []);
 
   useEffect(() => {
+    mountedRef.current = true;
     const controller = new AbortController();
     loadList(controller.signal).finally(() => {
       if (!controller.signal.aborted) setLoading(false);
     });
     return () => {
+      mountedRef.current = false;
       controller.abort(new DOMException("Page unmounted", "AbortError"));
       selectControllerRef.current?.abort(new DOMException("Page unmounted", "AbortError"));
     };
@@ -155,22 +158,24 @@ export default function PluginConfigPage() {
         values: snapshotValues,
         signal: AbortSignal.timeout(15_000),
       });
-      const switchedAway = selectedShortRef.current !== targetShort;
+      const switchedAway = !mountedRef.current || selectedShortRef.current !== targetShort;
       const savedMessage = t("plugin.config_saved", "Configuration saved");
       toast.success(switchedAway ? `${targetName}: ${savedMessage}` : savedMessage);
     } catch (e) {
-      const switchedAway = selectedShortRef.current !== targetShort;
+      const switchedAway = !mountedRef.current || selectedShortRef.current !== targetShort;
       const failedMessage = `${t("plugin.config_save_failed", "Failed to save configuration")}: ${
         e instanceof Error ? e.message : String(e)
       }`;
       toast.error(switchedAway ? `${targetName}: ${failedMessage}` : failedMessage);
     } finally {
-      setSavingShorts((current) => {
-        if (!current[targetShort]) return current;
-        const next = { ...current };
-        delete next[targetShort];
-        return next;
-      });
+      if (mountedRef.current) {
+        setSavingShorts((current) => {
+          if (!current[targetShort]) return current;
+          const next = { ...current };
+          delete next[targetShort];
+          return next;
+        });
+      }
     }
   };
 
