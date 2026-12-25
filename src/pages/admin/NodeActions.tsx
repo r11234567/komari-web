@@ -69,9 +69,22 @@ function DeleteButton({ node }: { node: NodeDetail }) {
   const handleDelete = async () => {
     try {
       setDeleting(true);
-      await fetch(`/api/admin/client/${node.uuid}/remove`, {
+      const response = await fetch(`/api/admin/client/${node.uuid}/remove`, {
         method: "POST",
       });
+      if (!response.ok) {
+        const text = await response.text();
+        let message = "";
+        if (text) {
+          try {
+            const parsed = JSON.parse(text) as { message?: string };
+            if (typeof parsed?.message === "string") message = parsed.message;
+          } catch {
+            message = text;
+          }
+        }
+        throw new Error(message || `HTTP ${response.status}`);
+      }
       toast.success(`Delete ${node.name}`);
       setOpen(false);
       refresh();

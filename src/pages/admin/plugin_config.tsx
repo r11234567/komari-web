@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Blocks } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
 import {
@@ -38,7 +38,10 @@ export default function PluginConfigPage() {
   const [configuration, setConfiguration] = useState<PluginConfiguration | null>(null);
   const [values, setValues] = useState<Record<string, any>>({});
   const [saving, setSaving] = useState(false);
+  const [loadingConfig, setLoadingConfig] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const selectControllerRef = useRef<AbortController | null>(null);
+  const selectRequestIdRef = useRef(0);
 
   const displayText = useCallback(
     (value: I18nText | undefined) => resolveI18nText(value, language) || "",
@@ -69,20 +72,32 @@ export default function PluginConfigPage() {
     loadList(controller.signal).finally(() => {
       if (!controller.signal.aborted) setLoading(false);
     });
-    return () => controller.abort(new DOMException("Page unmounted", "AbortError"));
+    return () => {
+      controller.abort(new DOMException("Page unmounted", "AbortError"));
+      selectControllerRef.current?.abort(new DOMException("Page unmounted", "AbortError"));
+    };
   }, [loadList]);
 
 
   const selectPlugin = useCallback(async (plugin: PluginInfo) => {
+    selectControllerRef.current?.abort(new DOMException("Switched plugin", "AbortError"));
+    const controller = new AbortController();
+    selectControllerRef.current = controller;
+    const requestId = ++selectRequestIdRef.current;
+
     setSelected(plugin);
     setConfiguration(null);
     setValues({});
     setError(null);
+    setLoadingConfig(true);
     try {
       const result = await getAdminPluginConfiguration(
         plugin.short,
-        AbortSignal.timeout(15_000),
+        AbortSignal.any([controller.signal, AbortSignal.timeout(15_000)]),
       );
+      if (controller.signal.aborted || selectRequestIdRef.current !== requestId) {
+        return;
+      }
       const configuration = result?.configuration || {};
       setConfiguration(configuration);
       const items: PluginConfigItem[] = Array.isArray(configuration.data)
@@ -100,7 +115,14 @@ export default function PluginConfigPage() {
       });
       setValues(init);
     } catch (e) {
+      if (controller.signal.aborted || selectRequestIdRef.current !== requestId) {
+        return;
+      }
       setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      if (selectRequestIdRef.current === requestId) {
+        setLoadingConfig(false);
+      }
     }
   }, []);
   // 从插件管理页跳转过来时（?short=xxx）自动选中对应插件。
@@ -120,7 +142,7 @@ export default function PluginConfigPage() {
   };
 
   const saveAll = async () => {
-    if (!selected) return;
+    if (!selected || loadingConfig) return;
     setSaving(true);
     try {
       await setAdminPluginConfiguration({
@@ -163,7 +185,7 @@ export default function PluginConfigPage() {
                 <Heading size="4">{t("plugin.config", "Configuration")}</Heading>
               </Flex>
               {selected && !error && hasItems && (
-                <Button onClick={saveAll} disabled={saving}>
+                <Button onClick={saveAll} disabled={saving || loadingConfig}>
                   {saving ? t("plugin.saving", "Saving...") : t("common.save")}
                 </Button>
               )}
@@ -176,12 +198,14 @@ export default function PluginConfigPage() {
           </Flex>
         }
         notice={
-          !selected || error || !hasItems ? (
+          !selected || loadingConfig || error || !hasItems ? (
             <Box className="mb-4">
               {!selected ? (
                 <Callout.Root>
                   <Callout.Text>{t("plugin.config_select_hint", "Select a plugin to configure")}</Callout.Text>
                 </Callout.Root>
+              ) : loadingConfig ? (
+                <Loading />
               ) : error ? (
                 <Callout.Root color="red">
                   <Callout.Text>{error}</Callout.Text>

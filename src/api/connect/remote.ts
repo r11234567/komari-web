@@ -7,6 +7,12 @@ import { connectClients, connectUnary } from "./client";
 import { createTerminalEventAcknowledger } from "../../utils/terminalTransport";
 import { resolveExecutionDefaults } from "../../utils/credentialAction";
 import { DEFAULT_STREAM_DEADLINE_MS } from "./deadline";
+import {
+  RECONNECT_INITIAL_DELAY_MS,
+  RECONNECT_MAX_CONSECUTIVE_FAILURES,
+  computeReconnectDelayMs,
+  waitWithBackoff,
+} from "../../utils/reconnectBackoff";
 
 export const reconnectableStreamError = (error: unknown) =>
   (error instanceof TypeError && /fetch|network|load/i.test(error.message)) ||
@@ -15,16 +21,7 @@ export const reconnectableStreamError = (error: unknown) =>
     (error.code === Code.Unknown && /^(network error|failed to fetch|networkerror|load failed)/i.test(error.rawMessage))
   ));
 
-const waitToReconnect = (signal: AbortSignal) => new Promise<void>((resolve) => {
-  const finish = () => {
-    clearTimeout(timer);
-    signal.removeEventListener("abort", finish);
-    resolve();
-  };
-  const timer = setTimeout(finish, 500);
-  signal.addEventListener("abort", finish, { once: true });
-  if (signal.aborted) finish();
-});
+const waitToReconnect = waitWithBackoff;
 
 export async function createRemoteExecutions(input: {
   agentIds: string[];
@@ -71,6 +68,7 @@ export async function* watchRemoteExecution(input: {
   timeoutMs?: number;
 }): AsyncIterable<{ event?: ExecutionEvent }> {
   let afterSequence = input.afterSequence ?? 0n;
+  let consecutiveFailures = 0;
   const timeoutMs = input.timeoutMs ?? DEFAULT_STREAM_DEADLINE_MS;
   while (!input.signal.aborted) {
     const deadline = AbortSignal.timeout(timeoutMs);
@@ -80,6 +78,7 @@ export async function* watchRemoteExecution(input: {
         executionId: input.executionId,
         afterSequence,
       }, { signal, timeoutMs })) {
+        consecutiveFailures = 0;
         if (response.heartbeat || !response.event) continue;
         afterSequence = response.event.sequence;
         yield response;
@@ -88,7 +87,14 @@ export async function* watchRemoteExecution(input: {
     } catch (error) {
       if (input.signal.aborted) return;
       if (!deadline.aborted && !reconnectableStreamError(error)) throw error;
-      await waitToReconnect(input.signal);
+      if (deadline.aborted) {
+        consecutiveFailures = 0;
+        await waitToReconnect(input.signal, RECONNECT_INITIAL_DELAY_MS);
+        continue;
+      }
+      consecutiveFailures += 1;
+      if (consecutiveFailures > RECONNECT_MAX_CONSECUTIVE_FAILURES) throw error;
+      await waitToReconnect(input.signal, computeReconnectDelayMs(consecutiveFailures));
     }
   }
 }
@@ -134,13 +140,16 @@ export async function createRemoteSession(input: {
 // safe even when the response was lost; never generate a new sequence or shell.
 async function retrySessionCommand<T>(signal: AbortSignal, operation: () => Promise<T>): Promise<T> {
   const until = Date.now() + 30_000;
+  let attempt = 0;
   for (;;) {
     signal.throwIfAborted();
     try {
       return await operation();
     } catch (error) {
       if (signal.aborted || !reconnectableStreamError(error) || Date.now() >= until) throw error;
-      await waitToReconnect(signal);
+      attempt += 1;
+      const delay = Math.min(computeReconnectDelayMs(attempt), Math.max(0, until - Date.now()));
+      await waitToReconnect(signal, delay);
     }
   }
 }
@@ -192,6 +201,7 @@ export async function* watchRemoteSession(input: {
   signal: AbortSignal;
 }): AsyncIterable<{ event?: SessionEvent; agentAttached?: boolean; reconnecting?: boolean }> {
   let afterSequence = input.afterSequence ?? 0n;
+  let consecutiveFailures = 0;
   while (!input.signal.aborted) {
     const deadline = AbortSignal.timeout(DEFAULT_STREAM_DEADLINE_MS);
     const connection = new AbortController();
@@ -212,6 +222,7 @@ export async function* watchRemoteSession(input: {
         sessionId: input.sessionId,
         afterSequence,
       }, { ...workspaceSessionAccess(input.sessionId, signal), timeoutMs: DEFAULT_STREAM_DEADLINE_MS })) {
+        consecutiveFailures = 0;
         // Empty startup/heartbeat observations do not advance the replay cursor.
         if (!response.event) { yield response; continue; }
         if (response.event) {
@@ -230,7 +241,14 @@ export async function* watchRemoteSession(input: {
       const cause = acknowledgementError ?? error;
       if (!deadline.aborted && !reconnectableStreamError(cause)) throw cause;
       yield { reconnecting: true };
-      await waitToReconnect(input.signal);
+      if (deadline.aborted) {
+        consecutiveFailures = 0;
+        await waitToReconnect(input.signal, RECONNECT_INITIAL_DELAY_MS);
+        continue;
+      }
+      consecutiveFailures += 1;
+      if (consecutiveFailures > RECONNECT_MAX_CONSECUTIVE_FAILURES) throw cause;
+      await waitToReconnect(input.signal, computeReconnectDelayMs(consecutiveFailures));
     } finally {
       acknowledger.dispose();
       connection.abort();

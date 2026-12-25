@@ -86,6 +86,21 @@ export function AgentDeploymentDialog({
   const [loadedRevision, setLoadedRevision] = React.useState(0n);
   const [refreshError, setRefreshError] = React.useState("");
   const [loadError, setLoadError] = React.useState("");
+  const [reportIntervalText, setReportIntervalText] = React.useState("");
+  const [includeNicsText, setIncludeNicsText] = React.useState("");
+  const [excludeNicsText, setExcludeNicsText] = React.useState("");
+  const [includeMountpointsText, setIncludeMountpointsText] = React.useState("");
+
+  const syncDraftsFromRuntime = React.useCallback((runtime: DeploymentProfile["runtime"] | undefined) => {
+    setReportIntervalText(
+      runtime?.reportInterval
+        ? String(Number(runtime.reportInterval.seconds) + runtime.reportInterval.nanos / 1_000_000_000)
+        : "",
+    );
+    setIncludeNicsText(listToText(runtime?.includeNics));
+    setExcludeNicsText(listToText(runtime?.excludeNics));
+    setIncludeMountpointsText(listToText(runtime?.includeMountpoints));
+  }, []);
 
   const controllerRef = React.useRef<AbortController | null>(null);
 
@@ -106,6 +121,7 @@ export function AgentDeploymentDialog({
       const deployResp = deployResult.value;
       if (!controller.signal.aborted) {
         setProfile(deployResp.profile);
+        syncDraftsFromRuntime(deployResp.profile?.runtime);
         setDelivery(deployResp.delivery);
         setLoadedRevision(deployResp.delivery?.desiredRevision ?? 0n);
         setInstallation(deployResp.installation);
@@ -120,14 +136,19 @@ export function AgentDeploymentDialog({
     } finally {
       if (!controller.signal.aborted) setLoading(false);
     }
-  }, [agentId, deployment, browser]);
+  }, [agentId, deployment, browser, syncDraftsFromRuntime]);
 
   React.useEffect(() => {
     setLoadError(""); setRefreshError(""); setProfile(undefined); setDelivery(undefined); setInstallation(undefined); setReceivedAt(undefined); setReportedOS(""); setNodeInfoError("");
+    syncDraftsFromRuntime(undefined);
+    setSaving(false);
     if (open) void load();
-    else stopActiveRequest();
+    else {
+      stopActiveRequest();
+      setLoading(false);
+    }
     return stopActiveRequest;
-  }, [open, load]);
+  }, [open, load, syncDraftsFromRuntime]);
 
   React.useEffect(() => {
     if (!open) return;
@@ -158,12 +179,30 @@ export function AgentDeploymentDialog({
 
   const saveAndDispatch = async () => {
     if (!profile) return;
+    const trimmedInterval = reportIntervalText.trim();
+    const parsedIntervalMs = trimmedInterval ? intervalSeconds(trimmedInterval) : undefined;
+    if (trimmedInterval && parsedIntervalMs === undefined) {
+      toast.error("指标采集周期需为 1~300 秒之间的有效数字");
+      return;
+    }
     stopActiveRequest();
     const controller = new AbortController();
     controllerRef.current = controller;
     setSaving(true);
     try {
-      const runtime = create(RuntimeConfigSchema, runtimeDraft(profile.runtime, {}, windowsGPU));
+      const runtime = create(
+        RuntimeConfigSchema,
+        runtimeDraft(
+          profile.runtime,
+          {
+            reportInterval: parsedIntervalMs !== undefined ? durationFromMs(parsedIntervalMs) : undefined,
+            includeNics: listFromText(includeNicsText),
+            excludeNics: listFromText(excludeNicsText),
+            includeMountpoints: listFromText(includeMountpointsText),
+          },
+          windowsGPU,
+        ),
+      );
       const response = await connectUnary({ signal: controller.signal }, (signal, timeoutMs) =>
         deployment.saveDeploymentProfile(
           {
@@ -177,6 +216,7 @@ export function AgentDeploymentDialog({
       );
       if (!controller.signal.aborted) {
         setProfile(response.profile);
+        syncDraftsFromRuntime(response.profile?.runtime);
         setDelivery(response.delivery);
         setLoadedRevision(response.delivery?.desiredRevision ?? 0n);
         toast.success("普通配置已保存并创建新的下发版本");
@@ -186,7 +226,7 @@ export function AgentDeploymentDialog({
         toast.error(error instanceof Error ? error.message : "保存并下发失败");
       }
     } finally {
-      if (!controller.signal.aborted) setSaving(false);
+      if (controllerRef.current === controller) setSaving(false);
     }
   };
 
@@ -237,16 +277,25 @@ export function AgentDeploymentDialog({
 
               <Flex direction="column" gap="2">
                 <TextField.Root
-                  defaultValue={runtime?.reportInterval ? String(Number(runtime.reportInterval.seconds) + runtime.reportInterval.nanos / 1_000_000_000) : ""}
+                  value={reportIntervalText}
                   placeholder="指标采集周期（1~300 秒）"
-                  onBlur={(event) => {
-                    const milliseconds = intervalSeconds(event.target.value);
-                    updateRuntime({ reportInterval: milliseconds ? durationFromMs(milliseconds) : undefined });
-                  }}
+                  onChange={(event) => setReportIntervalText(event.target.value)}
                 />
-                <TextField.Root defaultValue={listToText(runtime?.includeNics)} placeholder="监控网卡白名单（逗号分隔，留空监测所有网卡）" onBlur={(event) => updateRuntime({ includeNics: listFromText(event.target.value) })} />
-                <TextField.Root defaultValue={listToText(runtime?.excludeNics)} placeholder="排除网卡黑名单（逗号分隔，如 lo, docker0）" onBlur={(event) => updateRuntime({ excludeNics: listFromText(event.target.value) })} />
-                <TextField.Root defaultValue={listToText(runtime?.includeMountpoints)} placeholder="监控磁盘挂载点（逗号分隔，如 /, /data）" onBlur={(event) => updateRuntime({ includeMountpoints: listFromText(event.target.value) })} />
+                <TextField.Root
+                  value={includeNicsText}
+                  placeholder="监控网卡白名单（逗号分隔，留空监测所有网卡）"
+                  onChange={(event) => setIncludeNicsText(event.target.value)}
+                />
+                <TextField.Root
+                  value={excludeNicsText}
+                  placeholder="排除网卡黑名单（逗号分隔，如 lo, docker0）"
+                  onChange={(event) => setExcludeNicsText(event.target.value)}
+                />
+                <TextField.Root
+                  value={includeMountpointsText}
+                  placeholder="监控磁盘挂载点（逗号分隔，如 /, /data）"
+                  onChange={(event) => setIncludeMountpointsText(event.target.value)}
+                />
               </Flex>
 
               {/* 普通配置下发状态 */}
