@@ -18,7 +18,7 @@ test("execution adapters forward the completed native authorization to each type
     if (name === "./client") return { connectClients: { execution }, connectUnary: async (options: { signal: AbortSignal }, call: (signal: AbortSignal, timeoutMs: number) => Promise<unknown>) => call(options.signal, 30_000) };
     if (name === "@bufbuild/protobuf/wkt") return { durationFromMs: (milliseconds: number) => ({ seconds: BigInt(milliseconds / 1000) }) };
     if (name === "../../utils/credentialAction") return credentialAction;
-    if (["./workspace", "@connectrpc/connect", "../../utils/terminalTransport", "./deadline"].includes(name)) return {};
+    if (["./workspace", "@connectrpc/connect", "../../utils/terminalTransport", "./deadline", "../../utils/reconnectBackoff"].includes(name)) return {};
     throw new Error(`Unexpected import ${name}`);
   } });
   const signal = new AbortController().signal;

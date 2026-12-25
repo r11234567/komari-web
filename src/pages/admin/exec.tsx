@@ -19,6 +19,7 @@ import { cancelRemoteExecution, createRemoteExecutions, listRemoteAgentCapabilit
 import SensitiveActionDialog, { type SensitiveAction } from "@/components/SensitiveActionDialog";
 import { executionCredentialTargets, resolveExecutionDefaults } from "@/utils/credentialAction";
 import { createStreamOutputDecoder } from "@/utils/streamOutput";
+import { resolveExecTaskStatus } from "@/utils/execTaskStatus";
 import { OperationState } from "@komari/proto/komari/common/v1/common_pb";
 
 interface TaskResult {
@@ -343,19 +344,21 @@ const ExecContent = () => {
     const displayResultText = (result: TaskResult) => result.result;
 
     const getTaskStatus = (result: TaskResult) => {
-        if (result.state === OperationState.DEADLINE_EXCEEDED) {
-            return { status: "timeout", color: "orange" as const, text: t("exec.status.timeout", "超时") };
+        const resolved = resolveExecTaskStatus(result.state, result.finished_at, result.exit_code);
+        switch (resolved.status) {
+            case "cancelled":
+                return { ...resolved, text: t("exec.status.cancelled", "已取消") };
+            case "timeout":
+                return { ...resolved, text: t("exec.status.timeout", "超时") };
+            case "cancelling":
+                return { ...resolved, text: t("exec.status.cancelRequested", "正在取消") };
+            case "running":
+                return { ...resolved, text: t("exec.status.running") };
+            case "success":
+                return { ...resolved, text: t("common.success") };
+            default:
+                return { ...resolved, text: t("common.error") };
         }
-        if (result.state === OperationState.CANCEL_REQUESTED) {
-            return { status: "running", color: "orange" as const, text: t("exec.status.cancelRequested", "正在取消") };
-        }
-        if (result.state === OperationState.QUEUED || result.state === OperationState.RUNNING || result.finished_at === null) {
-            return { status: "running", color: "blue" as const, text: t("exec.status.running") };
-        }
-        if (result.state === OperationState.SUCCEEDED || result.exit_code === 0) {
-            return { status: "success", color: "green" as const, text: t("common.success") };
-        }
-        return { status: "failed", color: "red" as const, text: t("common.error") };
     };
 
     const cancelExecution = async (result: TaskResult) => {
@@ -519,9 +522,14 @@ const ExecContent = () => {
                                                         color={status.color}
                                                         variant="soft"
                                                     >
-                                                        {status.status === "running" ? (
+                                                        {status.status === "running" || status.status === "cancelling" ? (
                                                             <>
                                                                 <div className="animate-spin rounded-full h-3 w-3 border-2 border-current border-t-transparent" />
+                                                                {status.text}
+                                                            </>
+                                                        ) : status.status === "cancelled" ? (
+                                                            <>
+                                                                <Square size={12} />
                                                                 {status.text}
                                                             </>
                                                         ) : status.status === "success" ? (

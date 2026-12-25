@@ -94,10 +94,13 @@ export function RescueConsole({ agentId }: { agentId?: string }) {
   const [session, setSession] = React.useState<RescueSession>();
   const [sshAccess, setSSHAccess] = React.useState<TemporarySSHAccess>();
   const [output, setOutput] = React.useState("");
-  const [busy, setBusy] = React.useState(false);
+  const [starting, setStarting] = React.useState(false);
+  const [watching, setWatching] = React.useState(false);
+  const [cancelling, setCancelling] = React.useState(false);
   const [expiredGrantId, setExpiredGrantId] = React.useState("");
   const statusController = React.useRef<AbortController | null>(null);
   const streamController = React.useRef<AbortController | null>(null);
+  const cancelController = React.useRef<AbortController | null>(null);
   const statusTimer = React.useRef<number | undefined>(undefined);
 
   const loadStatus = React.useCallback(async (signal: AbortSignal) => {
@@ -127,6 +130,7 @@ export function RescueConsole({ agentId }: { agentId?: string }) {
   React.useEffect(() => {
     statusController.current?.abort();
     streamController.current?.abort();
+    cancelController.current?.abort();
     setCredentialAction(null);
     setAvailable(false);
     setStatusLoaded(false);
@@ -134,6 +138,9 @@ export function RescueConsole({ agentId }: { agentId?: string }) {
     setHelperStatus(undefined);
     setSession(undefined);
     setSSHAccess(undefined);
+    setStarting(false);
+    setWatching(false);
+    setCancelling(false);
     sourceIpEdited.current = false;
     setSourceIp("");
     setOutput("");
@@ -154,6 +161,7 @@ export function RescueConsole({ agentId }: { agentId?: string }) {
     return () => {
       controller.abort();
       streamController.current?.abort();
+      cancelController.current?.abort();
       if (statusTimer.current !== undefined) window.clearTimeout(statusTimer.current);
     };
   }, [agentId, i18n, loadStatus]);
@@ -182,6 +190,7 @@ export function RescueConsole({ agentId }: { agentId?: string }) {
     streamController.current?.abort();
     const controller = new AbortController();
     streamController.current = controller;
+    setWatching(true);
     const signal = AbortSignal.any([
       controller.signal,
       AbortSignal.timeout(DEFAULT_STREAM_DEADLINE_MS),
@@ -226,7 +235,7 @@ export function RescueConsole({ agentId }: { agentId?: string }) {
       const tail = decoder.finish();
       if (tail && !controller.signal.aborted) setOutput((current) => current + tail);
       if (streamController.current === controller) {
-        setBusy(false);
+        setWatching(false);
         if (statusTimer.current !== undefined) window.clearTimeout(statusTimer.current);
         statusTimer.current = window.setTimeout(() => {
           const status = new AbortController();
@@ -248,7 +257,7 @@ export function RescueConsole({ agentId }: { agentId?: string }) {
     const controller = new AbortController();
     statusController.current?.abort();
     statusController.current = controller;
-    setBusy(true);
+    setStarting(true);
     setSSHAccess(undefined);
     setOutput("");
     try {
@@ -279,32 +288,40 @@ export function RescueConsole({ agentId }: { agentId?: string }) {
       }
       setSession(response.session);
       if (response.session) void watch(response.session.sessionId);
-    } catch (error) {
-      setBusy(false);
-      throw error;
+    } finally {
+      setStarting(false);
     }
   };
 
   const cancel = async (authorizationToken: string, verificationSignal: AbortSignal) => {
     if (!session) throw new Error(t("rescue.session_changed"));
+    cancelController.current?.abort();
     const controller = new AbortController();
+    cancelController.current = controller;
     statusController.current?.abort();
     statusController.current = controller;
-    const response = await connectUnary({ signal: AbortSignal.any([controller.signal, verificationSignal]) }, (signal, timeoutMs) =>
-      rescue.cancelRescueSession(
-        {
-          sessionId: session.sessionId,
-          reason: "cancelled by administrator",
-          ...(authorizationToken ? {
-            twoFactor: create(TwoFactorProofSchema, {
-              authorizationToken,
-            }),
-          } : {}),
-        },
-        { signal, timeoutMs },
-      ),
-    );
-    if (response.session) setSession(response.session);
+    setCancelling(true);
+    try {
+      const response = await connectUnary({ signal: AbortSignal.any([controller.signal, verificationSignal]) }, (signal, timeoutMs) =>
+        rescue.cancelRescueSession(
+          {
+            sessionId: session.sessionId,
+            reason: "cancelled by administrator",
+            ...(authorizationToken ? {
+              twoFactor: create(TwoFactorProofSchema, {
+                authorizationToken,
+              }),
+            } : {}),
+          },
+          { signal, timeoutMs },
+        ),
+      );
+      if (response.session) setSession(response.session);
+    } finally {
+      if (cancelController.current === controller) {
+        setCancelling(false);
+      }
+    }
   };
 
   if (!agentId) return null;
@@ -436,11 +453,16 @@ export function RescueConsole({ agentId }: { agentId?: string }) {
         )}
         <Flex gap="2" justify="end" wrap="wrap">
           {session && !terminal ? (
-            <Button color="red" variant="soft" disabled={busy || session.action === RescueAction.REVOKE_TEMPORARY_SSH_ACCESS}
+            <Button
+              color="red"
+              variant="soft"
+              disabled={cancelling || session.action === RescueAction.REVOKE_TEMPORARY_SSH_ACCESS || session.state === OperationState.CANCEL_REQUESTED}
               onClick={() => {
                 const controller = new AbortController();
                 void cancel("", controller.signal).catch((error: unknown) => {
-                  toast.error(error instanceof Error ? error.message : String(error));
+                  if (!controller.signal.aborted) {
+                    toast.error(error instanceof Error ? error.message : String(error));
+                  }
                 });
               }}>
               <Square size="15" />{t("rescue.cancel_task")}
@@ -448,7 +470,7 @@ export function RescueConsole({ agentId }: { agentId?: string }) {
           ) : (
             <Button
               {...(selectedAction.destructive ? { color: "red" as const } : {})}
-              disabled={busy || !canRun}
+              disabled={starting || watching || !canRun}
               onClick={() => {
                 const capturedAction = action;
                 const spec: RescueCredentialSpec = {

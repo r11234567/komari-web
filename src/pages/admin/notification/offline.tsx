@@ -136,43 +136,42 @@ const InnerLayout = () => {
   });
 
   // 批量修改
-  const handleBatchEdit = (values: {
+  const handleBatchEdit = async (values: {
     enable: boolean;
     cooldown: number;
     grace_period: number;
   }) => {
     setBatchLoading(true);
-    const payload = selected.map((id) => ({
-      client: id,
-      enable: values.enable,
-      cooldown: values.cooldown,
-      grace_period: values.grace_period,
-    }));
-    fetch("/api/admin/notification/offline/edit", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    })
-      .then((res) => {
-        if (!res.ok) {
-          toast.error(
-            "Failed to update offline notifications: " + res.statusText
-          );
-        } else {
-          toast.success(t("common.updated_successfully"));
-        }
-        return res.json();
-      })
-      .then(() => {
-        setBatchLoading(false);
-        setBatchDialogOpen(false);
-        refresh();
-      })
-      .catch((error) => {
-        console.error("Error updating offline notifications:", error);
-        toast.error(t("common.error", { message: error.message }));
-        setBatchLoading(false);
+    try {
+      const payload = selected.map((id) => ({
+        client: id,
+        enable: values.enable,
+        cooldown: values.cooldown,
+        grace_period: values.grace_period,
+      }));
+      const res = await fetch("/api/admin/notification/offline/edit", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
       });
+      if (!res.ok) {
+        const body = await res.json().catch(() => null);
+        throw new Error(body?.message || res.statusText || `HTTP ${res.status}`);
+      }
+      await res.json().catch(() => null);
+      toast.success(t("common.updated_successfully"));
+      setBatchDialogOpen(false);
+      refresh();
+    } catch (error) {
+      console.error("Error updating offline notifications:", error);
+      toast.error(
+        t("common.error", {
+          message: error instanceof Error ? error.message : String(error),
+        })
+      );
+    } finally {
+      setBatchLoading(false);
+    }
   };
 
   if (onLoading || onNodeLoading) {
@@ -395,40 +394,43 @@ const ActionButtons = ({
               grace_period: offlineNotifications?.grace_period ?? 300,
             }}
             loading={editSaving}
-            onSubmit={(values) => {
+            onSubmit={async (values) => {
               setEditSaving(true);
-              fetch("/api/admin/notification/offline/edit", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify([
-                  {
-                    client: offlineNotifications?.client,
-                    ...values,
-                  },
-                ]),
-              })
-                .then((res) => {
-                  if (!res.ok) {
-                    toast.error(
-                      "Failed to save offline notification settings: " +
-                        res.statusText
-                    );
-                  }
-                  toast.success(t("common.updated_successfully"));
-                  return res.json();
-                })
-                .then(() => {
-                  setEditOpen(false);
-                  refresh();
-                  setEditSaving(false);
-                })
-                .catch((error) => {
-                  console.error(
-                    "Error saving offline notification settings:",
-                    error
-                  );
-                  toast.error(t("common.error", { message: error.message }));
+              try {
+                const res = await fetch("/api/admin/notification/offline/edit", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify([
+                    {
+                      client: offlineNotifications?.client,
+                      ...values,
+                    },
+                  ]),
                 });
+                if (!res.ok) {
+                  const body = await res.json().catch(() => null);
+                  throw new Error(
+                    body?.message || res.statusText || `HTTP ${res.status}`
+                  );
+                }
+                await res.json().catch(() => null);
+                toast.success(t("common.updated_successfully"));
+                setEditOpen(false);
+                refresh();
+              } catch (error) {
+                console.error(
+                  "Error saving offline notification settings:",
+                  error
+                );
+                toast.error(
+                  t("common.error", {
+                    message:
+                      error instanceof Error ? error.message : String(error),
+                  })
+                );
+              } finally {
+                setEditSaving(false);
+              }
             }}
             onCancel={() => setEditOpen(false)}
           />

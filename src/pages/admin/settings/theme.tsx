@@ -214,7 +214,7 @@ const ThemePage = () => {
   const cancelUpload = () => uploadTaskRef.current?.cancel();
 
   // 设置主题
-  const activateThemeNow = async (themeShort: string) => {
+  const activateThemeNow = async (themeShort: string): Promise<boolean> => {
     try {
       setSettingTheme(themeShort);
 
@@ -241,27 +241,29 @@ const ThemePage = () => {
       );
 
       toast.success(t("theme.set_success"));
+      return true;
     } catch (err) {
       toast.error(
         t("theme.set_failed") +
           ": " +
           (err instanceof Error ? err.message : "Unknown error"),
       );
+      return false;
     } finally {
       setSettingTheme(null);
     }
   };
 
-  const setActiveTheme = (themeShort: string) => {
+  const setActiveTheme = (themeShort: string): Promise<boolean> => {
     if (
       themeShort !== "default" &&
       !isSplitPanelMode(settings) &&
       settings?.shared_origin_themes_enabled !== true
     ) {
       setSharedOriginConfirm(themeShort);
-      return;
+      return Promise.resolve(false);
     }
-    void activateThemeNow(themeShort);
+    return activateThemeNow(themeShort);
   };
 
   const confirmSharedOriginTheme = () => {
@@ -297,8 +299,8 @@ const ThemePage = () => {
       });
 
       if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.message || "Update failed");
+        const errorData = await response.json().catch(() => null);
+        throw new Error(errorData?.message || `HTTP ${response.status}`);
       }
 
       // 重新获取主题列表
@@ -327,8 +329,8 @@ const ThemePage = () => {
     try {
       // 如果删除的是当前活跃主题，先切换到默认主题
       if (themeShort === currentTheme) {
-        await setActiveTheme("default");
-        await refetchSettings();
+        const switched = await setActiveTheme("default");
+        if (!switched) return;
       }
 
       const response = await fetch("/api/admin/theme/delete", {
@@ -340,8 +342,8 @@ const ThemePage = () => {
       });
 
       if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.message || "Delete failed");
+        const errorData = await response.json().catch(() => null);
+        throw new Error(errorData?.message || `HTTP ${response.status}`);
       }
 
       // 重新获取主题列表
@@ -567,7 +569,7 @@ const ThemePage = () => {
                   <Button
                     size="2"
                     variant="soft"
-                    onClick={() => setActiveTheme(theme.short)}
+                    onClick={() => void setActiveTheme(theme.short)}
                     disabled={settingTheme !== null}
                   >
                     {settingTheme === theme.short && <Loader2 size={16} className="animate-spin" />}
@@ -670,7 +672,7 @@ const ThemePage = () => {
               <Button
                 disabled={settingTheme !== null}
                 onClick={() => {
-                  setActiveTheme(selectedTheme.short);
+                  void setActiveTheme(selectedTheme.short);
                   setPreviewDialogOpen(false);
                 }}
               >
