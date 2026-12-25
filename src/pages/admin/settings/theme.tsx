@@ -96,6 +96,7 @@ const ThemePage = () => {
   const [previewDialogOpen, setPreviewDialogOpen] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [themeToDelete, setThemeToDelete] = useState<Theme | null>(null);
+  const [deletingTheme, setDeletingTheme] = useState(false);
   const [updateDialogOpen, setUpdateDialogOpen] = useState(false);
   const [themeToUpdate, setThemeToUpdate] = useState<Theme | null>(null);
   const [updating, setUpdating] = useState(false);
@@ -325,12 +326,14 @@ const ThemePage = () => {
   };
 
   // 删除主题
-  const deleteTheme = async (themeShort: string) => {
+  const deleteTheme = async (themeShort: string): Promise<boolean> => {
+    if (deletingTheme) return false;
+    setDeletingTheme(true);
     try {
       // 如果删除的是当前活跃主题，先切换到默认主题
       if (themeShort === currentTheme) {
         const switched = await setActiveTheme("default");
-        if (!switched) return;
+        if (!switched) return false;
       }
 
       const response = await fetch("/api/admin/theme/delete", {
@@ -350,14 +353,19 @@ const ThemePage = () => {
       await fetchThemes();
 
       setDeleteDialogOpen(false);
+      setThemeToDelete(null);
       setPreviewDialogOpen(false);
       toast.success(t("theme.delete_success"));
+      return true;
     } catch (err) {
       toast.error(
         t("theme.delete_failed") +
           ": " +
           (err instanceof Error ? err.message : "Unknown error"),
       );
+      return false;
+    } finally {
+      setDeletingTheme(false);
     }
   };
 
@@ -711,7 +719,12 @@ const ThemePage = () => {
       </Dialog.Root>
 
       {/* 删除确认对话框 */}
-      <Dialog.Root open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+      <Dialog.Root
+        open={deleteDialogOpen}
+        onOpenChange={(open) => {
+          if (!deletingTheme) setDeleteDialogOpen(open);
+        }}
+      >
         <Dialog.Content maxWidth="400px">
           <Dialog.Title>{t("theme.confirm_delete")}</Dialog.Title>
           <Dialog.Description>
@@ -719,15 +732,17 @@ const ThemePage = () => {
           </Dialog.Description>
           <Flex gap="3" mt="4" justify="end">
             <Dialog.Close>
-              <Button variant="soft" color="gray">
+              <Button variant="soft" color="gray" disabled={deletingTheme}>
                 {t("common.cancel")}
               </Button>
             </Dialog.Close>
             <Button
               color="red"
+              disabled={deletingTheme}
               onClick={async () => {
-                if (themeToDelete) {
-                  await deleteTheme(themeToDelete.short);
+                if (!themeToDelete) return;
+                const deleted = await deleteTheme(themeToDelete.short);
+                if (deleted) {
                   setDeleteDialogOpen(false);
                   setThemeToDelete(null);
                 }

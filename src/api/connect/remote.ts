@@ -73,11 +73,13 @@ export async function* watchRemoteExecution(input: {
   while (!input.signal.aborted) {
     const deadline = AbortSignal.timeout(timeoutMs);
     const signal = AbortSignal.any([input.signal, deadline]);
+    let receivedAny = false;
     try {
       for await (const response of connectClients.execution.watchExecution({
         executionId: input.executionId,
         afterSequence,
       }, { signal, timeoutMs })) {
+        receivedAny = true;
         consecutiveFailures = 0;
         if (response.heartbeat || !response.event) continue;
         afterSequence = response.event.sequence;
@@ -87,7 +89,7 @@ export async function* watchRemoteExecution(input: {
     } catch (error) {
       if (input.signal.aborted) return;
       if (!deadline.aborted && !reconnectableStreamError(error)) throw error;
-      if (deadline.aborted) {
+      if (deadline.aborted && receivedAny) {
         consecutiveFailures = 0;
         await waitToReconnect(input.signal, RECONNECT_INITIAL_DELAY_MS);
         continue;
@@ -199,14 +201,17 @@ export async function* watchRemoteSession(input: {
   sessionId: string;
   afterSequence?: bigint;
   signal: AbortSignal;
+  timeoutMs?: number;
 }): AsyncIterable<{ event?: SessionEvent; agentAttached?: boolean; reconnecting?: boolean }> {
   let afterSequence = input.afterSequence ?? 0n;
   let consecutiveFailures = 0;
+  const timeoutMs = input.timeoutMs ?? DEFAULT_STREAM_DEADLINE_MS;
   while (!input.signal.aborted) {
-    const deadline = AbortSignal.timeout(DEFAULT_STREAM_DEADLINE_MS);
+    const deadline = AbortSignal.timeout(timeoutMs);
     const connection = new AbortController();
     const signal = AbortSignal.any([input.signal, deadline, connection.signal]);
     let acknowledgementError: unknown;
+    let receivedAny = false;
     const acknowledger = createTerminalEventAcknowledger({
       signal,
       acknowledge: (acceptedSequence) => acknowledgeRemoteSessionEvents({
@@ -221,7 +226,8 @@ export async function* watchRemoteSession(input: {
       for await (const response of connectClients.webssh.watchSession({
         sessionId: input.sessionId,
         afterSequence,
-      }, { ...workspaceSessionAccess(input.sessionId, signal), timeoutMs: DEFAULT_STREAM_DEADLINE_MS })) {
+      }, { ...workspaceSessionAccess(input.sessionId, signal), timeoutMs })) {
+        receivedAny = true;
         consecutiveFailures = 0;
         // Empty startup/heartbeat observations do not advance the replay cursor.
         if (!response.event) { yield response; continue; }
@@ -240,14 +246,15 @@ export async function* watchRemoteSession(input: {
       if (!workspaceSessionValid(input.sessionId)) return;
       const cause = acknowledgementError ?? error;
       if (!deadline.aborted && !reconnectableStreamError(cause)) throw cause;
-      yield { reconnecting: true };
-      if (deadline.aborted) {
+      if (deadline.aborted && receivedAny) {
+        yield { reconnecting: true };
         consecutiveFailures = 0;
         await waitToReconnect(input.signal, RECONNECT_INITIAL_DELAY_MS);
         continue;
       }
       consecutiveFailures += 1;
       if (consecutiveFailures > RECONNECT_MAX_CONSECUTIVE_FAILURES) throw cause;
+      yield { reconnecting: true };
       await waitToReconnect(input.signal, computeReconnectDelayMs(consecutiveFailures));
     } finally {
       acknowledger.dispose();

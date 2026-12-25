@@ -37,11 +37,12 @@ export default function PluginConfigPage() {
   const [autoSelectDone, setAutoSelectDone] = useState(false);
   const [configuration, setConfiguration] = useState<PluginConfiguration | null>(null);
   const [values, setValues] = useState<Record<string, any>>({});
-  const [saving, setSaving] = useState(false);
+  const [savingShorts, setSavingShorts] = useState<Record<string, boolean>>({});
   const [loadingConfig, setLoadingConfig] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const selectControllerRef = useRef<AbortController | null>(null);
   const selectRequestIdRef = useRef(0);
+  const selectedShortRef = useRef<string | null>(null);
 
   const displayText = useCallback(
     (value: I18nText | undefined) => resolveI18nText(value, language) || "",
@@ -85,6 +86,7 @@ export default function PluginConfigPage() {
     selectControllerRef.current = controller;
     const requestId = ++selectRequestIdRef.current;
 
+    selectedShortRef.current = plugin.short;
     setSelected(plugin);
     setConfiguration(null);
     setValues({});
@@ -142,28 +144,39 @@ export default function PluginConfigPage() {
   };
 
   const saveAll = async () => {
-    if (!selected || loadingConfig) return;
-    setSaving(true);
+    if (!selected || loadingConfig || savingShorts[selected.short]) return;
+    const targetShort = selected.short;
+    const targetName = displayText(selected.name) || targetShort;
+    const snapshotValues = { ...values };
+    setSavingShorts((current) => ({ ...current, [targetShort]: true }));
     try {
       await setAdminPluginConfiguration({
-        short: selected.short,
-        values,
+        short: targetShort,
+        values: snapshotValues,
         signal: AbortSignal.timeout(15_000),
       });
-      toast.success(t("plugin.config_saved", "Configuration saved"));
+      const switchedAway = selectedShortRef.current !== targetShort;
+      const savedMessage = t("plugin.config_saved", "Configuration saved");
+      toast.success(switchedAway ? `${targetName}: ${savedMessage}` : savedMessage);
     } catch (e) {
-      toast.error(
-        `${t("plugin.config_save_failed", "Failed to save configuration")}: ${
-          e instanceof Error ? e.message : String(e)
-        }`,
-      );
+      const switchedAway = selectedShortRef.current !== targetShort;
+      const failedMessage = `${t("plugin.config_save_failed", "Failed to save configuration")}: ${
+        e instanceof Error ? e.message : String(e)
+      }`;
+      toast.error(switchedAway ? `${targetName}: ${failedMessage}` : failedMessage);
     } finally {
-      setSaving(false);
+      setSavingShorts((current) => {
+        if (!current[targetShort]) return current;
+        const next = { ...current };
+        delete next[targetShort];
+        return next;
+      });
     }
   };
 
   if (loading) return <Loading />;
 
+  const isSavingSelected = Boolean(selected && savingShorts[selected.short]);
   const items: PluginConfigItem[] = Array.isArray(configuration?.data)
     ? configuration.data
     : [];
@@ -185,8 +198,8 @@ export default function PluginConfigPage() {
                 <Heading size="4">{t("plugin.config", "Configuration")}</Heading>
               </Flex>
               {selected && !error && hasItems && (
-                <Button onClick={saveAll} disabled={saving || loadingConfig}>
-                  {saving ? t("plugin.saving", "Saving...") : t("common.save")}
+                <Button onClick={saveAll} disabled={isSavingSelected || loadingConfig}>
+                  {isSavingSelected ? t("plugin.saving", "Saving...") : t("common.save")}
                 </Button>
               )}
             </Flex>
