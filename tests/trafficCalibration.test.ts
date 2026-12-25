@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { billableUsage, bytesToGB, bytesToTrafficUnit, calibrationTargets, calibrationTotalTarget, gbToBytes, trafficRequest, trafficResetPayload, trafficUnitToBytes } from "../src/utils/trafficCalibration.ts";
+import { billableUsage, bytesToGB, bytesToTrafficUnit, calibrationTargets, calibrationTotalTarget, defaultCalibrationEntryMode, gbToBytes, isAllocatedTotalCalibration, trafficRequest, trafficResetPayload, trafficUnitToBytes } from "../src/utils/trafficCalibration.ts";
 import type { CalibrationSnapshot } from "../src/utils/trafficCalibration.ts";
 
 test("provider decimal GB preserves two decimal places exactly", () => {
@@ -82,4 +82,27 @@ test("API failures and cancellation remain failures, with full server message", 
     globalThis.fetch = async (_input, options) => { options?.signal?.throwIfAborted(); return new Response(); };
     await assert.rejects(trafficRequest("/api/admin/client/node/traffic-policy", controller.signal), { name: "AbortError" });
   } finally { globalThis.fetch = original; }
+});
+
+test("history helpers safely handle missing, null, empty, total, direction, and warning snapshots", () => {
+  const base = { cycle: "2026-12", cycle_start: "", cycle_end: "", raw: { up: 0, down: 0 }, adjustment: { up: 0, down: 0 }, effective: { up: 0, down: 0 } };
+  const totalEntry = { calibration_id: "1", mode: "total:sum", target: { up: 0, down: 0 }, adjustment: { up: 0, down: 0 }, created_at: "2026-12-01T00:00:00Z" };
+  const directionEntry = { ...totalEntry, mode: "directions" };
+
+  assert.equal(defaultCalibrationEntryMode(undefined, true), "total");
+  assert.equal(defaultCalibrationEntryMode(undefined, false), "directions");
+  assert.equal(defaultCalibrationEntryMode({ ...base, history: undefined }, true), "total");
+  assert.equal(defaultCalibrationEntryMode({ ...base, history: null }, true), "total");
+  assert.equal(defaultCalibrationEntryMode({ ...base, history: [] }, true), "total");
+  assert.equal(defaultCalibrationEntryMode({ ...base, history: [totalEntry] }, true), "total");
+  assert.equal(defaultCalibrationEntryMode({ ...base, history: [totalEntry] }, false), "directions");
+  assert.equal(defaultCalibrationEntryMode({ ...base, history: [directionEntry] }, true), "directions");
+
+  assert.equal(isAllocatedTotalCalibration(undefined), false);
+  assert.equal(isAllocatedTotalCalibration({ ...base, history: undefined }), false);
+  assert.equal(isAllocatedTotalCalibration({ ...base, history: null }), false);
+  assert.equal(isAllocatedTotalCalibration({ ...base, history: [] }), false);
+  assert.equal(isAllocatedTotalCalibration({ ...base, history: [directionEntry] }), false);
+  assert.equal(isAllocatedTotalCalibration({ ...base, history: [totalEntry] }), true);
+  assert.equal(isAllocatedTotalCalibration({ ...base, history: [totalEntry], calibration_warning: "cycle adjusted" }), false);
 });
