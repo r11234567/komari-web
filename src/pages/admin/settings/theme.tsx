@@ -741,11 +741,7 @@ const ThemePage = () => {
               disabled={deletingTheme}
               onClick={async () => {
                 if (!themeToDelete) return;
-                const deleted = await deleteTheme(themeToDelete.short);
-                if (deleted) {
-                  setDeleteDialogOpen(false);
-                  setThemeToDelete(null);
-                }
+                await deleteTheme(themeToDelete.short);
               }}
             >
               {t("common.delete")}

@@ -99,6 +99,7 @@ export function RescueConsole({ agentId }: { agentId?: string }) {
   const [cancelling, setCancelling] = React.useState(false);
   const [expiredGrantId, setExpiredGrantId] = React.useState("");
   const statusController = React.useRef<AbortController | null>(null);
+  const startController = React.useRef<AbortController | null>(null);
   const streamController = React.useRef<AbortController | null>(null);
   const cancelController = React.useRef<AbortController | null>(null);
   const statusTimer = React.useRef<number | undefined>(undefined);
@@ -129,6 +130,7 @@ export function RescueConsole({ agentId }: { agentId?: string }) {
 
   React.useEffect(() => {
     statusController.current?.abort();
+    startController.current?.abort();
     streamController.current?.abort();
     cancelController.current?.abort();
     setCredentialAction(null);
@@ -160,6 +162,7 @@ export function RescueConsole({ agentId }: { agentId?: string }) {
 
     return () => {
       controller.abort();
+      startController.current?.abort();
       streamController.current?.abort();
       cancelController.current?.abort();
       if (statusTimer.current !== undefined) window.clearTimeout(statusTimer.current);
@@ -254,9 +257,9 @@ export function RescueConsole({ agentId }: { agentId?: string }) {
     idempotencyKey: string,
   ) => {
     if (!agentId) throw new Error(t("rescue.select_node"));
+    startController.current?.abort();
     const controller = new AbortController();
-    statusController.current?.abort();
-    statusController.current = controller;
+    startController.current = controller;
     setStarting(true);
     setSSHAccess(undefined);
     setOutput("");
@@ -279,6 +282,9 @@ export function RescueConsole({ agentId }: { agentId?: string }) {
           { signal, timeoutMs },
         ),
       );
+      if (controller.signal.aborted || verificationSignal.aborted) {
+        return;
+      }
       if (boundAction === RescueAction.REVOKE_TEMPORARY_SSH_ACCESS) {
         setHelperStatus((current) =>
           current && current.sshAccess?.grantId === spec.sshWindow?.previousGrantId
@@ -289,7 +295,9 @@ export function RescueConsole({ agentId }: { agentId?: string }) {
       setSession(response.session);
       if (response.session) void watch(response.session.sessionId);
     } finally {
-      setStarting(false);
+      if (startController.current === controller) {
+        setStarting(false);
+      }
     }
   };
 
