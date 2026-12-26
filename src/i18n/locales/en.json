@@ -3377,6 +3377,9 @@
     "stalled_title": "Poll stalled",
     "stalled_hint": "Issued over 5 minutes ago with no poll or status report from komari-host. Check the timer on the host or run the manual command below:",
     "copy_command": "Copy",
-    "command_copied": "Command copied to clipboard"
+    "command_copied": "Command copied to clipboard",
+    "stalled_polled_no_status_title": "Polled, no report",
+    "stalled_polled_no_status_hint": "komari-host fetched the intent (last polled {{time}}) but never reported execution status. Check host trust keys, clock skew, or run the manual command below:",
+    "remediation_refresh_hint": "After running the fix, updated Agents re-report readiness within ~15 seconds (older Agents take up to 5 minutes or restart komari-agent)."
   }
 }

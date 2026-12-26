@@ -5,6 +5,7 @@ import {
   buildManualUpgradeCommand,
   classifyAgentUpgradeSupport,
   classifyAgentUpgradeTarget,
+  recommendedBatchTargetVersion,
   recommendedTargetVersion,
 } from "../src/utils/agentUpgradeSupport.ts";
 
@@ -126,6 +127,50 @@ test("recommendedTargetVersion picks snapshot vs stable intelligently", () => {
   assert.equal(
     recommendedTargetVersion("1.2.101", "", "Snapshot-2612261200", "1.2.100"),
     "1.2.100",
+  );
+  assert.equal(
+    recommendedTargetVersion("Snapshot-2612230953", "1.2.105", "", "1.2.100", "Snapshot-2612261200"),
+    "Snapshot-2612261200",
+  );
+});
+
+test("recommendedBatchTargetVersion protects pure Snapshot batches from stable downgrade", () => {
+  assert.equal(
+    recommendedBatchTargetVersion(
+      [{ version: "Snapshot-2612230953" }, { version: "Snapshot-2612240900" }],
+      "1.2.105",
+      "Snapshot-2612261200",
+      "1.2.100",
+    ),
+    "Snapshot-2612261200",
+  );
+  assert.equal(
+    recommendedBatchTargetVersion(
+      [{ version: "Snapshot-2612230953" }],
+      "1.2.105",
+      "",
+      "1.2.100",
+      "Snapshot-2612261200",
+    ),
+    "Snapshot-2612261200",
+  );
+  assert.equal(
+    recommendedBatchTargetVersion(
+      [{ version: "1.2.101" }, { version: "1.2.102" }],
+      "1.2.105",
+      "Snapshot-2612261200",
+      "1.2.100",
+    ),
+    "1.2.105",
+  );
+  assert.equal(
+    recommendedBatchTargetVersion(
+      [{ version: "Snapshot-2612230953" }, { version: "1.2.101" }],
+      "1.2.105",
+      "Snapshot-2612261200",
+      "1.2.100",
+    ),
+    "1.2.105",
   );
 });
 
