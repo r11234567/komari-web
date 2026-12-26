@@ -3381,6 +3381,14 @@
     "stalled_polled_no_status_title": "Polled, no report",
     "stalled_polled_no_status_hint": "komari-host fetched the intent (last polled {{time}}) but never reported execution status. Check host trust keys, clock skew, or run the manual command below:",
     "remediation_refresh_hint": "After running the fix, updated Agents re-report readiness within ~15 seconds (older Agents take up to 5 minutes or restart komari-agent).",
-    "target_legacy": "Target version 1.2.100 or older lacks panel-managed upgrade support (requires > 1.2.100 or a Snapshot tag)."
+    "target_legacy": "Target version 1.2.100 or older lacks panel-managed upgrade support (requires > 1.2.100 or a Snapshot tag).",
+    "latest_stable_channel": "Latest stable",
+    "latest_snapshot_channel": "Latest Snapshot",
+    "update_now": "Update",
+    "batch_update_now": "Update {{count}}",
+    "custom_version": "Specific version (manual input)",
+    "custom_version_placeholder": "Enter exact tag (e.g. 1.2.101 or Snapshot-2612260428)",
+    "no_release_available": "None available",
+    "fallback_tag_label": "Fleet fallback"
   }
 }

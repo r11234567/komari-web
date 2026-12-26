@@ -7,8 +7,6 @@ import {
   buildManualUpgradeCommand,
   classifyAgentUpgradeSupport,
   classifyAgentUpgradeTarget,
-  recommendedBatchTargetVersion,
-  recommendedTargetVersion,
   type NodeUpgradeReadiness,
   type UpgradeTargetWarningReason,
   type UpgradeUnsupportedReason,
@@ -228,6 +226,18 @@ export function AgentUpgradeDialog({
   const latestSource = data?.latest_source ?? "";
   const fallbackVersion = data?.fallback_version ?? "";
   const fallbackSnapshotVersion = data?.fallback_snapshot_version ?? "";
+  const displayStable = latestVersion || fallbackVersion;
+  const stableIsFallback = !latestVersion && Boolean(fallbackVersion);
+  const displaySnapshot = latestSnapshotVersion || fallbackSnapshotVersion;
+  const snapshotIsFallback = !latestSnapshotVersion && Boolean(fallbackSnapshotVersion);
+  const stableCheck = React.useMemo(
+    () => (displayStable ? classifyAgentUpgradeTarget(currentVersion, displayStable) : { ok: false as const, reason: "invalid_target" as const }),
+    [currentVersion, displayStable],
+  );
+  const snapshotCheck = React.useMemo(
+    () => (displaySnapshot ? classifyAgentUpgradeTarget(currentVersion, displaySnapshot) : { ok: false as const, reason: "invalid_target" as const }),
+    [currentVersion, displaySnapshot],
+  );
   const targetCheck = React.useMemo(
     () => classifyAgentUpgradeTarget(currentVersion, targetVersion),
     [currentVersion, targetVersion],
@@ -241,21 +251,17 @@ export function AgentUpgradeDialog({
     [readiness?.service_manifest, readiness?.service_name],
   );
 
-  React.useEffect(() => {
-    if (!open || !data) return;
-    const recommended = recommendedTargetVersion(
-      currentVersion,
-      latestVersion,
-      latestSnapshotVersion,
-      fallbackVersion,
-      fallbackSnapshotVersion,
-    );
-    setTargetVersion((current) => current || pending?.target_version || recommended);
-  }, [open, data, currentVersion, pending?.target_version, latestVersion, latestSnapshotVersion, fallbackVersion, fallbackSnapshotVersion]);
+  const handleOpenChange = (nextOpen: boolean) => {
+    setOpen(nextOpen);
+    if (!nextOpen) {
+      setTargetVersion("");
+    }
+  };
 
-  const schedule = async () => {
-    const version = targetVersion.trim();
-    if (!version || !support.supported || !targetCheck.ok) return;
+  const schedule = async (explicitTarget?: string) => {
+    const version = (explicitTarget ?? targetVersion).trim();
+    const check = classifyAgentUpgradeTarget(currentVersion, version);
+    if (!version || !support.supported || !check.ok) return;
     setBusy(true);
     try {
       const response = await fetch("/api/admin/agent-upgrades", {
@@ -274,6 +280,9 @@ export function AgentUpgradeDialog({
         throw new Error(payload?.message || `HTTP ${response.status}`);
       }
       toast.success(t("agent_upgrade.scheduled"));
+      if (explicitTarget === undefined) {
+        setTargetVersion("");
+      }
       await load(true);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : String(error));
@@ -303,7 +312,7 @@ export function AgentUpgradeDialog({
   };
 
   return (
-    <Dialog.Root open={open} onOpenChange={setOpen}>
+    <Dialog.Root open={open} onOpenChange={handleOpenChange}>
       <Dialog.Trigger>
         <IconButton variant="ghost" title={t("agent_upgrade.title")}>
           <ArrowUpCircle size="18" />
@@ -318,31 +327,61 @@ export function AgentUpgradeDialog({
           <Flex align="center" gap="2" wrap="wrap">
             <Text size="2" color="gray">{t("agent_upgrade.current_version")}:</Text>
             <Badge variant="soft">{currentVersion || "unknown"}</Badge>
-            {latestVersion && (
-              <>
-                <Text size="2" color="gray">{t("agent_upgrade.latest_version")}:</Text>
-                <button
-                  type="button"
-                  className="cursor-pointer bg-transparent border-0 p-0"
-                  disabled={!support.supported}
-                  onClick={() => setTargetVersion(latestVersion)}
-                >
-                  <Badge color="green" variant="soft">{latestVersion}</Badge>
-                </button>
-              </>
+          </Flex>
+          <Flex direction="column" gap="2" className="rounded-md border border-gray-5 p-3">
+            <Flex align="center" justify="between" gap="2" wrap="wrap">
+              <Flex align="center" gap="2" wrap="wrap" className="min-w-0">
+                <Text size="2" weight="medium">{t("agent_upgrade.latest_stable_channel")}:</Text>
+                {displayStable ? (
+                  <>
+                    <Badge color="green" variant="soft">{displayStable}</Badge>
+                    {stableIsFallback && (
+                      <Badge color="amber" variant="outline">{t("agent_upgrade.fallback_tag_label")}</Badge>
+                    )}
+                  </>
+                ) : (
+                  <Text size="2" color="gray">{t("agent_upgrade.no_release_available")}</Text>
+                )}
+              </Flex>
+              <Button
+                size="1"
+                color="green"
+                variant="soft"
+                disabled={busy || loading || !support.supported || !displayStable || !stableCheck.ok}
+                onClick={() => void schedule(displayStable)}
+              >
+                {t("agent_upgrade.update_now")}
+              </Button>
+            </Flex>
+            {displayStable && support.supported && !stableCheck.ok && (
+              <Text size="1" color="gray">{targetWarningLabel(stableCheck.reason, t)}</Text>
             )}
-            {latestSnapshotVersion && (
-              <>
-                <Text size="2" color="gray">{t("agent_upgrade.latest_snapshot_version")}:</Text>
-                <button
-                  type="button"
-                  className="cursor-pointer bg-transparent border-0 p-0"
-                  disabled={!support.supported}
-                  onClick={() => setTargetVersion(latestSnapshotVersion)}
-                >
-                  <Badge color="purple" variant="soft">{latestSnapshotVersion}</Badge>
-                </button>
-              </>
+            <Flex align="center" justify="between" gap="2" wrap="wrap" className="border-t border-gray-4 pt-2">
+              <Flex align="center" gap="2" wrap="wrap" className="min-w-0">
+                <Text size="2" weight="medium">{t("agent_upgrade.latest_snapshot_channel")}:</Text>
+                {displaySnapshot ? (
+                  <>
+                    <Badge color="purple" variant="soft">{displaySnapshot}</Badge>
+                    {snapshotIsFallback && (
+                      <Badge color="amber" variant="outline">{t("agent_upgrade.fallback_tag_label")}</Badge>
+                    )}
+                  </>
+                ) : (
+                  <Text size="2" color="gray">{t("agent_upgrade.no_release_available")}</Text>
+                )}
+              </Flex>
+              <Button
+                size="1"
+                color="purple"
+                variant="soft"
+                disabled={busy || loading || !support.supported || !displaySnapshot || !snapshotCheck.ok}
+                onClick={() => void schedule(displaySnapshot)}
+              >
+                {t("agent_upgrade.update_now")}
+              </Button>
+            </Flex>
+            {displaySnapshot && support.supported && !snapshotCheck.ok && (
+              <Text size="1" color="gray">{targetWarningLabel(snapshotCheck.reason, t)}</Text>
             )}
           </Flex>
           {!support.supported && (
@@ -376,30 +415,7 @@ export function AgentUpgradeDialog({
           )}
           {(latestSource === "fallback" || latestSource === "unavailable") && (
             <Callout.Root color="amber" size="1">
-              <Callout.Text>
-                {t("agent_upgrade.github_unavailable")}
-                {fallbackVersion ? (
-                  <Button
-                    size="1"
-                    variant="soft"
-                    className="ml-2"
-                    onClick={() => setTargetVersion(fallbackVersion)}
-                  >
-                    {t("agent_upgrade.use_fallback", { version: fallbackVersion })}
-                  </Button>
-                ) : null}
-                {fallbackSnapshotVersion && fallbackSnapshotVersion !== fallbackVersion ? (
-                  <Button
-                    size="1"
-                    variant="soft"
-                    color="purple"
-                    className="ml-2"
-                    onClick={() => setTargetVersion(fallbackSnapshotVersion)}
-                  >
-                    {t("agent_upgrade.use_fallback", { version: fallbackSnapshotVersion })}
-                  </Button>
-                ) : null}
-              </Callout.Text>
+              <Callout.Text>{t("agent_upgrade.github_unavailable")}</Callout.Text>
             </Callout.Root>
           )}
           {pending && (
@@ -494,10 +510,10 @@ export function AgentUpgradeDialog({
             </Callout.Root>
           )}
           <label className="block space-y-1">
-            <Text as="span" size="2" weight="medium">{t("agent_upgrade.target_version")}</Text>
+            <Text as="span" size="2" weight="medium">{t("agent_upgrade.custom_version")}</Text>
             <TextField.Root
               value={targetVersion}
-              placeholder={latestVersion || latestSnapshotVersion || fallbackVersion || "1.2.101"}
+              placeholder={t("agent_upgrade.custom_version_placeholder")}
               disabled={loading || busy || !support.supported}
               onChange={(event) => setTargetVersion(event.target.value)}
             />
@@ -596,23 +612,45 @@ export function BatchAgentUpgradeDialog({
   const latestSource = data?.latest_source ?? "";
   const fallbackVersion = data?.fallback_version ?? "";
   const fallbackSnapshotVersion = data?.fallback_snapshot_version ?? "";
+  const displayStable = latestVersion || fallbackVersion;
+  const stableIsFallback = !latestVersion && Boolean(fallbackVersion);
+  const displaySnapshot = latestSnapshotVersion || fallbackSnapshotVersion;
+  const snapshotIsFallback = !latestSnapshotVersion && Boolean(fallbackSnapshotVersion);
 
-  React.useEffect(() => {
-    if (!open || !data) return;
-    const recommended = recommendedBatchTargetVersion(
-      eligible,
-      latestVersion,
-      latestSnapshotVersion,
-      fallbackVersion,
-      fallbackSnapshotVersion,
-    );
-    setTargetVersion((current) => current || recommended);
-  }, [open, data, eligible, latestVersion, latestSnapshotVersion, fallbackVersion, fallbackSnapshotVersion]);
+  const stableChecks = React.useMemo(
+    () =>
+      displayStable
+        ? eligible.map((node) => ({ node, check: classifyAgentUpgradeTarget(node.version, displayStable) }))
+        : [],
+    [eligible, displayStable],
+  );
+  const stableCompatible = stableChecks.filter((entry) => entry.check.ok).map((entry) => entry.node);
+  const stableFirstError = stableChecks.find((entry): entry is { node: UpgradeCandidateNode; check: { ok: false; reason: UpgradeTargetWarningReason } } => !entry.check.ok);
 
-  const scheduleBatch = async () => {
-    const version = targetVersion.trim();
-    if (!version || compatible.length === 0) return;
-    const ids = compatible.map((node) => node.uuid);
+  const snapshotChecks = React.useMemo(
+    () =>
+      displaySnapshot
+        ? eligible.map((node) => ({ node, check: classifyAgentUpgradeTarget(node.version, displaySnapshot) }))
+        : [],
+    [eligible, displaySnapshot],
+  );
+  const snapshotCompatible = snapshotChecks.filter((entry) => entry.check.ok).map((entry) => entry.node);
+  const snapshotFirstError = snapshotChecks.find((entry): entry is { node: UpgradeCandidateNode; check: { ok: false; reason: UpgradeTargetWarningReason } } => !entry.check.ok);
+
+  const handleOpenChange = (nextOpen: boolean) => {
+    setOpen(nextOpen);
+    if (!nextOpen) {
+      setTargetVersion("");
+    }
+  };
+
+  const scheduleBatch = async (explicitTarget?: string) => {
+    const version = (explicitTarget ?? targetVersion).trim();
+    if (!version) return;
+    const ids = eligible
+      .filter((node) => classifyAgentUpgradeTarget(node.version, version).ok)
+      .map((node) => node.uuid);
+    if (ids.length === 0) return;
     setBusy(true);
     try {
       const response = await fetch("/api/admin/agent-upgrades", {
@@ -631,6 +669,9 @@ export function BatchAgentUpgradeDialog({
         throw new Error(payload?.message || `HTTP ${response.status}`);
       }
       toast.success(t("agent_upgrade.batch_scheduled", { count: ids.length }));
+      if (explicitTarget === undefined) {
+        setTargetVersion("");
+      }
       await load(true);
       onCompleted?.();
     } catch (error) {
@@ -641,7 +682,7 @@ export function BatchAgentUpgradeDialog({
   };
 
   return (
-    <Dialog.Root open={open} onOpenChange={setOpen}>
+    <Dialog.Root open={open} onOpenChange={handleOpenChange}>
       <Dialog.Trigger>
         <Button variant="soft" disabled={nodes.length === 0}>
           <ArrowUpCircle size="16" />
@@ -663,29 +704,61 @@ export function BatchAgentUpgradeDialog({
                 {t("agent_upgrade.batch_skipped", { count: skipped.length })}
               </Badge>
             )}
-            {latestVersion && (
-              <>
-                <Text size="2" color="gray">{t("agent_upgrade.latest_version")}:</Text>
-                <button
-                  type="button"
-                  className="cursor-pointer bg-transparent border-0 p-0"
-                  onClick={() => setTargetVersion(latestVersion)}
-                >
-                  <Badge color="green" variant="soft">{latestVersion}</Badge>
-                </button>
-              </>
+          </Flex>
+          <Flex direction="column" gap="2" className="rounded-md border border-gray-5 p-3">
+            <Flex align="center" justify="between" gap="2" wrap="wrap">
+              <Flex align="center" gap="2" wrap="wrap" className="min-w-0">
+                <Text size="2" weight="medium">{t("agent_upgrade.latest_stable_channel")}:</Text>
+                {displayStable ? (
+                  <>
+                    <Badge color="green" variant="soft">{displayStable}</Badge>
+                    {stableIsFallback && (
+                      <Badge color="amber" variant="outline">{t("agent_upgrade.fallback_tag_label")}</Badge>
+                    )}
+                  </>
+                ) : (
+                  <Text size="2" color="gray">{t("agent_upgrade.no_release_available")}</Text>
+                )}
+              </Flex>
+              <Button
+                size="1"
+                color="green"
+                variant="soft"
+                disabled={busy || loading || !displayStable || stableCompatible.length === 0}
+                onClick={() => void scheduleBatch(displayStable)}
+              >
+                {t("agent_upgrade.batch_update_now", { count: stableCompatible.length })}
+              </Button>
+            </Flex>
+            {displayStable && eligible.length > 0 && stableCompatible.length === 0 && stableFirstError && (
+              <Text size="1" color="gray">{targetWarningLabel(stableFirstError.check.reason, t)}</Text>
             )}
-            {latestSnapshotVersion && (
-              <>
-                <Text size="2" color="gray">{t("agent_upgrade.latest_snapshot_version")}:</Text>
-                <button
-                  type="button"
-                  className="cursor-pointer bg-transparent border-0 p-0"
-                  onClick={() => setTargetVersion(latestSnapshotVersion)}
-                >
-                  <Badge color="purple" variant="soft">{latestSnapshotVersion}</Badge>
-                </button>
-              </>
+            <Flex align="center" justify="between" gap="2" wrap="wrap" className="border-t border-gray-4 pt-2">
+              <Flex align="center" gap="2" wrap="wrap" className="min-w-0">
+                <Text size="2" weight="medium">{t("agent_upgrade.latest_snapshot_channel")}:</Text>
+                {displaySnapshot ? (
+                  <>
+                    <Badge color="purple" variant="soft">{displaySnapshot}</Badge>
+                    {snapshotIsFallback && (
+                      <Badge color="amber" variant="outline">{t("agent_upgrade.fallback_tag_label")}</Badge>
+                    )}
+                  </>
+                ) : (
+                  <Text size="2" color="gray">{t("agent_upgrade.no_release_available")}</Text>
+                )}
+              </Flex>
+              <Button
+                size="1"
+                color="purple"
+                variant="soft"
+                disabled={busy || loading || !displaySnapshot || snapshotCompatible.length === 0}
+                onClick={() => void scheduleBatch(displaySnapshot)}
+              >
+                {t("agent_upgrade.batch_update_now", { count: snapshotCompatible.length })}
+              </Button>
+            </Flex>
+            {displaySnapshot && eligible.length > 0 && snapshotCompatible.length === 0 && snapshotFirstError && (
+              <Text size="1" color="gray">{targetWarningLabel(snapshotFirstError.check.reason, t)}</Text>
             )}
           </Flex>
           {unobservedCount > 0 && (
@@ -695,30 +768,7 @@ export function BatchAgentUpgradeDialog({
           )}
           {(latestSource === "fallback" || latestSource === "unavailable") && (
             <Callout.Root color="amber" size="1">
-              <Callout.Text>
-                {t("agent_upgrade.github_unavailable")}
-                {fallbackVersion ? (
-                  <Button
-                    size="1"
-                    variant="soft"
-                    className="ml-2"
-                    onClick={() => setTargetVersion(fallbackVersion)}
-                  >
-                    {t("agent_upgrade.use_fallback", { version: fallbackVersion })}
-                  </Button>
-                ) : null}
-                {fallbackSnapshotVersion && fallbackSnapshotVersion !== fallbackVersion ? (
-                  <Button
-                    size="1"
-                    variant="soft"
-                    color="purple"
-                    className="ml-2"
-                    onClick={() => setTargetVersion(fallbackSnapshotVersion)}
-                  >
-                    {t("agent_upgrade.use_fallback", { version: fallbackSnapshotVersion })}
-                  </Button>
-                ) : null}
-              </Callout.Text>
+              <Callout.Text>{t("agent_upgrade.github_unavailable")}</Callout.Text>
             </Callout.Root>
           )}
           {skipped.length > 0 && (
@@ -820,10 +870,10 @@ export function BatchAgentUpgradeDialog({
             </Callout.Root>
           )}
           <label className="block space-y-1">
-            <Text as="span" size="2" weight="medium">{t("agent_upgrade.target_version")}</Text>
+            <Text as="span" size="2" weight="medium">{t("agent_upgrade.custom_version")}</Text>
             <TextField.Root
               value={targetVersion}
-              placeholder={latestVersion || latestSnapshotVersion || fallbackVersion || "1.2.101"}
+              placeholder={t("agent_upgrade.custom_version_placeholder")}
               disabled={loading || busy || eligible.length === 0}
               onChange={(event) => setTargetVersion(event.target.value)}
             />

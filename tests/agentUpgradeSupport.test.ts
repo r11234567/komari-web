@@ -220,3 +220,14 @@ test("agent_upgrade translations exist with matching placeholders in all 5 local
     }
   }
 });
+
+test("AgentUpgradeDialog shows both explicit channels with direct update buttons and never auto-fills manual input", () => {
+  const source = readFileSync(new URL("../src/components/admin/AgentUpgradeDialog.tsx", import.meta.url), "utf8");
+  assert.ok(!source.includes("recommendedTargetVersion("), "single-node dialog must not auto-fill targetVersion");
+  assert.ok(!source.includes("recommendedBatchTargetVersion("), "batch dialog must not auto-fill targetVersion");
+  assert.equal((source.match(/agent_upgrade\.latest_stable_channel/g) ?? []).length, 2, "both dialogs must show latest stable channel row");
+  assert.equal((source.match(/agent_upgrade\.latest_snapshot_channel/g) ?? []).length, 2, "both dialogs must show latest Snapshot channel row");
+  assert.equal((source.match(/agent_upgrade\.update_now/g) ?? []).length, 2, "single-node dialog must render direct update buttons for both channels");
+  assert.equal((source.match(/agent_upgrade\.batch_update_now/g) ?? []).length, 2, "batch dialog must render direct update buttons for both channels");
+  assert.equal((source.match(/agent_upgrade\.custom_version_placeholder/g) ?? []).length, 2, "both dialogs must use manual custom version placeholder");
+});
