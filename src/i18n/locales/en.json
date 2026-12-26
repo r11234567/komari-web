@@ -1592,6 +1592,8 @@
       "maintenance_description": "Maintenance may lock the databases and make Komari temporarily unavailable.",
       "maintenance_error": "Database maintenance failed",
       "maintenance_partial_failure": "Database maintenance finished with failed operations",
+      "maintenance_deferred": "Full database vacuum deferred (active readers present; passive checkpoint completed)",
+      "maintenance_deferred_hint": "Try again when foreground query traffic is quieter.",
       "maintenance_success": "Database maintenance completed",
       "maintenance_title": "Database Maintenance",
       "monitoring": "Monitoring Database",

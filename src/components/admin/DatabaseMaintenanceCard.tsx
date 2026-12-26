@@ -1,5 +1,5 @@
 import { formatBytes } from "@/utils/unitHelper";
-import { Button, Dialog, Flex, Text } from "@radix-ui/themes";
+import { Button, Callout, Dialog, Flex, Text } from "@radix-ui/themes";
 import { DatabaseZap, RefreshCw } from "lucide-react";
 import React from "react";
 import { useTranslation } from "react-i18next";
@@ -178,6 +178,25 @@ function MaintenanceActionRow({
   );
 }
 
+function isDeferredMaintenanceError(error?: string): boolean {
+  if (!error) return false;
+  return /vacuum deferred|active readers hold WAL snapshot/i.test(error);
+}
+
+function classifyMaintenanceOutcome(
+  result: DatabaseMaintenanceResult,
+): "success" | "deferred" | "error" {
+  const allItemsSucceeded = result.main.success && result.monitoring.success;
+  if (result.all_succeeded && allItemsSucceeded) {
+    return "success";
+  }
+  const failedItems = [result.main, result.monitoring].filter((item) => !item.success);
+  if (failedItems.every((item) => isDeferredMaintenanceError(item.error))) {
+    return "deferred";
+  }
+  return "error";
+}
+
 function maintenanceFailureDescription(
   result: DatabaseMaintenanceResult,
   t: TranslationFunction,
@@ -207,6 +226,11 @@ export function DatabaseMaintenanceCard() {
   const [maintaining, setMaintaining] = React.useState(false);
   const [confirmOpen, setConfirmOpen] = React.useState(false);
   const [sensitiveAction, setSensitiveAction] = React.useState<SensitiveAction | null>(null);
+  const [lastNotice, setLastNotice] = React.useState<{
+    kind: "deferred" | "error";
+    title: string;
+    description?: string;
+  } | null>(null);
 
   const fetchOverview = React.useCallback(async () => {
     setLoading(true);
@@ -249,6 +273,7 @@ export function DatabaseMaintenanceCard() {
       title: t("settings.database.maintenance_button"),
       execute: async (token, signal) => {
         setMaintaining(true);
+        setLastNotice(null);
         try {
           const data = await vacuumDatabase(signal, token);
           const parsed = maintenanceResultSchema.safeParse(data);
@@ -257,16 +282,33 @@ export function DatabaseMaintenanceCard() {
           }
 
           const result = parsed.data;
-          const allItemsSucceeded = result.main.success && result.monitoring.success;
-          if (result.all_succeeded && allItemsSucceeded) {
+          const outcome = classifyMaintenanceOutcome(result);
+          const description = maintenanceFailureDescription(result, t);
+          if (outcome === "success") {
+            setLastNotice(null);
             toast.success(t("settings.database.maintenance_success"));
-          } else {
-            toast.warning(t("settings.database.maintenance_partial_failure"), {
-              description: maintenanceFailureDescription(result, t),
+          } else if (outcome === "deferred") {
+            const title = t("settings.database.maintenance_deferred");
+            setLastNotice({
+              kind: "deferred",
+              title,
+              description: description || t("settings.database.maintenance_deferred_hint"),
             });
+            toast.warning(title, {
+              description: description || t("settings.database.maintenance_deferred_hint"),
+            });
+          } else {
+            const title = t("settings.database.maintenance_partial_failure");
+            setLastNotice({ kind: "error", title, description });
+            toast.error(title, { description });
           }
         } catch (error) {
           const message = error instanceof Error ? error.message : String(error);
+          setLastNotice({
+            kind: "error",
+            title: t("settings.database.maintenance_error"),
+            description: message,
+          });
           toast.error(t("settings.database.maintenance_error"), {
             description: message,
           });
@@ -331,6 +373,25 @@ export function DatabaseMaintenanceCard() {
           <Text size="2" color="red" className="break-words py-3">
             {loadError}
           </Text>
+        ) : null}
+
+        {lastNotice ? (
+          <Callout.Root
+            color={lastNotice.kind === "deferred" ? "amber" : "red"}
+            size="1"
+            className="mt-2"
+          >
+            <Callout.Text>
+              <Text as="div" size="2" weight="medium">
+                {lastNotice.title}
+              </Text>
+              {lastNotice.description ? (
+                <Text as="div" size="1" className="mt-0.5 break-words">
+                  {lastNotice.description}
+                </Text>
+              ) : null}
+            </Callout.Text>
+          </Callout.Root>
         ) : null}
 
         <Flex justify="end" className="pt-3">

@@ -1256,6 +1256,8 @@
       "maintenance_description": "維護期間資料庫可能被鎖定，Komari 可能暫時無法回應。",
       "maintenance_error": "資料庫維護失敗",
       "maintenance_partial_failure": "資料庫維護已結束，但存在失敗操作",
+      "maintenance_deferred": "資料庫完全回收已順延（目前有活躍讀取，已執行被動檢查點）",
+      "maintenance_deferred_hint": "請在查詢壓力較低時重試。",
       "maintenance_success": "資料庫維護完成",
       "maintenance_title": "資料庫維護",
       "monitoring": "監控資料庫",

@@ -15,9 +15,11 @@ test("DatabaseMaintenanceCard shows cold archive and traffic evidence rows", () 
   assert.ok(card.includes("settings.database.cold_archive"), "card must display cold archive breakdown");
   assert.ok(card.includes("settings.database.traffic_evidence"), "card must display traffic evidence breakdown");
   assert.ok(card.includes("deriveColdArchiveBytes"), "card must derive cold archive bytes cleanly");
+  assert.ok(card.includes("classifyMaintenanceOutcome"), "card must distinguish deferred vacuum from hard failure");
+  assert.ok(card.includes('color={lastNotice.kind === "deferred" ? "amber" : "red"}'), "card must render deferred notice in amber, not red");
 });
 
-test("settings.database breakdown keys exist across all 5 locales", () => {
+test("settings.database breakdown and deferred keys exist across all 5 locales", () => {
   const locales = ["en", "id_ID", "ja_JP", "zh_CN", "zh_TW"];
   const keys = [
     "cold_archive",
@@ -25,6 +27,8 @@ test("settings.database breakdown keys exist across all 5 locales", () => {
     "traffic_evidence",
     "traffic_evidence_description",
     "local_total_description",
+    "maintenance_deferred",
+    "maintenance_deferred_hint",
   ];
   for (const locale of locales) {
     const json = JSON.parse(

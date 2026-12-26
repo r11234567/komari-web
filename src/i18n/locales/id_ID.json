@@ -1221,6 +1221,8 @@
       "maintenance_description": "Pemeliharaan dapat mengunci basis data dan membuat Komari tidak tersedia untuk sementara.",
       "maintenance_error": "Pemeliharaan basis data gagal",
       "maintenance_partial_failure": "Pemeliharaan basis data selesai dengan operasi yang gagal",
+      "maintenance_deferred": "Vacuum penuh basis data ditunda (ada pembacaan aktif; checkpoint pasif selesai)",
+      "maintenance_deferred_hint": "Coba lagi saat beban kueri lebih rendah.",
       "maintenance_success": "Pemeliharaan basis data selesai",
       "maintenance_title": "Pemeliharaan Basis Data",
       "monitoring": "Basis Data Pemantauan",

@@ -1221,6 +1221,8 @@
       "maintenance_description": "メンテナンス中はデータベースがロックされ、Komari が一時的に応答しない場合があります。",
       "maintenance_error": "データベースのメンテナンスに失敗しました",
       "maintenance_partial_failure": "データベースのメンテナンスは終了しましたが、失敗した操作があります",
+      "maintenance_deferred": "完全な VACUUM は延期されました（読み取り処理中のためパッシブチェックポイントを実行済み）",
+      "maintenance_deferred_hint": "クエリ負荷が低いタイミングで再試行してください。",
       "maintenance_success": "データベースのメンテナンスが完了しました",
       "maintenance_title": "データベースメンテナンス",
       "monitoring": "監視データベース",

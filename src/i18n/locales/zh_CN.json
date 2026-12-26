@@ -1592,6 +1592,8 @@
       "maintenance_description": "维护期间数据库可能被锁定，Komari 可能暂时无法响应。",
       "maintenance_error": "数据库维护失败",
       "maintenance_partial_failure": "数据库维护已结束，但存在失败操作",
+      "maintenance_deferred": "数据库完全回收已顺延（当前有活跃读取，已执行被动检查点）",
+      "maintenance_deferred_hint": "请在查询压力较低时重试。",
       "maintenance_success": "数据库维护完成",
       "maintenance_title": "数据库维护",
       "monitoring": "监控数据库",
