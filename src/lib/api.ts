@@ -23,6 +23,10 @@ export interface SettingsResponse {
   o_auth_provider: string;
   o_auth_enabled: boolean;
   custom_head: string;
+  metric_hot_window_minutes?: number;
+  metric_archive_retention_days?: number;
+  metric_archive_max_mib?: number;
+  metric_hot_budget_mib?: number;
   metric_rollup_minute_retention_minutes?: number;
   metric_rollup_five_minute_retention_minutes?: number;
   metric_rollup_hour_retention_hours?: number;

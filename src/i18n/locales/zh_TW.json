@@ -1873,6 +1873,8 @@
       "hot": "線上明細視窗",
       "hot_retention": "熱明細安全保留期",
       "archive": "明細歸檔保留期",
+      "archive_max_mib": "冷歸檔容量上限",
+      "archive_max_mib_hint": "冷歸檔容量上限支援 0（不限制）或 64–1,048,576 MiB；超出後將自動淘汰最早的歸檔分段。",
       "budget": "熱資料積壓預算",
       "minutes": "分鐘",
       "days": "天",

@@ -8,6 +8,7 @@ import { z } from "zod";
 import { getDatabaseStatus, vacuumDatabase } from "@/api/connect/maintenance";
 import SensitiveActionDialog, { type SensitiveAction } from "@/components/SensitiveActionDialog";
 import { isSudoFallbackAuthError } from "@/utils/sudoState";
+import { classifyMaintenanceOutcome, formatMaintenanceFailures } from "@/utils/databaseMaintenanceOutcome";
 import { SettingCard } from "./SettingCard";
 
 const maintenanceActionSchema = z.enum([
@@ -35,13 +36,16 @@ const maintenanceItemSchema = z.object({
   before: nullableSizeSchema,
   after: nullableSizeSchema,
   success: z.boolean(),
+  deferred: z.boolean().optional(),
   error: z.string().optional(),
   size_error: z.string().optional(),
 });
 const maintenanceResultSchema = z.object({
   all_succeeded: z.boolean(),
+  deferred: z.boolean().optional(),
   main: maintenanceItemSchema,
   monitoring: maintenanceItemSchema,
+  traffic_evidence: maintenanceItemSchema.nullable().optional(),
 });
 
 type DatabaseInfo = z.infer<typeof databaseInfoSchema>;
@@ -179,44 +183,16 @@ function MaintenanceActionRow({
   );
 }
 
-function isDeferredMaintenanceError(error?: string): boolean {
-  if (!error) return false;
-  return /vacuum deferred|active readers hold WAL snapshot/i.test(error);
-}
-
-function classifyMaintenanceOutcome(
-  result: DatabaseMaintenanceResult,
-): "success" | "deferred" | "error" {
-  const allItemsSucceeded = result.main.success && result.monitoring.success;
-  if (result.all_succeeded && allItemsSucceeded) {
-    return "success";
-  }
-  const failedItems = [result.main, result.monitoring].filter((item) => !item.success);
-  if (failedItems.every((item) => isDeferredMaintenanceError(item.error))) {
-    return "deferred";
-  }
-  return "error";
-}
-
 function maintenanceFailureDescription(
   result: DatabaseMaintenanceResult,
   t: TranslationFunction,
 ): string | undefined {
-  const failures = (
-    [
-      [t("settings.database.main"), result.main],
-      [t("settings.database.monitoring"), result.monitoring],
-    ] as const
-  )
-    .filter(([, item]) => !item.success)
-    .map(
-      ([label, item]) =>
-        `${label}: ${
-          item.error || item.size_error || t("settings.database.operation_failed")
-        }`,
-    );
-
-  return failures.length > 0 ? failures.join("; ") : undefined;
+  return formatMaintenanceFailures(result, {
+    main: t("settings.database.main"),
+    monitoring: t("settings.database.monitoring"),
+    trafficEvidence: t("settings.database.traffic_evidence"),
+    fallbackError: t("settings.database.operation_failed"),
+  });
 }
 
 export function DatabaseMaintenanceCard() {

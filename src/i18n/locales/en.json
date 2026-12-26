@@ -2273,6 +2273,8 @@
       "hot": "Raw handoff window",
       "hot_retention": "Hot SQL safety retention",
       "archive": "Raw archive retention",
+      "archive_max_mib": "Cold archive quota",
+      "archive_max_mib_hint": "Cold archive quota accepts 0 (unlimited) or 64–1,048,576 MiB. Oldest archived segments are evicted once exceeded.",
       "budget": "Hot backlog budget",
       "minutes": "minutes",
       "days": "days",
