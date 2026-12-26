@@ -3380,6 +3380,7 @@
     "command_copied": "Command copied to clipboard",
     "stalled_polled_no_status_title": "Polled, no report",
     "stalled_polled_no_status_hint": "komari-host fetched the intent (last polled {{time}}) but never reported execution status. Check host trust keys, clock skew, or run the manual command below:",
-    "remediation_refresh_hint": "After running the fix, updated Agents re-report readiness within ~15 seconds (older Agents take up to 5 minutes or restart komari-agent)."
+    "remediation_refresh_hint": "After running the fix, updated Agents re-report readiness within ~15 seconds (older Agents take up to 5 minutes or restart komari-agent).",
+    "target_legacy": "Target version 1.2.100 or older lacks panel-managed upgrade support (requires > 1.2.100 or a Snapshot tag)."
   }
 }

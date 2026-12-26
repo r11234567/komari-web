@@ -37,6 +37,7 @@ export type UpgradeTargetWarningReason =
   | "same_version"
   | "downgrade"
   | "stable_to_snapshot"
+  | "legacy_target"
   | "invalid_target";
 
 export type UpgradeTargetCheck =
@@ -117,6 +118,9 @@ export function classifyAgentUpgradeTarget(
   const targetSnap = parseSnapshotTimestamp(target);
   if (!targetSemver && targetSnap === null) {
     return { ok: false, reason: "invalid_target" };
+  }
+  if (targetSemver && isLegacySemver(target)) {
+    return { ok: false, reason: "legacy_target" };
   }
 
   const current = (currentVersion ?? "").trim();
@@ -212,6 +216,12 @@ function classifyStaticAgentUpgradeSupport(node: {
   return { supported: true };
 }
 
+function usableStableVersion(version: string | undefined): string {
+  const trimmed = (version ?? "").trim();
+  if (!trimmed || isLegacySemver(trimmed)) return "";
+  return trimmed;
+}
+
 export function recommendedTargetVersion(
   currentVersion: string | undefined,
   latestStable: string | undefined,
@@ -219,9 +229,9 @@ export function recommendedTargetVersion(
   fallback: string | undefined,
   fallbackSnapshot?: string | undefined,
 ): string {
-  const stable = (latestStable ?? "").trim();
+  const stable = usableStableVersion(latestStable);
   const snapshot = (latestSnapshot ?? "").trim();
-  const fb = (fallback ?? "").trim();
+  const fb = usableStableVersion(fallback);
   const fbSnap = (fallbackSnapshot ?? "").trim();
   const curSnap = parseSnapshotTimestamp(currentVersion ?? "");
   if (curSnap !== null) {
@@ -245,9 +255,9 @@ export function recommendedBatchTargetVersion(
   fallbackStable: string | undefined,
   fallbackSnapshot?: string | undefined,
 ): string {
-  const stable = (latestStable ?? "").trim();
+  const stable = usableStableVersion(latestStable);
   const snapshot = (latestSnapshot ?? "").trim();
-  const fbStable = (fallbackStable ?? "").trim();
+  const fbStable = usableStableVersion(fallbackStable);
   const fbSnap = (fallbackSnapshot ?? "").trim();
   let snapshotCount = 0;
   let stableCount = 0;

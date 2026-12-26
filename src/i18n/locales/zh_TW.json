@@ -2823,6 +2823,7 @@
     "command_copied": "指令已複製到剪貼簿",
     "stalled_polled_no_status_title": "已拉取無回報",
     "stalled_polled_no_status_hint": "komari-host 已拉取升級指令（最近拉取：{{time}}），但未上報執行狀態。請檢查主機信任金鑰、系統時間偏差，或執行下方指令手動排查：",
-    "remediation_refresh_hint": "執行修復後，新版 Agent 約 15 秒內會自動重新回報就緒狀態（舊版需等待最長 5 分鐘或手動重啟 komari-agent）。"
+    "remediation_refresh_hint": "執行修復後，新版 Agent 約 15 秒內會自動重新回報就緒狀態（舊版需等待最長 5 分鐘或手動重啟 komari-agent）。",
+    "target_legacy": "目標版本 1.2.100 及更早版本不支援面板自動升級（需要 > 1.2.100 或 Snapshot 標籤）。"
   }
 }

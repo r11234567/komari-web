@@ -60,6 +60,8 @@ test("classifyAgentUpgradeTarget validates semver, snapshot, and invalid targets
   assert.deepEqual(classifyAgentUpgradeTarget("1.2.101", "latest"), { ok: false, reason: "invalid_target" });
   assert.deepEqual(classifyAgentUpgradeTarget("1.2.101", "v1..2"), { ok: false, reason: "invalid_target" });
   assert.deepEqual(classifyAgentUpgradeTarget("1.2.101", "dev-abc123"), { ok: false, reason: "invalid_target" });
+  assert.deepEqual(classifyAgentUpgradeTarget("Snapshot-2612251144", "1.2.100"), { ok: false, reason: "legacy_target" });
+  assert.deepEqual(classifyAgentUpgradeTarget("Snapshot-2612251144", "v1.2.98"), { ok: false, reason: "legacy_target" });
 });
 
 test("classifyAgentUpgradeSupport honors observed backend readiness matrix", () => {
@@ -125,12 +127,24 @@ test("recommendedTargetVersion picks snapshot vs stable intelligently", () => {
     "1.2.105",
   );
   assert.equal(
-    recommendedTargetVersion("1.2.101", "", "Snapshot-2612261200", "1.2.100"),
-    "1.2.100",
+    recommendedTargetVersion("1.2.101", "", "Snapshot-2612261200", "1.2.102"),
+    "1.2.102",
   );
   assert.equal(
     recommendedTargetVersion("Snapshot-2612230953", "1.2.105", "", "1.2.100", "Snapshot-2612261200"),
     "Snapshot-2612261200",
+  );
+  assert.equal(
+    recommendedTargetVersion("Snapshot-2612251144", "1.2.100", "Snapshot-2612260428", "1.2.100"),
+    "Snapshot-2612260428",
+  );
+  assert.equal(
+    recommendedTargetVersion("Snapshot-2612260428", "1.2.100", "Snapshot-2612260428", "1.2.100"),
+    "Snapshot-2612260428",
+  );
+  assert.equal(
+    recommendedTargetVersion("1.2.101", "1.2.100", "Snapshot-2612260428", "1.2.100"),
+    "",
   );
 });
 
