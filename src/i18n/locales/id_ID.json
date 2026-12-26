@@ -1206,7 +1206,11 @@
       "invalid_response": "Server mengembalikan informasi basis data yang tidak valid",
       "load_error": "Gagal memuat informasi basis data",
       "local_total": "Total Basis Data Lokal",
-      "local_total_description": "Total basis data utama, basis data pemantauan lokal, dan arsip dingin",
+      "local_total_description": "Total basis data utama, basis data pemantauan lokal, arsip dingin, dan bukti lalu lintas",
+      "cold_archive": "Arsip dingin",
+      "cold_archive_description": "File telemetri terkompresi tidak berubah di bawah telemetry/",
+      "traffic_evidence": "Basis data bukti lalu lintas",
+      "traffic_evidence_description": "SQLite lokal untuk ringkasan per jam dan bukti insiden lalu lintas",
       "locations": {
         "external": "Eksternal",
         "local": "Lokal"
@@ -1217,6 +1221,8 @@
       "maintenance_description": "Pemeliharaan dapat mengunci basis data dan membuat Komari tidak tersedia untuk sementara.",
       "maintenance_error": "Pemeliharaan basis data gagal",
       "maintenance_partial_failure": "Pemeliharaan basis data selesai dengan operasi yang gagal",
+      "maintenance_deferred": "Vacuum penuh basis data ditunda (ada pembacaan aktif; checkpoint pasif selesai)",
+      "maintenance_deferred_hint": "Coba lagi saat beban kueri lebih rendah.",
       "maintenance_success": "Pemeliharaan basis data selesai",
       "maintenance_title": "Pemeliharaan Basis Data",
       "monitoring": "Basis Data Pemantauan",

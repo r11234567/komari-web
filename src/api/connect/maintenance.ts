@@ -199,6 +199,7 @@ export interface DatabaseStatus {
   size: number;
   main: DatabaseStoreStatus;
   monitoring: DatabaseStoreStatus;
+  traffic_evidence_bytes: number | null;
   local_total: number | null;
 }
 
@@ -239,6 +240,10 @@ export async function getDatabaseStatus(signal?: AbortSignal): Promise<DatabaseS
     size: status ? byteCount(status.totalBytes) : 0,
     main: storeStatus(status?.main),
     monitoring: storeStatus(status?.monitoring),
+    traffic_evidence_bytes:
+      response.trafficMonitoringStorage === undefined
+        ? null
+        : byteCount(response.trafficMonitoringStorage.bytes),
     local_total: status?.localTotalBytes === undefined ? null : byteCount(status.localTotalBytes),
   };
 }
