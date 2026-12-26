@@ -25,6 +25,7 @@ const databaseInfoSchema = z.object({
 const databaseOverviewSchema = z.object({
   main: databaseInfoSchema,
   monitoring: databaseInfoSchema,
+  traffic_evidence_bytes: nullableSizeSchema.optional(),
   local_total: nullableSizeSchema,
 });
 const maintenanceItemSchema = z.object({
@@ -85,6 +86,45 @@ function DatabaseSummaryRow({ label, info }: { label: string; info: DatabaseInfo
       </Text>
     </div>
   );
+}
+
+function StorageBreakdownRow({
+  label,
+  description,
+  size,
+}: {
+  label: string;
+  description: string;
+  size: number;
+}) {
+  return (
+    <div className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 gap-y-1 border-b border-[var(--gray-a5)] py-3">
+      <div className="min-w-0">
+        <Text as="div" size="2" weight="medium">
+          {label}
+        </Text>
+        <Text as="div" size="1" color="gray">
+          {description}
+        </Text>
+      </div>
+      <Text size="2" weight="medium" className="whitespace-nowrap">
+        {formatBytes(size)}
+      </Text>
+    </div>
+  );
+}
+
+function deriveColdArchiveBytes(overview: DatabaseOverview): number | null {
+  if (overview.local_total === null) return null;
+  const localMain = overview.main.location === "local" ? (overview.main.size ?? 0) : 0;
+  const localMonitoring =
+    overview.monitoring.location === "local" ? (overview.monitoring.size ?? 0) : 0;
+  const knownStores = localMain + localMonitoring;
+  const evidence = overview.traffic_evidence_bytes ?? 0;
+  if (overview.traffic_evidence_bytes != null && knownStores + evidence <= overview.local_total) {
+    return overview.local_total - knownStores - evidence;
+  }
+  return Math.max(0, overview.local_total - knownStores);
 }
 
 function LocalDatabaseTotalRow({ size }: { size: number }) {
@@ -240,6 +280,11 @@ export function DatabaseMaintenanceCard() {
 
   const actionDisabled = loading || maintaining;
 
+  const coldArchiveBytes = React.useMemo(
+    () => (overview ? deriveColdArchiveBytes(overview) : null),
+    [overview],
+  );
+
   return (
     <SettingCard
       title={t("settings.database.maintenance_title")}
@@ -257,6 +302,21 @@ export function DatabaseMaintenanceCard() {
               label={t("settings.database.monitoring")}
               info={overview.monitoring}
             />
+            {coldArchiveBytes !== null && coldArchiveBytes > 0 ? (
+              <StorageBreakdownRow
+                label={t("settings.database.cold_archive")}
+                description={t("settings.database.cold_archive_description")}
+                size={coldArchiveBytes}
+              />
+            ) : null}
+            {overview.traffic_evidence_bytes !== null &&
+            overview.traffic_evidence_bytes !== undefined ? (
+              <StorageBreakdownRow
+                label={t("settings.database.traffic_evidence")}
+                description={t("settings.database.traffic_evidence_description")}
+                size={overview.traffic_evidence_bytes}
+              />
+            ) : null}
             {overview.local_total !== null ? (
               <LocalDatabaseTotalRow size={overview.local_total} />
             ) : null}

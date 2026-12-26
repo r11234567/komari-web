@@ -1241,7 +1241,11 @@
       "invalid_response": "伺服器返回了無效的資料庫資訊",
       "load_error": "讀取資料庫資訊失敗",
       "local_total": "本機資料庫合計",
-      "local_total_description": "主資料庫、本機監控資料庫與冷封存的總佔用",
+      "local_total_description": "主資料庫、本機監控資料庫、冷封存與流量取證庫的總佔用",
+      "cold_archive": "冷封存",
+      "cold_archive_description": "telemetry/ 目錄下的不可變壓縮遙測封存檔",
+      "traffic_evidence": "流量取證資料庫",
+      "traffic_evidence_description": "用於保存小時彙總與異常證據的本機 SQLite 庫",
       "locations": {
         "external": "外部",
         "local": "本機"

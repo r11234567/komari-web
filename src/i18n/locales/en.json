@@ -1577,7 +1577,11 @@
       "invalid_response": "The server returned invalid database information",
       "load_error": "Failed to load database information",
       "local_total": "Local Database Total",
-      "local_total_description": "Main database, local monitoring database, and cold archives",
+      "local_total_description": "Main database, local monitoring database, cold archives, and traffic evidence store",
+      "cold_archive": "Cold archives",
+      "cold_archive_description": "Immutable compressed telemetry files under telemetry/",
+      "traffic_evidence": "Traffic evidence database",
+      "traffic_evidence_description": "Local SQLite store for hourly and incident traffic evidence",
       "locations": {
         "external": "External",
         "local": "Local"

@@ -1206,7 +1206,11 @@
       "invalid_response": "サーバーから無効なデータベース情報が返されました",
       "load_error": "データベース情報の読み込みに失敗しました",
       "local_total": "ローカルデータベース合計",
-      "local_total_description": "メインデータベース、ローカルの監視データベース、コールドアーカイブの合計",
+      "local_total_description": "メインデータベース、ローカル監視データベース、コールドアーカイブ、トラフィック証跡DBの合計",
+      "cold_archive": "コールドアーカイブ",
+      "cold_archive_description": "telemetry/ 配下の圧縮済み不変テレメトリファイル",
+      "traffic_evidence": "トラフィック証跡データベース",
+      "traffic_evidence_description": "時間別集計と異常証跡を保存するローカル SQLite DB",
       "locations": {
         "external": "外部",
         "local": "ローカル"

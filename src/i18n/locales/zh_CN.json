@@ -1577,7 +1577,11 @@
       "invalid_response": "服务端返回了无效的数据库信息",
       "load_error": "读取数据库信息失败",
       "local_total": "本机数据库合计",
-      "local_total_description": "主数据库、本机监控数据库和冷归档的合计占用",
+      "local_total_description": "主数据库、本机监控数据库、冷归档和流量取证库的合计占用",
+      "cold_archive": "冷归档",
+      "cold_archive_description": "telemetry/ 目录下的不可变压缩遥测归档文件",
+      "traffic_evidence": "流量取证数据库",
+      "traffic_evidence_description": "用于保存小时汇总与异常证据的本地 SQLite 库",
       "locations": {
         "external": "外部",
         "local": "本机"
