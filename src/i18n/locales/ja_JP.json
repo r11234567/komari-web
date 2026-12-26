@@ -2771,6 +2771,9 @@
     "stalled_title": "ポーリング停止",
     "stalled_hint": "発行から 5 分以上経過しても komari-host からの取得または応答がありません。タイマーを確認するか、以下のコマンドを手動実行してください：",
     "copy_command": "コピー",
-    "command_copied": "コマンドをクリップボードにコピーしました"
+    "command_copied": "コマンドをクリップボードにコピーしました",
+    "stalled_polled_no_status_title": "取得済み・応答なし",
+    "stalled_polled_no_status_hint": "komari-host は指示を取得しました（最終取得: {{time}}）が、実行ステータスが返っていません。ホスト信頼鍵や時刻ずれを確認するか、以下のコマンドを手動実行してください：",
+    "remediation_refresh_hint": "修復後、新しい Agent は約 15 秒以内に準備状態を自動再報告します（旧版は最大 5 分待ち、または komari-agent を再起動してください）。"
   }
 }

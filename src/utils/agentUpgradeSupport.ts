@@ -217,19 +217,53 @@ export function recommendedTargetVersion(
   latestStable: string | undefined,
   latestSnapshot: string | undefined,
   fallback: string | undefined,
+  fallbackSnapshot?: string | undefined,
 ): string {
   const stable = (latestStable ?? "").trim();
   const snapshot = (latestSnapshot ?? "").trim();
   const fb = (fallback ?? "").trim();
+  const fbSnap = (fallbackSnapshot ?? "").trim();
   const curSnap = parseSnapshotTimestamp(currentVersion ?? "");
   if (curSnap !== null) {
     const snapTs = parseSnapshotTimestamp(snapshot);
     if (snapTs !== null && snapTs > curSnap) {
       return snapshot;
     }
-    return stable || snapshot || fb;
+    const fbSnapTs = parseSnapshotTimestamp(fbSnap);
+    if (fbSnapTs !== null && fbSnapTs > curSnap) {
+      return fbSnap;
+    }
+    return stable || snapshot || fb || fbSnap;
   }
   return stable || fb;
+}
+
+export function recommendedBatchTargetVersion(
+  nodes: Array<{ version?: string }>,
+  latestStable: string | undefined,
+  latestSnapshot: string | undefined,
+  fallbackStable: string | undefined,
+  fallbackSnapshot?: string | undefined,
+): string {
+  const stable = (latestStable ?? "").trim();
+  const snapshot = (latestSnapshot ?? "").trim();
+  const fbStable = (fallbackStable ?? "").trim();
+  const fbSnap = (fallbackSnapshot ?? "").trim();
+  let snapshotCount = 0;
+  let stableCount = 0;
+  for (const node of nodes) {
+    const ver = (node.version ?? "").trim();
+    if (!ver) continue;
+    if (parseSnapshotTimestamp(ver) !== null) {
+      snapshotCount++;
+    } else if (parseSemver(ver) !== null) {
+      stableCount++;
+    }
+  }
+  if (snapshotCount > 0 && stableCount === 0) {
+    return snapshot || fbSnap || stable || fbStable;
+  }
+  return stable || fbStable;
 }
 
 export function buildManualUpgradeCommand(

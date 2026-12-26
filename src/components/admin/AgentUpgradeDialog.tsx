@@ -7,6 +7,7 @@ import {
   buildManualUpgradeCommand,
   classifyAgentUpgradeSupport,
   classifyAgentUpgradeTarget,
+  recommendedBatchTargetVersion,
   recommendedTargetVersion,
   type NodeUpgradeReadiness,
   type UpgradeTargetWarningReason,
@@ -22,6 +23,7 @@ type UpgradeIntent = {
   algorithm?: string;
   last_polled_at?: string;
   poll_stalled?: boolean;
+  poll_stall_reason?: "never_polled" | "polled_no_status" | string;
 };
 
 type UpgradeStatus = {
@@ -40,6 +42,7 @@ type UpgradeListResponse = {
   latest_snapshot_version?: string;
   latest_source?: "github" | "cache" | "fallback" | "unavailable";
   fallback_version?: string;
+  fallback_snapshot_version?: string;
   latest_checked_at?: string;
   readiness?: Record<string, NodeUpgradeReadiness>;
 };
@@ -222,6 +225,7 @@ export function AgentUpgradeDialog({
   const latestSnapshotVersion = data?.latest_snapshot_version ?? "";
   const latestSource = data?.latest_source ?? "";
   const fallbackVersion = data?.fallback_version ?? "";
+  const fallbackSnapshotVersion = data?.fallback_snapshot_version ?? "";
   const targetCheck = React.useMemo(
     () => classifyAgentUpgradeTarget(currentVersion, targetVersion),
     [currentVersion, targetVersion],
@@ -242,9 +246,10 @@ export function AgentUpgradeDialog({
       latestVersion,
       latestSnapshotVersion,
       fallbackVersion,
+      fallbackSnapshotVersion,
     );
     setTargetVersion((current) => current || pending?.target_version || recommended);
-  }, [open, data, currentVersion, pending?.target_version, latestVersion, latestSnapshotVersion, fallbackVersion]);
+  }, [open, data, currentVersion, pending?.target_version, latestVersion, latestSnapshotVersion, fallbackVersion, fallbackSnapshotVersion]);
 
   const schedule = async () => {
     const version = targetVersion.trim();
@@ -343,11 +348,21 @@ export function AgentUpgradeDialog({
               <Callout.Text>
                 <div>{unsupportedLabel(support.reason, t)}</div>
                 {needsTimerRemediation(support.reason) && (
-                  <CopyableCommand
-                    command={enableTimerCommand}
-                    copyLabel={t("agent_upgrade.copy_command")}
-                    copiedMessage={t("agent_upgrade.command_copied")}
-                  />
+                  <>
+                    <CopyableCommand
+                      command={enableTimerCommand}
+                      copyLabel={t("agent_upgrade.copy_command")}
+                      copiedMessage={t("agent_upgrade.command_copied")}
+                    />
+                    <Text as="p" size="1" color="gray" className="mt-1">
+                      {t("agent_upgrade.remediation_refresh_hint")}
+                    </Text>
+                  </>
+                )}
+                {support.reason === "missing_trust" && (
+                  <Text as="p" size="1" color="gray" className="mt-1">
+                    {t("agent_upgrade.remediation_refresh_hint")}
+                  </Text>
                 )}
               </Callout.Text>
             </Callout.Root>
@@ -369,6 +384,17 @@ export function AgentUpgradeDialog({
                     onClick={() => setTargetVersion(fallbackVersion)}
                   >
                     {t("agent_upgrade.use_fallback", { version: fallbackVersion })}
+                  </Button>
+                ) : null}
+                {fallbackSnapshotVersion && fallbackSnapshotVersion !== fallbackVersion ? (
+                  <Button
+                    size="1"
+                    variant="soft"
+                    color="purple"
+                    className="ml-2"
+                    onClick={() => setTargetVersion(fallbackSnapshotVersion)}
+                  >
+                    {t("agent_upgrade.use_fallback", { version: fallbackSnapshotVersion })}
                   </Button>
                 ) : null}
               </Callout.Text>
@@ -408,7 +434,9 @@ export function AgentUpgradeDialog({
               <Callout.Text>
                 <Flex align="center" gap="2" wrap="wrap">
                   <Badge color="amber" variant="soft">
-                    {t("agent_upgrade.stalled_title")}
+                    {pending.poll_stall_reason === "polled_no_status"
+                      ? t("agent_upgrade.stalled_polled_no_status_title")
+                      : t("agent_upgrade.stalled_title")}
                   </Badge>
                   <Text size="2">{pending.target_version}</Text>
                   {pending.issued_at && (
@@ -418,7 +446,13 @@ export function AgentUpgradeDialog({
                   )}
                 </Flex>
                 <Text as="p" size="1" className="mt-1">
-                  {t("agent_upgrade.stalled_hint")}
+                  {pending.poll_stall_reason === "polled_no_status"
+                    ? t("agent_upgrade.stalled_polled_no_status_hint", {
+                        time: pending.last_polled_at
+                          ? new Date(pending.last_polled_at).toLocaleString()
+                          : "-",
+                      })
+                    : t("agent_upgrade.stalled_hint")}
                 </Text>
                 <CopyableCommand
                   command={manualSyncCommand}
@@ -559,11 +593,19 @@ export function BatchAgentUpgradeDialog({
   const latestSnapshotVersion = data?.latest_snapshot_version ?? "";
   const latestSource = data?.latest_source ?? "";
   const fallbackVersion = data?.fallback_version ?? "";
+  const fallbackSnapshotVersion = data?.fallback_snapshot_version ?? "";
 
   React.useEffect(() => {
     if (!open || !data) return;
-    setTargetVersion((current) => current || latestVersion || latestSnapshotVersion || fallbackVersion);
-  }, [open, data, latestVersion, latestSnapshotVersion, fallbackVersion]);
+    const recommended = recommendedBatchTargetVersion(
+      eligible,
+      latestVersion,
+      latestSnapshotVersion,
+      fallbackVersion,
+      fallbackSnapshotVersion,
+    );
+    setTargetVersion((current) => current || recommended);
+  }, [open, data, eligible, latestVersion, latestSnapshotVersion, fallbackVersion, fallbackSnapshotVersion]);
 
   const scheduleBatch = async () => {
     const version = targetVersion.trim();
@@ -663,6 +705,17 @@ export function BatchAgentUpgradeDialog({
                     {t("agent_upgrade.use_fallback", { version: fallbackVersion })}
                   </Button>
                 ) : null}
+                {fallbackSnapshotVersion && fallbackSnapshotVersion !== fallbackVersion ? (
+                  <Button
+                    size="1"
+                    variant="soft"
+                    color="purple"
+                    className="ml-2"
+                    onClick={() => setTargetVersion(fallbackSnapshotVersion)}
+                  >
+                    {t("agent_upgrade.use_fallback", { version: fallbackSnapshotVersion })}
+                  </Button>
+                ) : null}
               </Callout.Text>
             </Callout.Root>
           )}
@@ -674,11 +727,21 @@ export function BatchAgentUpgradeDialog({
                     <div key={node.uuid}>
                       <strong>{node.name || node.uuid}</strong>: {unsupportedLabel(support.reason, t)}
                       {needsTimerRemediation(support.reason) && (
-                        <CopyableCommand
-                          command={buildManualUpgradeCommand("enable_timer", readiness?.service_manifest, readiness?.service_name)}
-                          copyLabel={t("agent_upgrade.copy_command")}
-                          copiedMessage={t("agent_upgrade.command_copied")}
-                        />
+                        <>
+                          <CopyableCommand
+                            command={buildManualUpgradeCommand("enable_timer", readiness?.service_manifest, readiness?.service_name)}
+                            copyLabel={t("agent_upgrade.copy_command")}
+                            copiedMessage={t("agent_upgrade.command_copied")}
+                          />
+                          <Text as="p" size="1" color="gray" className="mt-0.5">
+                            {t("agent_upgrade.remediation_refresh_hint")}
+                          </Text>
+                        </>
+                      )}
+                      {support.reason === "missing_trust" && (
+                        <Text as="p" size="1" color="gray" className="mt-0.5">
+                          {t("agent_upgrade.remediation_refresh_hint")}
+                        </Text>
                       )}
                     </div>
                   ))}
@@ -723,7 +786,9 @@ export function BatchAgentUpgradeDialog({
                         </Badge>
                       ) : pending?.poll_stalled ? (
                         <Badge color="amber" variant="soft">
-                          {t("agent_upgrade.stalled_title")}
+                          {pending.poll_stall_reason === "polled_no_status"
+                            ? t("agent_upgrade.stalled_polled_no_status_title")
+                            : t("agent_upgrade.stalled_title")}
                         </Badge>
                       ) : (
                         <Badge color="blue" variant="soft">
@@ -734,7 +799,13 @@ export function BatchAgentUpgradeDialog({
                         {status
                           ? status.message || status.target_version
                           : pending?.poll_stalled
-                            ? t("agent_upgrade.stalled_hint")
+                            ? pending.poll_stall_reason === "polled_no_status"
+                              ? t("agent_upgrade.stalled_polled_no_status_hint", {
+                                  time: pending.last_polled_at
+                                    ? new Date(pending.last_polled_at).toLocaleString()
+                                    : "-",
+                                })
+                              : t("agent_upgrade.stalled_hint")
                             : t("agent_upgrade.waiting_short")}
                       </Text>
                       {!status && pending ? (

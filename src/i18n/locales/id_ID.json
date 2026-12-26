@@ -2771,6 +2771,9 @@
     "stalled_title": "Polling terhenti",
     "stalled_hint": "Diterbitkan lebih dari 5 menit lalu tanpa polling atau laporan dari komari-host. Periksa timer di host atau jalankan perintah manual di bawah:",
     "copy_command": "Salin",
-    "command_copied": "Perintah disalin ke papan klip"
+    "command_copied": "Perintah disalin ke papan klip",
+    "stalled_polled_no_status_title": "Sudah diambil, tanpa laporan",
+    "stalled_polled_no_status_hint": "komari-host telah mengambil instruksi (terakhir {{time}}) tetapi belum melaporkan status eksekusi. Periksa kunci kepercayaan host, selisih waktu, atau jalankan perintah manual di bawah:",
+    "remediation_refresh_hint": "Setelah diperbaiki, Agent versi baru akan melaporkan ulang kesiapan dalam ~15 detik (versi lama hingga 5 menit atau restart komari-agent)."
   }
 }
