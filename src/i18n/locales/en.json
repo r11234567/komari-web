@@ -3364,6 +3364,19 @@
     "target_invalid": "Enter an exact release tag (e.g. 1.2.101) or Snapshot tag (e.g. Snapshot-2612231230).",
     "target_snapshot_note": "Snapshot-to-Snapshot upgrades are only allowed monotonically by timestamp; older builds require an updated komari-host.",
     "batch_incompatible": "Skipping {{count}} node(s) incompatible with the target version:",
-    "batch_status_title": "Node upgrade statuses"
+    "batch_status_title": "Node upgrade statuses",
+    "latest_snapshot_version": "Latest snapshot",
+    "unsupported_offline": "Unsupported: node is currently offline and cannot be scheduled for upgrade.",
+    "unsupported_missing_manifest": "Unsupported: service manifest was not found on this node.",
+    "unsupported_missing_host_tool": "Unsupported: komari-host binary is missing or not executable.",
+    "unsupported_missing_trust": "Unsupported: host trust file is missing. Run installer without --install-metrics-only or configure host trust first.",
+    "unsupported_missing_timer": "Unsupported: automatic upgrade timer (komari-trust-renew) is not installed on this node.",
+    "unsupported_timer_inactive": "Unsupported: automatic upgrade timer (komari-trust-renew) is installed but inactive.",
+    "unsupported_non_systemd": "Unsupported: panel-triggered upgrades require systemd.",
+    "readiness_unobserved": "This node has not reported upgrade readiness yet (older Agent build). Scheduling may fail if host trust or timer is missing.",
+    "stalled_title": "Poll stalled",
+    "stalled_hint": "Issued over 5 minutes ago with no poll or status report from komari-host. Check the timer on the host or run the manual command below:",
+    "copy_command": "Copy",
+    "command_copied": "Command copied to clipboard"
   }
 }

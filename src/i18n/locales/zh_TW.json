@@ -2807,6 +2807,19 @@
     "target_invalid": "請輸入精確的正式發布標籤（如 1.2.101）或 Snapshot 標籤（如 Snapshot-2612231230）。",
     "target_snapshot_note": "Snapshot 之間僅允許依時間戳單調升級；較舊版本需要較新的 komari-host 才能支援。",
     "batch_incompatible": "以下 {{count}} 台節點與目標版本不相容，將會跳過：",
-    "batch_status_title": "節點目前升級狀態"
+    "batch_status_title": "節點目前升級狀態",
+    "latest_snapshot_version": "最新快照",
+    "unsupported_offline": "不支援：節點目前離線，無法下發升級。",
+    "unsupported_missing_manifest": "不支援：節點未找到服務清單（service manifest）。",
+    "unsupported_missing_host_tool": "不支援：節點缺少 komari-host 執行檔。",
+    "unsupported_missing_trust": "不支援：節點缺少主機信任檔（trust.json），請重新執行安裝腳本（勿加 --install-metrics-only）或先完成信任設定。",
+    "unsupported_missing_timer": "不支援：節點未安裝自動升級計時器（komari-trust-renew）。",
+    "unsupported_timer_inactive": "不支援：節點自動升級計時器（komari-trust-renew）已安裝但未啟用/執行。",
+    "unsupported_non_systemd": "不支援：面板自動升級需要 systemd。",
+    "readiness_unobserved": "此節點尚未回報升級就緒狀態（可能是舊版 Agent），若缺少信任檔或計時器，下發後可能無法自動執行。",
+    "stalled_title": "輪詢停滯",
+    "stalled_hint": "已下發超過 5 分鐘，仍未收到 komari-host 拉取或狀態回報。請檢查節點計時器，或執行下方指令手動觸發：",
+    "copy_command": "複製",
+    "command_copied": "指令已複製到剪貼簿"
   }
 }

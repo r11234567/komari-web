@@ -3358,6 +3358,19 @@
     "target_invalid": "请输入精确的正式发布标签（如 1.2.101）或 Snapshot 标签（如 Snapshot-2612231230）。",
     "target_snapshot_note": "Snapshot 之间仅允许按时间戳单调升级；较旧版本需要更新的 komari-host 才能支持。",
     "batch_incompatible": "以下 {{count}} 台节点与目标版本不兼容，将被跳过：",
-    "batch_status_title": "节点当前升级状态"
+    "batch_status_title": "节点当前升级状态",
+    "latest_snapshot_version": "最新快照",
+    "unsupported_offline": "不支持：节点当前离线，无法下发升级。",
+    "unsupported_missing_manifest": "不支持：节点未找到服务清单（service manifest）。",
+    "unsupported_missing_host_tool": "不支持：节点缺少 komari-host 可执行文件。",
+    "unsupported_missing_trust": "不支持：节点缺少宿主信任文件（trust.json），请重新运行安装脚本（勿加 --install-metrics-only）或先完成信任配置。",
+    "unsupported_missing_timer": "不支持：节点未安装自动升级定时器（komari-trust-renew）。",
+    "unsupported_timer_inactive": "不支持：节点自动升级定时器（komari-trust-renew）已安装但未启用/运行。",
+    "unsupported_non_systemd": "不支持：面板自动升级依赖 systemd。",
+    "readiness_unobserved": "该节点尚未上报升级就绪状态（可能是旧版 Agent），若缺少信任文件或定时器，下发后可能无法自动执行。",
+    "stalled_title": "轮询停滞",
+    "stalled_hint": "已下发超过 5 分钟，仍未收到 komari-host 拉取或状态回报。请检查节点定时器，或执行下方命令手动触发：",
+    "copy_command": "复制",
+    "command_copied": "命令已复制到剪贴板"
   }
 }

@@ -2758,6 +2758,19 @@
     "target_invalid": "正確なリリースタグ（例: 1.2.101）または Snapshot タグ（例: Snapshot-2612231230）を入力してください。",
     "target_snapshot_note": "Snapshot 同士の更新はタイムスタンプの昇順のみ許可されます（古いビルドでは新しい komari-host が必要です）。",
     "batch_incompatible": "対象バージョンと非互換のためスキップする {{count}} 台:",
-    "batch_status_title": "ノードの更新状態"
+    "batch_status_title": "ノードの更新状態",
+    "latest_snapshot_version": "最新スナップショット",
+    "unsupported_offline": "非対応：ノードがオフラインのためアップグレードを指示できません。",
+    "unsupported_missing_manifest": "非対応：このノードにサービスマニフェストが見つかりません。",
+    "unsupported_missing_host_tool": "非対応：komari-host 実行ファイルが見つからないか実行権限がありません。",
+    "unsupported_missing_trust": "非対応：ホスト信頼ファイル（trust.json）がありません。--install-metrics-only を付けずにインストーラーを実行するか、先に設定してください。",
+    "unsupported_missing_timer": "非対応：自動アップグレードタイマー（komari-trust-renew）がインストールされていません。",
+    "unsupported_timer_inactive": "非対応：自動アップグレードタイマー（komari-trust-renew）はインストール済みですが非アクティブです。",
+    "unsupported_non_systemd": "非対応：パネルからの自動アップグレードには systemd が必要です。",
+    "readiness_unobserved": "このノードはまだアップグレード準備状態を報告していません（旧バージョン）。信頼ファイルやタイマーがない場合、実行できないことがあります。",
+    "stalled_title": "ポーリング停止",
+    "stalled_hint": "発行から 5 分以上経過しても komari-host からの取得または応答がありません。タイマーを確認するか、以下のコマンドを手動実行してください：",
+    "copy_command": "コピー",
+    "command_copied": "コマンドをクリップボードにコピーしました"
   }
 }

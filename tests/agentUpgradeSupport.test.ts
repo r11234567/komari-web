@@ -2,8 +2,10 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import {
+  buildManualUpgradeCommand,
   classifyAgentUpgradeSupport,
   classifyAgentUpgradeTarget,
+  recommendedTargetVersion,
 } from "../src/utils/agentUpgradeSupport.ts";
 
 test("classifyAgentUpgradeSupport filters unsupported platforms, containers, and legacy versions", () => {
@@ -57,6 +59,89 @@ test("classifyAgentUpgradeTarget validates semver, snapshot, and invalid targets
   assert.deepEqual(classifyAgentUpgradeTarget("1.2.101", "latest"), { ok: false, reason: "invalid_target" });
   assert.deepEqual(classifyAgentUpgradeTarget("1.2.101", "v1..2"), { ok: false, reason: "invalid_target" });
   assert.deepEqual(classifyAgentUpgradeTarget("1.2.101", "dev-abc123"), { ok: false, reason: "invalid_target" });
+});
+
+test("classifyAgentUpgradeSupport honors observed backend readiness matrix", () => {
+  const baseNode = { os: "Debian GNU/Linux 12", version: "1.2.101", virtualization: "kvm" };
+  const baseReadiness = {
+    ready: true,
+    reason: "ok",
+    online: true,
+    host_tool_present: true,
+    trust_configured: true,
+    timer_installed: true,
+    timer_active: true,
+    observed: true,
+  };
+
+  assert.deepEqual(classifyAgentUpgradeSupport(baseNode, baseReadiness), { supported: true });
+  assert.deepEqual(
+    classifyAgentUpgradeSupport(baseNode, { ...baseReadiness, online: false, ready: false, reason: "offline" }),
+    { supported: false, reason: "offline" },
+  );
+  for (const reason of [
+    "missing_manifest",
+    "missing_host_tool",
+    "missing_trust",
+    "missing_timer",
+    "timer_inactive",
+    "non_systemd",
+    "container",
+  ] as const) {
+    assert.deepEqual(
+      classifyAgentUpgradeSupport(baseNode, { ...baseReadiness, ready: false, reason }),
+      { supported: false, reason },
+    );
+  }
+  assert.deepEqual(
+    classifyAgentUpgradeSupport(
+      { os: "Windows Server 2022", version: "1.2.101" },
+      { ...baseReadiness, ready: false, reason: "unknown_future_reason", observed: false },
+    ),
+    { supported: false, reason: "non_linux" },
+  );
+  assert.deepEqual(
+    classifyAgentUpgradeSupport(baseNode, { ...baseReadiness, ready: true, reason: "unobserved", observed: false }),
+    { supported: true },
+  );
+});
+
+test("recommendedTargetVersion picks snapshot vs stable intelligently", () => {
+  assert.equal(
+    recommendedTargetVersion("Snapshot-2612230953", "1.2.105", "Snapshot-2612261200", "1.2.100"),
+    "Snapshot-2612261200",
+  );
+  assert.equal(
+    recommendedTargetVersion("Snapshot-2612261200", "1.2.105", "Snapshot-2612261200", "1.2.100"),
+    "1.2.105",
+  );
+  assert.equal(
+    recommendedTargetVersion("Snapshot-2612261200", "", "Snapshot-2612250900", "1.2.100"),
+    "Snapshot-2612250900",
+  );
+  assert.equal(
+    recommendedTargetVersion("1.2.101", "1.2.105", "Snapshot-2612261200", "1.2.100"),
+    "1.2.105",
+  );
+  assert.equal(
+    recommendedTargetVersion("1.2.101", "", "Snapshot-2612261200", "1.2.100"),
+    "1.2.100",
+  );
+});
+
+test("buildManualUpgradeCommand resolves manifest, serviceName, and default fallbacks", () => {
+  assert.equal(
+    buildManualUpgradeCommand("sync", "/etc/komari/services/custom.json", "ignored"),
+    "sudo komari-host sync-panel-upgrade --manifest /etc/komari/services/custom.json",
+  );
+  assert.equal(
+    buildManualUpgradeCommand("enable_timer", undefined, "komari-edge"),
+    "sudo komari-host renew-panel-trust --manifest /etc/komari/services/komari-edge.json --enable-timer",
+  );
+  assert.equal(
+    buildManualUpgradeCommand("sync"),
+    "sudo komari-host sync-panel-upgrade --manifest /etc/komari/services/komari-agent.json",
+  );
 });
 
 test("agent_upgrade translations exist with matching placeholders in all 5 locales", () => {

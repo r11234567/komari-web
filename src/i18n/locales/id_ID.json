@@ -2758,6 +2758,19 @@
     "target_invalid": "Masukkan tag rilis yang tepat (mis. 1.2.101) atau tag Snapshot (mis. Snapshot-2612231230).",
     "target_snapshot_note": "Peningkatan antar-Snapshot hanya diizinkan secara monoton berdasarkan stempel waktu; build lama memerlukan komari-host terbaru.",
     "batch_incompatible": "Melewati {{count}} node yang tidak kompatibel dengan versi target:",
-    "batch_status_title": "Status peningkatan node"
+    "batch_status_title": "Status peningkatan node",
+    "latest_snapshot_version": "Snapshot terbaru",
+    "unsupported_offline": "Tidak didukung: node sedang offline dan tidak dapat dijadwalkan untuk peningkatan.",
+    "unsupported_missing_manifest": "Tidak didukung: manifes layanan tidak ditemukan pada node ini.",
+    "unsupported_missing_host_tool": "Tidak didukung: biner komari-host tidak ada atau tidak dapat dieksekusi.",
+    "unsupported_missing_trust": "Tidak didukung: file kepercayaan host tidak ada. Jalankan pemasang tanpa --install-metrics-only atau konfigurasikan kepercayaan host terlebih dahulu.",
+    "unsupported_missing_timer": "Tidak didukung: timer peningkatan otomatis (komari-trust-renew) belum terpasang pada node ini.",
+    "unsupported_timer_inactive": "Tidak didukung: timer peningkatan otomatis (komari-trust-renew) terpasang tetapi tidak aktif.",
+    "unsupported_non_systemd": "Tidak didukung: peningkatan otomatis panel memerlukan systemd.",
+    "readiness_unobserved": "Node ini belum melaporkan kesiapan peningkatan (versi Agent lama). Penjadwalan dapat gagal jika file kepercayaan atau timer belum ada.",
+    "stalled_title": "Polling terhenti",
+    "stalled_hint": "Diterbitkan lebih dari 5 menit lalu tanpa polling atau laporan dari komari-host. Periksa timer di host atau jalankan perintah manual di bawah:",
+    "copy_command": "Salin",
+    "command_copied": "Perintah disalin ke papan klip"
   }
 }

@@ -1,4 +1,27 @@
-export type UpgradeUnsupportedReason = "non_linux" | "container" | "legacy_version";
+export type UpgradeUnsupportedReason =
+  | "non_linux"
+  | "container"
+  | "legacy_version"
+  | "offline"
+  | "missing_manifest"
+  | "missing_host_tool"
+  | "missing_trust"
+  | "missing_timer"
+  | "timer_inactive"
+  | "non_systemd";
+
+export interface NodeUpgradeReadiness {
+  ready: boolean;
+  reason: string;
+  online: boolean;
+  host_tool_present: boolean;
+  trust_configured: boolean;
+  timer_installed: boolean;
+  timer_active: boolean;
+  service_manifest?: string;
+  service_name?: string;
+  observed: boolean;
+}
 
 export type UpgradeSupportResult =
   | { supported: true }
@@ -124,7 +147,52 @@ export function classifyAgentUpgradeTarget(
   return { ok: false, reason: "invalid_target" };
 }
 
-export function classifyAgentUpgradeSupport(node: {
+const KNOWN_UNSUPPORTED_REASONS = new Set<UpgradeUnsupportedReason>([
+  "non_linux",
+  "container",
+  "legacy_version",
+  "offline",
+  "missing_manifest",
+  "missing_host_tool",
+  "missing_trust",
+  "missing_timer",
+  "timer_inactive",
+  "non_systemd",
+]);
+
+function mapReadinessReason(reason: string): UpgradeUnsupportedReason | null {
+  const normalized = reason.trim();
+  if (KNOWN_UNSUPPORTED_REASONS.has(normalized as UpgradeUnsupportedReason)) {
+    return normalized as UpgradeUnsupportedReason;
+  }
+  return null;
+}
+
+export function classifyAgentUpgradeSupport(
+  node: {
+    os?: string;
+    version?: string;
+    virtualization?: string;
+  },
+  readiness?: NodeUpgradeReadiness,
+): UpgradeSupportResult {
+  if (readiness) {
+    if (!readiness.online) {
+      return { supported: false, reason: "offline" };
+    }
+    if (!readiness.ready) {
+      const mapped = mapReadinessReason(readiness.reason);
+      if (mapped) {
+        return { supported: false, reason: mapped };
+      }
+      return classifyStaticAgentUpgradeSupport(node);
+    }
+    return { supported: true };
+  }
+  return classifyStaticAgentUpgradeSupport(node);
+}
+
+function classifyStaticAgentUpgradeSupport(node: {
   os?: string;
   version?: string;
   virtualization?: string;
@@ -142,4 +210,40 @@ export function classifyAgentUpgradeSupport(node: {
     return { supported: false, reason: "legacy_version" };
   }
   return { supported: true };
+}
+
+export function recommendedTargetVersion(
+  currentVersion: string | undefined,
+  latestStable: string | undefined,
+  latestSnapshot: string | undefined,
+  fallback: string | undefined,
+): string {
+  const stable = (latestStable ?? "").trim();
+  const snapshot = (latestSnapshot ?? "").trim();
+  const fb = (fallback ?? "").trim();
+  const curSnap = parseSnapshotTimestamp(currentVersion ?? "");
+  if (curSnap !== null) {
+    const snapTs = parseSnapshotTimestamp(snapshot);
+    if (snapTs !== null && snapTs > curSnap) {
+      return snapshot;
+    }
+    return stable || snapshot || fb;
+  }
+  return stable || fb;
+}
+
+export function buildManualUpgradeCommand(
+  kind: "sync" | "enable_timer",
+  manifest?: string,
+  serviceName?: string,
+): string {
+  const resolvedManifest =
+    manifest?.trim() ||
+    (serviceName?.trim()
+      ? `/etc/komari/services/${serviceName.trim()}.json`
+      : "/etc/komari/services/komari-agent.json");
+  if (kind === "enable_timer") {
+    return `sudo komari-host renew-panel-trust --manifest ${resolvedManifest} --enable-timer`;
+  }
+  return `sudo komari-host sync-panel-upgrade --manifest ${resolvedManifest}`;
 }
