@@ -4,6 +4,7 @@ import {
   DEFAULT_STRICT_FRESH_POLICY,
   clearSudo,
   getStrictFreshPolicy,
+  getSudoExpiresAt,
   grantOptimisticSudo,
   isStrictFreshAction,
   isStrictFreshRequiredError,
@@ -11,6 +12,8 @@ import {
   isSudoFallbackAuthError,
   setStrictFreshPolicy,
   setSudoExpiresAt,
+  shouldSuppressSudoFallbackToast,
+  subscribeSudoState,
 } from "../src/utils/sudoState.ts";
 import {
   HOST_ACTION,
@@ -211,4 +214,38 @@ test("requiredHostActions and supportsRequiredHostActions cover all 5 host actio
     supportsRequiredHostActions({ ...qgaInstall, supportedHostActions: [HOST_ACTION.INSTALL_QGA_AUDIT] } as never),
     true,
   );
+});
+
+test("sudo state subscription notifies on changes and toast suppression scopes to optimistic sudo", () => {
+  clearSudo();
+  const seen: number[] = [];
+  const unsubscribe = subscribeSudoState(() => {
+    seen.push(getSudoExpiresAt());
+  });
+  try {
+    const expiry = Date.now() + 60_000;
+    setSudoExpiresAt(expiry);
+    setSudoExpiresAt(expiry); // duplicate must not emit
+    grantOptimisticSudo(120_000);
+    clearSudo();
+    clearSudo(); // already zero must not emit
+    assert.equal(seen.length, 3);
+    assert.equal(seen[0], expiry);
+    assert.ok(seen[1] > seen[0]);
+    assert.equal(seen[2], 0);
+  } finally {
+    unsubscribe();
+    clearSudo();
+  }
+
+  // After unsubscribe, no further notifications occur.
+  setSudoExpiresAt(Date.now() + 60_000);
+  assert.equal(seen.length, 3);
+  clearSudo();
+
+  // Toast suppression: only empty-token optimistic sudo + auth fallback error.
+  assert.equal(shouldSuppressSudoFallbackToast(false, true, new Error("2FA code is required")), true);
+  assert.equal(shouldSuppressSudoFallbackToast(true, true, new Error("2FA code is required")), false);
+  assert.equal(shouldSuppressSudoFallbackToast(false, false, new Error("2FA code is required")), false);
+  assert.equal(shouldSuppressSudoFallbackToast(false, true, new Error("network error")), false);
 });

@@ -7,7 +7,7 @@ import AccountTwoFactorGate from '../../src/components/admin/AccountTwoFactorGat
 import AgentCredentialLifecycle from '../../src/components/admin/AgentCredentialLifecycle.tsx';
 import { applyCredentialLifecycle, credentialLifecyclePath, validCredentialPolicy } from '../../src/api/credentialLifecycle.ts';
 import type { AgentCredentialStatus, CredentialLifecycle, CredentialPolicy } from '../../src/api/credentialLifecycle.ts';
-import { clearSudo, grantOptimisticSudo, isSudoActive } from '../../src/utils/sudoState.ts';
+import { clearSudo, grantOptimisticSudo, isSudoActive, setSudoExpiresAt } from '../../src/utils/sudoState.ts';
 import { CredentialPurpose } from '@komari/proto/komari/credential/v1/credential_pb';
 
 const dom=new JSDOM('<html><body></body></html>',{url:'https://unit.invalid/',pretendToBeVisual:true});
@@ -133,4 +133,27 @@ test('AccountTwoFactorGate auto-verifies active sudo for account entry and falls
   assert.ok(proof);
   assert.equal(proof.dataset.proofResource,'login-settings:unlock');
  }finally{clearSudo();await act(async()=>root3.unmount());host3.remove();}
+});
+
+test('AccountTwoFactorGate re-checks automatically when /api/me delivers active sudo after mount',async()=>{
+ const calls:{url:string;init?:RequestInit}[]=[];
+ let verified=0;
+ globalThis.fetch=async(input,init)=>{
+  calls.push({url:String(input),init});
+  return Response.json({status:'success',data:'2FA verified successfully'});
+ };
+ clearSudo();
+ const host=document.createElement('div');document.body.appendChild(host);const root=createRoot(host);
+ try{
+  await act(async()=>root.render(createElement(AccountTwoFactorGate,{onVerified:()=>{verified++;}})));
+  assert.equal(calls.length,0);
+  assert.equal(verified,0);
+  assert.ok(host.querySelector('[data-proof-resource]'),'starts on prompt before /api/me returns');
+
+  // Simulate late /api/me hydration delivering an active sudo window.
+  await act(async()=>{setSudoExpiresAt(Date.now()+60_000);});
+  assert.equal(calls.length,1,'late sudo hydration should trigger /api/admin/2fa/verify');
+  assert.equal(calls[0].url,'/api/admin/2fa/verify');
+  assert.equal(verified,1,'late sudo hydration should unlock /admin/account without re-prompting');
+ }finally{clearSudo();await act(async()=>root.unmount());host.remove();}
 });
