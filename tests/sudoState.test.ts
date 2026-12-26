@@ -39,7 +39,6 @@ test("default strict-fresh policy matches backend contract and drops obsolete en
 
   for (const resource of [
     "account:password:user-123",
-    "login-settings:unlock",
     "rest:POST:/api/admin/2fa/disable",
     "rest:POST:/api/admin/upload/backup",
     "rest:POST:/api/admin/upload/init",
@@ -66,6 +65,7 @@ test("default strict-fresh policy matches backend contract and drops obsolete en
     ["https:reload", "rest:POST:/api/admin/settings/https/reload"],
     ["forensics:export", undefined],
     ["account:entry", "account:entry"],
+    ["sign-on:unlock", "login-settings:unlock"],
     ["settings:edit", undefined],
     ["maintenance:vacuum_database", undefined],
   ] as const) {
@@ -90,7 +90,7 @@ test("setStrictFreshPolicy overrides dynamically and resets on null", () => {
 
     setStrictFreshPolicy({ actions: ["only:one"] });
     assert.equal(isStrictFreshAction("only:one"), true);
-    assert.equal(isStrictFreshAction("x", "login-settings:unlock"), true);
+    assert.equal(isStrictFreshAction("x", "rest:POST:/api/admin/2fa/disable"), true);
 
     setStrictFreshPolicy(null);
     assert.deepEqual(getStrictFreshPolicy(), DEFAULT_STRICT_FRESH_POLICY);

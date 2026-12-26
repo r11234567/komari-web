@@ -23,7 +23,6 @@ export const DEFAULT_STRICT_FRESH_POLICY: StrictFreshPolicy = {
     "plugin-package:activate",
   ],
   resources: [
-    "login-settings:unlock",
     "rest:POST:/api/admin/2fa/disable",
     "rest:POST:/api/admin/upload/backup",
     "rest:POST:/api/admin/upload/init",

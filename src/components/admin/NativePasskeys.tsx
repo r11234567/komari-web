@@ -10,7 +10,7 @@ import { useAccount } from "@/contexts/AccountContext";
 import { usePasskeyStatus } from "@/hooks/usePasskeyStatus";
 import { registerPasskey } from "@/utils/nativePasskey";
 
-type Action = { kind: "list" } | { kind: "register"; name: string } | { kind: "delete"; id: string };
+type Action = { kind: "register"; name: string } | { kind: "delete"; id: string };
 
 function formatPasskeyTimestamp(ts?: { seconds: bigint }): string {
   if (!ts) return "";
@@ -55,12 +55,28 @@ export default function NativePasskeys() {
     </Flex>;
   }
 
+  async function loadPasskeys() {
+    if (active.current) return;
+    const abort = new AbortController();
+    active.current = abort;
+    setMessage("");
+    setBusy(true);
+    try {
+      const result = await connectClients.passkeyManagement.listPasskeys({ authorizationToken: "" }, { signal: abort.signal });
+      if (!abort.signal.aborted) {
+        setRows(result.passkeys);
+        setListed(true);
+      }
+    } catch (e) {
+      if (!abort.signal.aborted) setMessage(e instanceof Error ? e.message : "Failed to load passkeys");
+    } finally {
+      active.current = null;
+      if (!abort.signal.aborted) setBusy(false);
+    }
+  }
   async function perform(op: Action, token: string, signal: AbortSignal) {
     const client = connectClients.passkeyManagement;
-    if (op.kind === "list") {
-      const result = await client.listPasskeys({ authorizationToken: token }, { signal });
-      setRows(result.passkeys); setListed(true);
-    } else if (op.kind === "register") {
+    if (op.kind === "register") {
       const key = await registerPasskey(op.name, token, password, signal);
       setRegisteredHere(true);
       setBootstrap(false); setName(""); setPassword("");
@@ -85,7 +101,7 @@ export default function NativePasskeys() {
     finally { active.current = null; if (!abort.signal.aborted) setBusy(false); }
   }
   const resource = action?.kind === "delete" ? "passkey:delete:" + action.id
-    : action?.kind === "register" ? "passkey:register:" + action.name : "passkey:list";
+    : "passkey:register:" + (action?.name ?? "");
   return <Flex direction="column" gap="3">
     <Heading size="4">{t("account.passkey.title", "Passkeys")}</Heading>
     {message && <Text role="status">{message}</Text>}
@@ -93,7 +109,7 @@ export default function NativePasskeys() {
     {bootstrap && <TextField.Root type="password" autoComplete="current-password" aria-label={t("login.password")} placeholder={t("login.password")} value={password} onChange={e => setPassword(e.target.value)} />}
     {!enabled && account?.passkey_setup_available && <Text size="2" color="gray">{t("account.passkey.first_setup")}</Text>}
     <Flex gap="2"><Button type="button" disabled={bootstrap === undefined || !name.trim() || busy || !!action || (bootstrap && !password)} onClick={() => void startRegistration()}>{t("account.passkey.add", "Add passkey")}</Button>
-      {enabled && <Button type="button" variant="soft" disabled={bootstrap !== false || !!action || busy} onClick={() => { setMessage(""); setAction({ kind: "list" }); }}>{t("account.passkey.show", "Show passkeys")}</Button>}</Flex>
+      {enabled && <Button type="button" variant="soft" disabled={!!action || busy} onClick={() => void loadPasskeys()}>{t("account.passkey.show", "Show passkeys")}</Button>}</Flex>
     {listed && !rows.length && <Text>{t("account.passkey.empty", "No passkeys registered")}</Text>}
     {rows.map(k => {
       const created = formatPasskeyTimestamp(k.createdAt);

@@ -124,15 +124,36 @@ test('AccountTwoFactorGate auto-verifies active sudo for account entry and falls
  }finally{clearSudo();await act(async()=>root2.unmount());host2.remove();}
 
  calls.length=0;verified=0;
+ globalThis.fetch=async(input,init)=>{
+  calls.push({url:String(input),init});
+  return Response.json({status:'success',data:{expires_in:600}});
+ };
  grantOptimisticSudo(60_000);
  const host3=document.createElement('div');document.body.appendChild(host3);const root3=createRoot(host3);
  try{
   await act(async()=>root3.render(createElement(AccountTwoFactorGate,{endpoint:'/api/admin/2fa/sign-on',onVerified:()=>{verified++;}})));
-  assert.equal(calls.length,0,'sign-on unlock must never auto-bypass with sudo');
-  const proof=host3.querySelector<HTMLButtonElement>('[data-proof-resource]');
-  assert.ok(proof);
-  assert.equal(proof.dataset.proofResource,'login-settings:unlock');
+  assert.equal(verified,1,'active sudo should unlock /admin/settings/sign-on automatically');
+  assert.equal(calls.length,1);
+  assert.equal(calls[0].url,'/api/admin/2fa/sign-on');
+  assert.equal(new Headers(calls[0].init?.headers).get('X-Komari-Credential-Authorization'),null);
+  assert.equal(host3.querySelector('[data-proof-resource]'),null);
  }finally{clearSudo();await act(async()=>root3.unmount());host3.remove();}
+
+ calls.length=0;verified=0;
+ globalThis.fetch=async(input,init)=>{
+  calls.push({url:String(input),init});
+  return new Response(JSON.stringify({status:'error',message:'2FA code is required'}),{status:401,headers:{'Content-Type':'application/json'}});
+ };
+ grantOptimisticSudo(60_000);
+ const host4=document.createElement('div');document.body.appendChild(host4);const root4=createRoot(host4);
+ try{
+  await act(async()=>root4.render(createElement(AccountTwoFactorGate,{endpoint:'/api/admin/2fa/sign-on',onVerified:()=>{verified++;}})));
+  assert.equal(verified,0);
+  assert.equal(isSudoActive(),false,'401 on sign-on unlock should clear stale optimistic sudo');
+  const proof=host4.querySelector<HTMLButtonElement>('[data-proof-resource]');
+  assert.ok(proof,'401 on sign-on should fall back to TrustedCredentialVerification');
+  assert.equal(proof.dataset.proofResource,'login-settings:unlock');
+ }finally{clearSudo();await act(async()=>root4.unmount());host4.remove();}
 });
 
 test('AccountTwoFactorGate re-checks automatically when /api/me delivers active sudo after mount',async()=>{

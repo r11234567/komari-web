@@ -24,7 +24,7 @@ function SignOnGate() {
  const [verified, setVerified] = React.useState(false);
  React.useEffect(() => {
   if (!verified) return;
-  const timer = window.setTimeout(() => setVerified(false), 30 * 60 * 1000);
+  const timer = window.setTimeout(() => setVerified(false), 10 * 60 * 1000);
   return () => window.clearTimeout(timer);
  }, [verified]);
  if (loading) return <Loading />;
