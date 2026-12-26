@@ -22,10 +22,10 @@ export default function AccountTwoFactorGate({ onVerified, endpoint = "/api/admi
   const onVerifiedRef = useRef(onVerified);
   onVerifiedRef.current = onVerified;
   const sudoExpiresAt = useSyncExternalStore(subscribeSudoState, getSudoExpiresAt, getSudoExpiresAt);
-  const [mode, setMode] = useState<"checking" | "prompt">(() => (!signOn && isSudoActive() ? "checking" : "prompt"));
+  const [mode, setMode] = useState<"checking" | "prompt">(() => (isSudoActive() ? "checking" : "prompt"));
 
   useEffect(() => {
-    if (signOn || !isSudoActive()) {
+    if (!isSudoActive()) {
       setMode("prompt");
       return;
     }
@@ -51,7 +51,7 @@ export default function AccountTwoFactorGate({ onVerified, endpoint = "/api/admi
       active = false;
       controller.abort();
     };
-  }, [endpoint, signOn, sudoExpiresAt]);
+  }, [endpoint, sudoExpiresAt]);
 
   return <Flex direction="column" align="center" justify="center" className="km-account-2fa-gate w-full min-h-[60vh] p-4">
     <Card size="3" style={{ width: "100%", maxWidth: "28rem" }}>
