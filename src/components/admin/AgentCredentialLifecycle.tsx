@@ -6,6 +6,7 @@ import TrustedCredentialVerification from "@/components/TrustedCredentialVerific
 import { applyCredentialLifecycle, credentialActionPath, loadCredentialLifecycle, validCredentialPolicy } from "@/api/credentialLifecycle";
 import type { CredentialLifecycle, CredentialLifecycleAction, CredentialPolicy } from "@/api/credentialLifecycle";
 import { agentCredentialFallback } from "@/i18n/agentCredentialFallback";
+import { grantOptimisticSudo } from "@/utils/sudoState";
 
 const fields: { key: keyof Omit<CredentialPolicy, "revision">; min: number; max: number }[] = [
   { key: "idle_days", min: 1, max: 30 },
@@ -70,6 +71,7 @@ export default function AgentCredentialLifecycle() {
           <TrustedCredentialVerification purpose={CredentialPurpose.SENSITIVE_OPERATION} resource={"rest:POST:" + credentialActionPath(action)}
             onAuthorized={async (token, signal) => {
               await applyCredentialLifecycle(action, token, signal);
+              grantOptimisticSudo();
               if (signal.aborted) return;
               setAction(undefined); await reload();
             }} />

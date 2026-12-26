@@ -1,5 +1,5 @@
 import React from "react";
-import { setSudoExpiresAt } from "@/utils/sudoState";
+import { setStrictFreshPolicy, setSudoExpiresAt, type StrictFreshPolicy } from "@/utils/sudoState";
 
 // 账户数据类型
 type Account = {
@@ -14,6 +14,7 @@ type Account = {
   passkey_untrusted_proxy?: boolean;
   passkey_synced_password_confirmation?: boolean;
   sudo_expires_at?: string;
+  sudo_strict_fresh?: StrictFreshPolicy;
 };
 
 // Context
@@ -44,6 +45,7 @@ export const AccountProvider: React.FC<{ children: React.ReactNode }> = ({ child
         }
         const data: Account = await response.json();
         setSudoExpiresAt(data.sudo_expires_at ?? null);
+        setStrictFreshPolicy(data.sudo_strict_fresh ?? null);
         setAccount(data);
         } catch (err) {
         setError(err as Error);

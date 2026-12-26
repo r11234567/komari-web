@@ -2,6 +2,7 @@ import { startForegroundPolling } from "@/utils/foregroundPolling";
 import SettingsPageSkeleton from "@/components/admin/SettingsPageSkeleton";
 import SensitiveActionDialog, { type SensitiveAction } from "@/components/SensitiveActionDialog";
 import { restCredentialResource } from "@/utils/credentialAction";
+import { isSudoFallbackAuthError } from "@/utils/sudoState";
 import {
   SettingCard,
   SettingCardLabel,
@@ -468,6 +469,7 @@ function HTTPSPanel() {
         window.location.replace(secureURL);
       }
     } catch (error) {
+      if (!token && isSudoFallbackAuthError(error)) throw error;
       console.error(error);
       toast.error(localizedError(error));
     } finally {
@@ -494,6 +496,7 @@ function HTTPSPanel() {
         ),
       );
     } catch (error) {
+      if (!token && isSudoFallbackAuthError(error)) throw error;
       console.error(error);
       toast.error(localizedError(error));
     } finally {
