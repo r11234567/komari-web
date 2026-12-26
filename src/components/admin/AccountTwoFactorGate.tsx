@@ -1,11 +1,17 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Button, Card, Flex, Heading, Text } from "@radix-ui/themes";
 import { ShieldCheck } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { CredentialPurpose } from "@komari/proto/komari/credential/v1/credential_pb";
 import TrustedCredentialVerification from "@/components/TrustedCredentialVerification";
 import { credentialHeader } from "@/api/connect/trustedCredential";
-import { clearSudo, grantOptimisticSudo, isSudoActive } from "@/utils/sudoState";
+import {
+  clearSudo,
+  getSudoExpiresAt,
+  grantOptimisticSudo,
+  isSudoActive,
+  subscribeSudoState,
+} from "@/utils/sudoState";
 
 export default function AccountTwoFactorGate({ onVerified, endpoint = "/api/admin/2fa/verify" }: {
   onVerified: () => void | Promise<void>;
@@ -15,6 +21,7 @@ export default function AccountTwoFactorGate({ onVerified, endpoint = "/api/admi
   const signOn = endpoint === "/api/admin/2fa/sign-on";
   const onVerifiedRef = useRef(onVerified);
   onVerifiedRef.current = onVerified;
+  const sudoExpiresAt = useSyncExternalStore(subscribeSudoState, getSudoExpiresAt, getSudoExpiresAt);
   const [mode, setMode] = useState<"checking" | "prompt">(() => (!signOn && isSudoActive() ? "checking" : "prompt"));
 
   useEffect(() => {
@@ -44,7 +51,7 @@ export default function AccountTwoFactorGate({ onVerified, endpoint = "/api/admi
       active = false;
       controller.abort();
     };
-  }, [endpoint, signOn]);
+  }, [endpoint, signOn, sudoExpiresAt]);
 
   return <Flex direction="column" align="center" justify="center" className="km-account-2fa-gate w-full min-h-[60vh] p-4">
     <Card size="3" style={{ width: "100%", maxWidth: "28rem" }}>

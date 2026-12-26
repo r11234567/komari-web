@@ -1,6 +1,7 @@
 import React from "react";
 import { toast } from "sonner";
 import { credentialHeader } from "@/utils/credentialHeader";
+import { shouldSuppressSudoFallbackToast } from "@/utils/sudoState";
 
 /**
  * API utility functions for settings management
@@ -147,6 +148,11 @@ export async function updateSettingsWithToast(
     await updateSettings(settings, proof);
     toast.success(t("settings.settings_saved"));
   } catch (error) {
+    const isTokenFlow = Boolean(proof && "token" in proof);
+    const hasToken = Boolean(proof && "token" in proof && proof.token);
+    if (shouldSuppressSudoFallbackToast(hasToken, isTokenFlow, error)) {
+      throw error;
+    }
     toast.error(t("settings.settings_save_failed") + ": " + error);
     throw error;
   }

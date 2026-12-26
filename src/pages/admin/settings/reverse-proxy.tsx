@@ -2,7 +2,7 @@ import { startForegroundPolling } from "@/utils/foregroundPolling";
 import SettingsPageSkeleton from "@/components/admin/SettingsPageSkeleton";
 import SensitiveActionDialog, { type SensitiveAction } from "@/components/SensitiveActionDialog";
 import { restCredentialResource } from "@/utils/credentialAction";
-import { isSudoFallbackAuthError } from "@/utils/sudoState";
+import { isSudoFallbackAuthError, shouldSuppressSudoFallbackToast } from "@/utils/sudoState";
 import {
   SettingCard,
   SettingCardLabel,
@@ -822,7 +822,8 @@ function CloudflareTunnelPanel() {
 
   const withSubmit = async (
     task: () => Promise<CloudflaredStatus>,
-    successMessage: string
+    successMessage: string,
+    suppressSudoFallbackToast = false,
   ) => {
     setSubmitting(true);
     try {
@@ -836,6 +837,9 @@ function CloudflareTunnelPanel() {
       toast.success(successMessage);
       return nextStatus;
     } catch (error) {
+      if (shouldSuppressSudoFallbackToast(false, suppressSudoFallbackToast, error)) {
+        throw error;
+      }
       const message =
         error instanceof Error
           ? error.message
@@ -857,7 +861,7 @@ function CloudflareTunnelPanel() {
     targets: [],
     title,
     execute: async (authorization, signal) => {
-      await withSubmit(() => task({ authorization, signal }), success);
+      await withSubmit(() => task({ authorization, signal }), success, !authorization);
     },
   });
 

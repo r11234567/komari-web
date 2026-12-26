@@ -49,20 +49,39 @@ function clonePolicy(policy: StrictFreshPolicy): StrictFreshPolicy {
 
 let sudoExpiresAtMs = 0;
 let activeStrictFreshPolicy: StrictFreshPolicy = clonePolicy(DEFAULT_STRICT_FRESH_POLICY);
+const sudoListeners = new Set<() => void>();
+
+function notifySudoListeners(): void {
+  for (const listener of sudoListeners) {
+    listener();
+  }
+}
+
+export function subscribeSudoState(listener: () => void): () => void {
+  sudoListeners.add(listener);
+  return () => {
+    sudoListeners.delete(listener);
+  };
+}
+
+export function getSudoExpiresAt(): number {
+  return sudoExpiresAtMs;
+}
 
 export function setSudoExpiresAt(value?: string | number | null): void {
+  let next = 0;
   if (typeof value === "number" && Number.isFinite(value)) {
-    sudoExpiresAtMs = value;
-    return;
-  }
-  if (typeof value === "string" && value.trim()) {
+    next = value;
+  } else if (typeof value === "string" && value.trim()) {
     const parsed = Date.parse(value);
     if (Number.isFinite(parsed)) {
-      sudoExpiresAtMs = parsed;
-      return;
+      next = parsed;
     }
   }
-  sudoExpiresAtMs = 0;
+  if (next !== sudoExpiresAtMs) {
+    sudoExpiresAtMs = next;
+    notifySudoListeners();
+  }
 }
 
 export function setStrictFreshPolicy(policy?: Partial<StrictFreshPolicy> | null): void {
@@ -101,11 +120,18 @@ export function getStrictFreshPolicy(): StrictFreshPolicy {
 }
 
 export function grantOptimisticSudo(durationMs = SUDO_OPTIMISTIC_MS): void {
-  sudoExpiresAtMs = Math.max(sudoExpiresAtMs, Date.now() + durationMs);
+  const next = Math.max(sudoExpiresAtMs, Date.now() + durationMs);
+  if (next !== sudoExpiresAtMs) {
+    sudoExpiresAtMs = next;
+    notifySudoListeners();
+  }
 }
 
 export function clearSudo(): void {
-  sudoExpiresAtMs = 0;
+  if (sudoExpiresAtMs !== 0) {
+    sudoExpiresAtMs = 0;
+    notifySudoListeners();
+  }
 }
 
 export function isSudoActive(now = Date.now()): boolean {
@@ -140,4 +166,12 @@ export function isSudoFallbackAuthError(reason: unknown): boolean {
   return /401|403|unauthor|unauthent|two[- ]?factor|2fa|credential|verify this administrative action|verification|permission denied|step[- ]?up|authorization/i.test(
     message,
   );
+}
+
+export function shouldSuppressSudoFallbackToast(
+  hasToken: boolean,
+  isTokenFlow: boolean,
+  reason: unknown,
+): boolean {
+  return isTokenFlow && !hasToken && isSudoFallbackAuthError(reason);
 }
