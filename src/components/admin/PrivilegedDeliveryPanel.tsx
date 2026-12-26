@@ -15,7 +15,7 @@ import { TwoFactorProofSchema } from "@komari/proto/komari/common/v1/common_pb";
 import { PrivilegeMode } from "@komari/proto/komari/report/v1/report_pb";
 import { HostAction, HostOperationPhase } from "@komari/proto/komari/host/v1/host_pb";
 import { connectClients, connectUnary } from "@/api/connect/client";
-import { acceptState, appliedSnapshot, confirmationStillCurrent, boundedRemoteSettings, needsHostApproval, needsPanelTwoFactor, needsRescueInstall, needsRootExecutionApproval } from "@/utils/privilegedDelivery";
+import { acceptState, appliedSnapshot, confirmationStillCurrent, boundedRemoteSettings, needsHostApproval, needsPanelTwoFactor, needsRescueInstall, needsRootExecutionApproval, supportsRequiredHostActions } from "@/utils/privilegedDelivery";
 import { unsupportedHostPlatform } from "@/utils/deploymentObservation";
 
 const labels: Record<State, string> = {
@@ -120,6 +120,7 @@ export function PrivilegedDeliveryPanel({ agentId, history = false, operatingSys
   const rootExecutionNeeded = state && needsRootExecutionApproval(state);
   const rootExecutionSupported = state?.supportedHostActions.includes(HostAction.ENABLE_ROOT_EXECUTION);
   const hostApprovalNeeded = Boolean(state && needsHostApproval(state));
+  const requiredHostActionsSupported = Boolean(state && supportsRequiredHostActions(state));
   const panelTwoFactorNeeded = Boolean(state && needsPanelTwoFactor(state));
   const qgaInstallSupported = state?.supportedHostActions.includes(HostAction.INSTALL_QGA_AUDIT);
   const qgaPending = desired?.privileged?.qgaAuditEnabled && !applied?.privileged?.qgaAuditEnabled && desired.revision !== state?.appliedRevision;
@@ -240,8 +241,11 @@ export function PrivilegedDeliveryPanel({ agentId, history = false, operatingSys
             ? "此版本会增加远程 root 权限。面板确认后，请从机主直连到节点的 SSH 终端执行本机授权命令。"
             : "此节点尚未支持远程 root 的本机授权。请更新 Agent 和 komari-host，完成主机信任和 PAM 配置后重启 Agent。"}
         </Callout.Text></Callout.Root>}
+        {hostApprovalNeeded && !requiredHostActionsSupported && !(rescueInstallNeeded && !rescueInstallSupported) && !(rootExecutionNeeded && !rootExecutionSupported) && <Callout.Root color="orange"><Callout.Text>
+          此节点尚未支持当前变更所需的全部主机操作（如身份切换、卸载救援组件或安装审计组件）。请先更新 Agent 和 komari-host，完成主机信任和 PAM 配置后重启 Agent。
+        </Callout.Text></Callout.Root>}
         {(desired.state === State.NEEDS_CONFIRMATION || desired.state === State.EXPIRED) && ready && <Flex gap="2" wrap="wrap">
-          <Button disabled={busy || !!rescueInstallNeeded && !rescueInstallSupported || !!rootExecutionNeeded && !rootExecutionSupported}
+          <Button disabled={busy || !requiredHostActionsSupported}
             onClick={() => {
               if (panelTwoFactorNeeded) {
                 setCredentialAction({ action: "privileged:confirm", targets: [agentId, desired.revision.toString()], title: `确认特权配置版本 ${desired.revision}`, execute: confirm });

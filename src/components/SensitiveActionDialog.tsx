@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { CredentialPurpose } from "@komari/proto/komari/credential/v1/credential_pb";
 import TrustedCredentialVerification from "@/components/TrustedCredentialVerification";
 import { credentialActionResource } from "@/utils/credentialAction";
-import { clearSudo, grantOptimisticSudo, isStrictFreshAction, isSudoActive, isSudoFallbackAuthError } from "@/utils/sudoState";
+import { clearSudo, grantOptimisticSudo, isStrictFreshAction, isStrictFreshRequiredError, isSudoActive, isSudoFallbackAuthError } from "@/utils/sudoState";
 
 export type SensitiveAction = {
   action: string;
@@ -61,7 +61,9 @@ export default function SensitiveActionDialog({ request, onClose }: { request: S
         .catch((reason: unknown) => {
           if (!active || controller.signal.aborted) return;
           if (isSudoFallbackAuthError(reason)) {
-            clearSudo();
+            if (!isStrictFreshRequiredError(reason)) {
+              clearSudo();
+            }
             startPrompt();
             return;
           }

@@ -3,9 +3,11 @@ import test from 'node:test';
 import { JSDOM } from 'jsdom';
 import { act, createElement } from 'react';
 import { createRoot } from 'react-dom/client';
+import AccountTwoFactorGate from '../../src/components/admin/AccountTwoFactorGate.tsx';
 import AgentCredentialLifecycle from '../../src/components/admin/AgentCredentialLifecycle.tsx';
 import { applyCredentialLifecycle, credentialLifecyclePath, validCredentialPolicy } from '../../src/api/credentialLifecycle.ts';
 import type { AgentCredentialStatus, CredentialLifecycle, CredentialPolicy } from '../../src/api/credentialLifecycle.ts';
+import { clearSudo, grantOptimisticSudo, isSudoActive } from '../../src/utils/sudoState.ts';
 import { CredentialPurpose } from '@komari/proto/komari/credential/v1/credential_pb';
 
 const dom=new JSDOM('<html><body></body></html>',{url:'https://unit.invalid/',pretendToBeVisual:true});
@@ -79,7 +81,56 @@ test('credential policy bounds and missing-proof checks reject before network mu
   assert.equal(validCredentialPolicy({...policy,...patch}),false);
  }
  let calls=0;globalThis.fetch=async()=>{calls++;throw new Error('must not send');};
- await assert.rejects(applyCredentialLifecycle({kind:'policy',policy},'',new AbortController().signal),/验证/);
+ grantOptimisticSudo(60_000);
+ try{
+  await assert.rejects(applyCredentialLifecycle({kind:'policy',policy},'',new AbortController().signal),/验证/);
+ }finally{clearSudo();}
  await assert.rejects(applyCredentialLifecycle({kind:'policy',policy:{...policy,idle_days:0}},'synthetic',new AbortController().signal),/无效/);
  assert.equal(calls,0);
+});
+
+test('AccountTwoFactorGate auto-verifies active sudo for account entry and falls back on 401',async()=>{
+ const calls:{url:string;init?:RequestInit}[]=[];
+ let verified=0;
+ globalThis.fetch=async(input,init)=>{
+  calls.push({url:String(input),init});
+  return Response.json({status:'success',data:'2FA verified successfully'});
+ };
+ grantOptimisticSudo(60_000);
+ const host=document.createElement('div');document.body.appendChild(host);const root=createRoot(host);
+ try{
+  await act(async()=>root.render(createElement(AccountTwoFactorGate,{onVerified:()=>{verified++;}})));
+  assert.equal(verified,1,'active sudo should unlock /admin/account automatically');
+  assert.equal(calls.length,1);
+  assert.equal(calls[0].url,'/api/admin/2fa/verify');
+  assert.equal(new Headers(calls[0].init?.headers).get('X-Komari-Credential-Authorization'),null);
+  assert.equal(host.querySelector('[data-proof-resource]'),null);
+ }finally{clearSudo();await act(async()=>root.unmount());host.remove();}
+
+ calls.length=0;verified=0;
+ globalThis.fetch=async(input,init)=>{
+  calls.push({url:String(input),init});
+  return new Response(JSON.stringify({status:'error',message:'2FA code is required'}),{status:401,headers:{'Content-Type':'application/json'}});
+ };
+ grantOptimisticSudo(60_000);
+ const host2=document.createElement('div');document.body.appendChild(host2);const root2=createRoot(host2);
+ try{
+  await act(async()=>root2.render(createElement(AccountTwoFactorGate,{onVerified:()=>{verified++;}})));
+  assert.equal(verified,0);
+  assert.equal(isSudoActive(),false,'401 on account entry should clear stale optimistic sudo');
+  const proof=host2.querySelector<HTMLButtonElement>('[data-proof-resource]');
+  assert.ok(proof,'401 should fall back to TrustedCredentialVerification');
+  assert.equal(proof.dataset.proofResource,'account:entry');
+ }finally{clearSudo();await act(async()=>root2.unmount());host2.remove();}
+
+ calls.length=0;verified=0;
+ grantOptimisticSudo(60_000);
+ const host3=document.createElement('div');document.body.appendChild(host3);const root3=createRoot(host3);
+ try{
+  await act(async()=>root3.render(createElement(AccountTwoFactorGate,{endpoint:'/api/admin/2fa/sign-on',onVerified:()=>{verified++;}})));
+  assert.equal(calls.length,0,'sign-on unlock must never auto-bypass with sudo');
+  const proof=host3.querySelector<HTMLButtonElement>('[data-proof-resource]');
+  assert.ok(proof);
+  assert.equal(proof.dataset.proofResource,'login-settings:unlock');
+ }finally{clearSudo();await act(async()=>root3.unmount());host3.remove();}
 });

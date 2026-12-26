@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { z } from "zod";
 import { getDatabaseStatus, vacuumDatabase } from "@/api/connect/maintenance";
 import SensitiveActionDialog, { type SensitiveAction } from "@/components/SensitiveActionDialog";
+import { isSudoFallbackAuthError } from "@/utils/sudoState";
 import { SettingCard } from "./SettingCard";
 
 const maintenanceActionSchema = z.enum([
@@ -274,6 +275,7 @@ export function DatabaseMaintenanceCard() {
       execute: async (token, signal) => {
         setMaintaining(true);
         setLastNotice(null);
+        let authFallback = false;
         try {
           const data = await vacuumDatabase(signal, token);
           const parsed = maintenanceResultSchema.safeParse(data);
@@ -303,6 +305,10 @@ export function DatabaseMaintenanceCard() {
             toast.error(title, { description });
           }
         } catch (error) {
+          if (!token && isSudoFallbackAuthError(error)) {
+            authFallback = true;
+            throw error;
+          }
           const message = error instanceof Error ? error.message : String(error);
           setLastNotice({
             kind: "error",
@@ -313,7 +319,9 @@ export function DatabaseMaintenanceCard() {
             description: message,
           });
         } finally {
-          await fetchOverview();
+          if (!authFallback) {
+            await fetchOverview();
+          }
           setMaintaining(false);
         }
       },

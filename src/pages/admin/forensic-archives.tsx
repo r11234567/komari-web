@@ -4,6 +4,7 @@ import { Activity, Archive as ArchiveIcon, Download, RefreshCw, ShieldAlert } fr
 import { useTranslation } from "react-i18next";
 import AdminPageTitle, { AdminSectionTitle } from "@/components/admin/AdminPageTitle";
 import SensitiveActionDialog, { type SensitiveAction } from "@/components/SensitiveActionDialog";
+import { isSudoFallbackAuthError } from "@/utils/sudoState";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { formatBytes } from "@/utils/unitHelper";
 
@@ -42,7 +43,13 @@ async function archiveRPC(method: "List" | "Download", data: string, signal: Abo
   const response = await fetch(`/komari.diag.v1.SealedRecordService/${method}`, {
     method: "POST", credentials: "same-origin", cache: "no-store", headers, body: JSON.stringify(btoa(data)), signal,
   });
-  if (!response.ok) throw new Error("forensic archive request failed");
+  if (!response.ok) {
+    const payload = await response.json().catch(() => null);
+    const message = typeof payload?.message === "string" && payload.message.trim()
+      ? payload.message
+      : `HTTP ${response.status}`;
+    throw new Error(message);
+  }
   const value: unknown = await response.json();
   if (typeof value !== "string") throw new Error("invalid forensic archive response");
   return Uint8Array.from(atob(value), (byte) => byte.charCodeAt(0));
@@ -98,8 +105,10 @@ export default function ForensicArchives() {
             const first = links.current.values().next().value;
             if (first) { URL.revokeObjectURL(first); links.current.delete(first); }
           }
-        } catch {
-          if (!signal.aborted) throw new Error(t("forensicArchives.downloadError"));
+        } catch (reason) {
+          if (signal.aborted) return;
+          if (!token && isSudoFallbackAuthError(reason)) throw reason;
+          throw new Error(t("forensicArchives.downloadError"));
         }
       },
     });
