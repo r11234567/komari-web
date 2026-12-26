@@ -3375,6 +3375,14 @@
     "stalled_polled_no_status_title": "已拉取无回报",
     "stalled_polled_no_status_hint": "komari-host 已拉取升级指令（最近拉取：{{time}}），但未上报执行状态。请检查宿主信任密钥、系统时间偏差，或执行下方命令手动排查：",
     "remediation_refresh_hint": "执行修复后，新版 Agent 约 15 秒内会自动重新上报就绪状态（旧版需等待最长 5 分钟或手动重启 komari-agent）。",
-    "target_legacy": "目标版本 1.2.100 及更早版本不支持面板自动升级（需要 > 1.2.100 或 Snapshot 标签）。"
+    "target_legacy": "目标版本 1.2.100 及更早版本不支持面板自动升级（需要 > 1.2.100 或 Snapshot 标签）。",
+    "latest_stable_channel": "最新正式版",
+    "latest_snapshot_channel": "最新 Snapshot",
+    "update_now": "更新",
+    "batch_update_now": "更新 {{count}} 台",
+    "custom_version": "指定版本（手动输入）",
+    "custom_version_placeholder": "请输入精确标签（如 1.2.101 或 Snapshot-2612260428）",
+    "no_release_available": "暂无可用版本",
+    "fallback_tag_label": "节点参考"
   }
 }

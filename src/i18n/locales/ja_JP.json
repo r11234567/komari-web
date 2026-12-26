@@ -2775,6 +2775,14 @@
     "stalled_polled_no_status_title": "取得済み・応答なし",
     "stalled_polled_no_status_hint": "komari-host は指示を取得しました（最終取得: {{time}}）が、実行ステータスが返っていません。ホスト信頼鍵や時刻ずれを確認するか、以下のコマンドを手動実行してください：",
     "remediation_refresh_hint": "修復後、新しい Agent は約 15 秒以内に準備状態を自動再報告します（旧版は最大 5 分待ち、または komari-agent を再起動してください）。",
-    "target_legacy": "対象バージョン 1.2.100 以前はパネル自動アップグレード非対応です（> 1.2.100 または Snapshot タグが必要）。"
+    "target_legacy": "対象バージョン 1.2.100 以前はパネル自動アップグレード非対応です（> 1.2.100 または Snapshot タグが必要）。",
+    "latest_stable_channel": "最新安定版",
+    "latest_snapshot_channel": "最新 Snapshot",
+    "update_now": "更新",
+    "batch_update_now": "{{count}} 台を更新",
+    "custom_version": "バージョン指定（手入力）",
+    "custom_version_placeholder": "正確なタグを入力（例: 1.2.101 または Snapshot-2612260428）",
+    "no_release_available": "利用可能なバージョンなし",
+    "fallback_tag_label": "ノード参照"
   }
 }
