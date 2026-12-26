@@ -1831,6 +1831,22 @@
     "secret_copy_prevented": "Informasi rahasia tidak dapat disalin",
     "dashboard": {
       "title": "Pengaturan Dasbor"
+    },
+    "telemetry": {
+      "title": "Penyimpanan Telemetri",
+      "description": "SQL menyimpan ringkasan grafik dan antrean serah terima terbatas. Sampel mentah dihapus dari SQL setelah diarsipkan ke berkas .jsonl.zst.",
+      "hot": "Jendela serah terima mentah",
+      "hot_retention": "Retensi aman SQL panas",
+      "archive": "Retensi arsip mentah",
+      "archive_max_mib": "Kuota arsip dingin",
+      "archive_max_mib_hint": "Kuota arsip dingin menerima 0 (tak terbatas) atau 64–1.048.576 MiB. Segmen arsip tertua akan dihapus saat melebihi batas.",
+      "budget": "Anggaran antrean panas",
+      "minutes": "menit",
+      "days": "hari",
+      "mib": "MiB",
+      "invalid": "Masukkan bilangan bulat dalam batas yang ditampilkan.",
+      "precision": "Presisi retensi: 10d/1j, 1m/1h, 5m/2h, 30m/7h, 1j/15h, 2j/60h, 6j/180h, 12j/365h, lalu harian. Batas retensi setiap metrik tetap berlaku.",
+      "retention_notice": "Memperpendek retensi arsip akan menghapus permanen ekspor mentah yang kedaluwarsa. Total dan kalibrasi trafik tetap terpisah."
     }
   },
   "history_export": {

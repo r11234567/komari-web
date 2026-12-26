@@ -254,6 +254,7 @@ export interface DatabaseMaintenanceOutcome {
   before: number | null;
   after: number | null;
   success: boolean;
+  deferred: boolean;
   error?: string;
   size_error?: string;
 }
@@ -263,8 +264,10 @@ export interface DatabaseMaintenanceReport {
   after: number;
   size: number;
   all_succeeded: boolean;
+  deferred: boolean;
   main: DatabaseMaintenanceOutcome;
   monitoring: DatabaseMaintenanceOutcome;
+  traffic_evidence: DatabaseMaintenanceOutcome | null;
 }
 
 const maintenanceOutcome = (result?: {
@@ -273,6 +276,7 @@ const maintenanceOutcome = (result?: {
   beforeBytes?: bigint;
   afterBytes?: bigint;
   success: boolean;
+  deferred?: boolean;
   error: string;
   sizeError: string;
 }): DatabaseMaintenanceOutcome => ({
@@ -281,6 +285,7 @@ const maintenanceOutcome = (result?: {
   before: result?.beforeBytes === undefined ? null : byteCount(result.beforeBytes),
   after: result?.afterBytes === undefined ? null : byteCount(result.afterBytes),
   success: result?.success ?? false,
+  deferred: result?.deferred ?? false,
   error: result?.error || undefined,
   size_error: result?.sizeError || undefined,
 });
@@ -303,7 +308,9 @@ export async function vacuumDatabase(signal?: AbortSignal, authorizationToken?: 
     after: result ? byteCount(result.afterBytes) : 0,
     size: result ? byteCount(result.sizeBytes) : 0,
     all_succeeded: result?.allSucceeded ?? false,
+    deferred: result?.deferred ?? false,
     main: maintenanceOutcome(result?.main),
     monitoring: maintenanceOutcome(result?.monitoring),
+    traffic_evidence: result?.trafficEvidence ? maintenanceOutcome(result.trafficEvidence) : null,
   };
 }

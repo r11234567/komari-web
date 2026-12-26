@@ -2273,6 +2273,8 @@
       "hot": "原始明细交接窗口",
       "hot_retention": "热明细安全保留期",
       "archive": "明细归档保留期",
+      "archive_max_mib": "冷归档容量上限",
+      "archive_max_mib_hint": "冷归档容量上限支持 0（不限制）或 64–1,048,576 MiB；超出后将自动淘汰最早的归档分段。",
       "budget": "热数据积压预算",
       "minutes": "分钟",
       "days": "天",
