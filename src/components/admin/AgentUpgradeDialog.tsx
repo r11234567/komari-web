@@ -106,6 +106,8 @@ function targetWarningLabel(reason: UpgradeTargetWarningReason, t: (k: string) =
       return t("agent_upgrade.target_downgrade");
     case "stable_to_snapshot":
       return t("agent_upgrade.target_stable_to_snapshot");
+    case "legacy_target":
+      return t("agent_upgrade.target_legacy");
     case "invalid_target":
       return t("agent_upgrade.target_invalid");
   }
