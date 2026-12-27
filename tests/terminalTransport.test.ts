@@ -148,3 +148,49 @@ test("terminal input: lock discards queued commands; backlog overflow is explici
   queue.resize(20, 80);
   assert.equal(calls, 0);
 });
+
+test("terminal input: in-flight rejection after explicit dispose does not trigger onError", { timeout: 3000 }, async () => {
+  const controller = new AbortController();
+  const started = deferred();
+  let rejectRpc!: (reason: unknown) => void;
+  let errors = 0;
+  const queue = createTerminalCommandQueue({
+    signal: controller.signal,
+    input: () => new Promise((_, reject) => { rejectRpc = reject; started.resolve(); }),
+    resize: async () => {},
+    onError: () => { errors++; },
+  });
+  queue.input(new Uint8Array([97]));
+  await started.promise;
+  queue.dispose();
+  rejectRpc(new Error("stream closed after dispose"));
+  await tick();
+  assert.equal(errors, 0);
+  assert.equal(controller.signal.aborted, false);
+});
+
+test("terminal input: single oversized paste reports error without permanently closing queue", { timeout: 3000 }, async () => {
+  const controller = new AbortController();
+  const finished = deferred();
+  const received: string[] = [];
+  let errors = 0;
+  const queue = createTerminalCommandQueue({
+    signal: controller.signal,
+    input: async (_seq, data) => {
+      received.push(new TextDecoder().decode(data));
+      finished.resolve();
+    },
+    resize: async () => {},
+    onError: () => { errors++; },
+  });
+  try {
+    queue.input(new Uint8Array((1 << 20) + 1));
+    assert.equal(errors, 1);
+    queue.input(new TextEncoder().encode("ok"));
+    await finished.promise;
+    assert.deepEqual(received, ["ok"]);
+  } finally {
+    controller.abort();
+    queue.dispose();
+  }
+});

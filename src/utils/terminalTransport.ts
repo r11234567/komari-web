@@ -29,8 +29,9 @@ export function createTerminalCommandQueue(options: {
     options.signal.removeEventListener("abort", dispose);
   };
   const fail = (error: unknown) => {
+    if (closed || options.signal.aborted) return;
     dispose();
-    if (!options.signal.aborted) options.onError(error);
+    options.onError(error);
   };
   const pump = async () => {
     timer = undefined;
@@ -67,7 +68,9 @@ export function createTerminalCommandQueue(options: {
     input(data: Uint8Array) {
       if (closed || options.signal.aborted || data.byteLength === 0) return;
       if (pendingBytes + data.byteLength > MAX_PENDING_INPUT_BYTES) {
-        fail(new Error("Terminal input backlog is full; reconnect before sending more input"));
+        if (!options.signal.aborted) {
+          options.onError(new Error("Terminal input backlog exceeded limit"));
+        }
         return;
       }
       pendingBytes += data.byteLength;

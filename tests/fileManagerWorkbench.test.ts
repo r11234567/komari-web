@@ -20,6 +20,7 @@ import {
   remoteAncestors,
   remoteBasename,
   remoteDirname,
+  resolveNegotiatedUploadChunkSize,
   resolveSymlinkTargetPath,
   sortRemoteFiles,
   type RemoteFileInfo,
@@ -216,4 +217,31 @@ test("Remote File Manager: Adaptive transfer chunk sizing boundaries", () => {
   // Progressive backoff (e.g. 413 Payload Too Large) keeps smallest successful size
   cacheTransferChunkSize(uuid, "upload", 8 * 1024 * 1024);
   assert.equal(getCachedTransferChunkSize(uuid, "upload"), 8 * 1024 * 1024);
+
+  // Adapted branch clamps both chunkSize and upperBound when requestedChunkSize > adaptiveUpperBound
+  const MiB = 1024 * 1024;
+  assert.deepEqual(resolveNegotiatedUploadChunkSize(8 * MiB, 6 * MiB, 4 * MiB, true), {
+    chunkSize: 4 * MiB,
+    upperBound: 4 * MiB,
+    ignoredReduction: true,
+  });
+  assert.deepEqual(resolveNegotiatedUploadChunkSize(8 * MiB, 3 * MiB, 4 * MiB, true), {
+    chunkSize: 3 * MiB,
+    upperBound: 3 * MiB,
+    ignoredReduction: false,
+  });
+});
+
+test("Remote File Manager: remoteDirname preserves UNC share roots and drive-relative prefixes", () => {
+  assert.equal(remoteDirname("//server/share"), "//server/share");
+  assert.equal(remoteDirname("//server/share/"), "//server/share");
+  assert.equal(remoteDirname("//server/share/file.txt"), "//server/share");
+  assert.equal(remoteDirname("//server/share/dir/file.txt"), "//server/share/dir");
+  assert.equal(remoteDirname("\\\\server\\share\\file.txt"), "//server/share");
+  assert.equal(remoteDirname("C:foo.txt"), "C:");
+  assert.equal(remoteDirname("C:dir/foo.txt"), "C:dir");
+  assert.equal(remoteDirname("C:"), "C:");
+  assert.equal(remoteDirname("C:/"), "C:/");
+  assert.equal(remoteDirname("C:/foo.txt"), "C:/");
+  assert.equal(remoteDirname("C:/dir/foo.txt"), "C:/dir");
 });
