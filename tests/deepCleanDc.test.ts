@@ -640,3 +640,110 @@ test("FI-05: GeneralNotification strictly validates expire_notification_lead_day
     { traffic_limit_percentage: 100 },
   ]);
 });
+
+test("FI-11: ThemeManaged aborts stale manifest fetch and prevents out-of-order overwrite", async () => {
+  const requests: Array<{ url: string; signal?: AbortSignal; deferred: ReturnType<typeof createDeferred<Response>> }> = [];
+  let activeTheme = "theme-alpha";
+  const harness = createHookHarness();
+  const code = transpileTSX("../src/pages/admin/theme_managed.tsx");
+  const exports: Record<string, any> = {};
+  const passthrough = (name: string) => {
+    const Comp = (props: any) =>
+      harness.React.createElement(name, props, ...(Array.isArray(props?.children) ? props.children : props?.children ? [props.children] : []));
+    (Comp as any).displayName = name;
+    return Comp;
+  };
+  const stableT = (k: string) => k;
+  const stableSettings = {};
+  vm.runInNewContext(code, {
+    exports,
+    AbortController,
+    DOMException,
+    Array,
+    Object,
+    String,
+    Error,
+    console: { ...console, log() {} },
+    encodeURIComponent,
+    fetch: (url: string, init?: { signal?: AbortSignal }) => {
+      const deferred = createDeferred<Response>();
+      requests.push({ url, signal: init?.signal, deferred });
+      return deferred.promise;
+    },
+    require(name: string) {
+      if (name === "react") return { __esModule: true, default: harness.React, ...harness.React };
+      if (name === "react-i18next") return { useTranslation: () => ({ t: stableT, i18n: { resolvedLanguage: "en", language: "en" } }) };
+      if (name === "sonner") return { toast: { error: () => {}, success: () => {} } };
+      if (name === "@/components/loading") return { __esModule: true, default: passthrough("Loading") };
+      if (name === "@/components/admin/ConfigFormTabs") return { __esModule: true, default: passthrough("ConfigFormTabs") };
+      if (name === "@/contexts/PublicInfoContext") {
+        return { usePublicInfo: () => ({ publicInfo: { theme: activeTheme, theme_settings: stableSettings }, refresh: () => {} }) };
+      }
+      if (name === "@/utils/i18nText") return { resolveI18nText: (v: unknown) => String(v ?? "") };
+      if (name === "@/utils/themeConfiguration") {
+        return {
+          THEME_CONFIGURATION_MANAGED: "managed",
+          adminThemeManifestPath: (t: string) => `/api/admin/theme/manifest?theme=${t}`,
+          getThemeConfigurationType: (cfg: any) => cfg?.type,
+          normalizeThemeManifest: (raw: any) => raw,
+        };
+      }
+      if (name === "@radix-ui/themes") {
+        return {
+          Flex: passthrough("Flex"),
+          Heading: passthrough("Heading"),
+          Button: passthrough("Button"),
+          Callout: { Root: passthrough("CalloutRoot"), Text: passthrough("CalloutText") },
+        };
+      }
+      throw new Error(`Unexpected import ${name}`);
+    },
+  });
+
+  // 1. Mount with theme-alpha
+  harness.render(exports.default, {});
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].url, "/api/admin/theme/manifest?theme=theme-alpha");
+
+  // 2. Switch to theme-beta before alpha resolves -> alpha signal must abort
+  activeTheme = "theme-beta";
+  harness.render(exports.default, {});
+  assert.equal(requests.length, 2);
+  assert.equal(requests[0].signal?.aborted, true);
+  assert.equal(requests[1].url, "/api/admin/theme/manifest?theme=theme-beta");
+
+  // 3. Beta resolves FIRST
+  requests[1].deferred.resolve(Response.json({
+    configuration: {
+      type: "managed",
+      data: [{ name: "Beta Title", key: "beta_title", type: "string", default: "BETA_DEFAULT" }],
+    },
+  }));
+  await new Promise((r) => setImmediate(r));
+  let tree = harness.render(exports.default, {});
+  let form = collectNodes(tree).find((n) => n.type?.displayName === "ConfigFormTabs");
+  assert.ok(form);
+  assert.equal(form.props.items[0].key, "beta_title");
+  assert.equal(form.props.values.beta_title, "BETA_DEFAULT");
+
+  // 4. Stale alpha resolves LATE -> must NOT overwrite beta state
+  requests[0].deferred.resolve(Response.json({
+    configuration: {
+      type: "managed",
+      data: [{ name: "STALE_ALPHA_FIELD", key: "alpha_title", type: "string", default: "ALPHA_DEFAULT" }],
+    },
+  }));
+  await new Promise((r) => setImmediate(r));
+  tree = harness.render(exports.default, {});
+  form = collectNodes(tree).find((n) => n.type?.displayName === "ConfigFormTabs");
+  assert.ok(form);
+  assert.equal(form.props.items[0].key, "beta_title");
+  assert.equal(form.props.values.beta_title, "BETA_DEFAULT");
+
+  // 5. Unmount aborts any new in-flight request
+  activeTheme = "theme-gamma";
+  harness.render(exports.default, {});
+  assert.equal(requests.length, 3);
+  harness.unmount();
+  assert.equal(requests[2].signal?.aborted, true);
+});
