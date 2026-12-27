@@ -154,20 +154,17 @@ const InnerLayout = () => {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
-      if (!res.ok) {
-        const body = await res.json().catch(() => null);
+      const body = await res.json().catch(() => null);
+      if (!res.ok || body?.status === "error") {
         throw new Error(body?.message || res.statusText || `HTTP ${res.status}`);
       }
-      await res.json().catch(() => null);
       toast.success(t("common.updated_successfully"));
       setBatchDialogOpen(false);
       refresh();
     } catch (error) {
       console.error("Error updating offline notifications:", error);
       toast.error(
-        t("common.error", {
-          message: error instanceof Error ? error.message : String(error),
-        })
+        error instanceof Error ? error.message : t("common.error")
       );
     } finally {
       setBatchLoading(false);
@@ -407,13 +404,12 @@ const ActionButtons = ({
                     },
                   ]),
                 });
-                if (!res.ok) {
-                  const body = await res.json().catch(() => null);
+                const body = await res.json().catch(() => null);
+                if (!res.ok || body?.status === "error") {
                   throw new Error(
                     body?.message || res.statusText || `HTTP ${res.status}`
                   );
                 }
-                await res.json().catch(() => null);
                 toast.success(t("common.updated_successfully"));
                 setEditOpen(false);
                 refresh();
@@ -423,10 +419,7 @@ const ActionButtons = ({
                   error
                 );
                 toast.error(
-                  t("common.error", {
-                    message:
-                      error instanceof Error ? error.message : String(error),
-                  })
+                  error instanceof Error ? error.message : t("common.error")
                 );
               } finally {
                 setEditSaving(false);

@@ -352,11 +352,15 @@ export const prepareChartData = (
   const unitAxes = new Map<string, "left" | "right">();
   const axes: ChartAxis[] = [];
   const series: RenderSeries[] = [];
+  const omittedSeries: RenderSeries[] = [];
   for (const item of orderedSeries) {
     const unitKey = metricUnitKey(item);
     let yAxisId = unitAxes.get(unitKey);
     if (!yAxisId) {
-      if (unitAxes.size >= 2) continue;
+      if (unitAxes.size >= 2) {
+        omittedSeries.push(item);
+        continue;
+      }
       yAxisId = unitAxes.size === 0 ? "left" : "right";
       unitAxes.set(unitKey, yAxisId);
       axes.push({ id: yAxisId, kind: item.kind, orientation: yAxisId });
@@ -377,7 +381,7 @@ export const prepareChartData = (
     return plottedRow;
   });
 
-  return { rows, series, axes };
+  return { rows, series, axes, omittedSeries };
 };
 
 export const labelFormatter = (hours: number | undefined) => {

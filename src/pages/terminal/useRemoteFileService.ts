@@ -19,7 +19,7 @@ export interface RemoteFileService {
   read: (path: string) => Promise<RemoteFileReadResult>;
   saveEdit: (path: string, original: Uint8Array, replacement: Uint8Array) => Promise<void>;
   mkdir: (path: string, mode?: string) => Promise<void>;
-  search: (path: string, query: string, content: boolean) => Promise<RemoteSearchResult>;
+  search: (path: string, query: string, content: boolean, signal?: AbortSignal) => Promise<RemoteSearchResult>;
   remove: (path: string) => Promise<void>;
   move: (source: string, destination: string) => Promise<void>;
   copy: (source: string, destination: string) => Promise<void>;
@@ -266,14 +266,17 @@ export const useRemoteFileService = (uuid: string): RemoteFileService => {
   );
 
   const search = useCallback(
-    async (path: string, query: string, content: boolean) => {
+    async (path: string, query: string, content: boolean, signal?: AbortSignal) => {
+      const options = signal
+        ? { signal: AbortSignal.any([lifetime.controller.signal, signal]) }
+        : callOptions;
       const response = await connectClients.file.searchFiles({
         agentId: uuid,
         path,
         query,
         content,
         maxResults: 200,
-      }, callOptions);
+      }, options);
       return {
         matches: response.matches.map((m) => ({
           path: m.path,
@@ -284,7 +287,7 @@ export const useRemoteFileService = (uuid: string): RemoteFileService => {
         limited: response.limited,
       };
     },
-    [uuid, callOptions],
+    [uuid, callOptions, lifetime],
   );
 
   const remove = useCallback(

@@ -1,6 +1,7 @@
 import React, { useRef } from "react";
 import { Dialog, Box, Flex, Button, Text, Card } from "@radix-ui/themes";
 import { Upload as UploadIcon } from "lucide-react";
+import { matchesAccept } from "@/utils/uploadAccept";
 
 export type UploadDialogProps = {
   open: boolean;
@@ -19,26 +20,6 @@ export type UploadDialogProps = {
   onFileSelected?: (file: File) => void;
   closeLabel?: React.ReactNode;
 };
-
-// Utility to match file by accept list (extensions or mime types)
-function matchesAccept(file: File, accept: string | undefined) {
-  if (!accept || accept.trim() === "" || accept === "*/*") return true;
-  const items = accept.split(",").map((s) => s.trim().toLowerCase());
-  const name = file.name.toLowerCase();
-  const type = (file.type || "").toLowerCase();
-  for (const it of items) {
-    if (it.startsWith(".")) {
-      if (name.endsWith(it)) return true;
-    } else if (it.includes("/")) {
-      if (type === it) return true;
-      // wildcard like image/*
-      const [m] = it.split("/");
-      const [fm] = type.split("/");
-      if (m && m === fm) return true;
-    }
-  }
-  return false;
-}
 
 const UploadDialog: React.FC<UploadDialogProps> = ({
   open,

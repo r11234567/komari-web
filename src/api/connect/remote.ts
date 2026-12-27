@@ -217,6 +217,8 @@ export async function* watchRemoteSession(input: {
       acknowledge: (acceptedSequence) => acknowledgeRemoteSessionEvents({
         sessionId: input.sessionId, acceptedSequence, signal,
       }),
+      shouldRetry: reconnectableStreamError,
+      maxConsecutiveFailures: 3,
       onError: (error) => {
         acknowledgementError = error;
         connection.abort();

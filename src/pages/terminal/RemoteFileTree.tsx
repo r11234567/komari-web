@@ -32,11 +32,13 @@ import {
   copyTextToClipboard,
   formatClipboardPath,
   getDroppedUploadFiles,
+  isInvalidMoveDestination,
   joinRemotePath,
   normalizeRemotePath,
   remoteAncestors,
   remoteBasename,
   remoteDirname,
+  remotePathsEqual,
   sortRemoteFiles,
   type RemoteFileInfo,
 } from "./fileManagerApi";
@@ -73,20 +75,6 @@ type DragTarget =
   | { kind: "root" }
   | { kind: "directory"; path: string }
   | { kind: "file"; path: string };
-
-const isWithinRemoteDirectory = (path: string, directory: string) => {
-  const source = normalizeRemotePath(path).replace(/\/$/, "");
-  const target = normalizeRemotePath(directory).replace(/\/$/, "");
-  if (source.toLowerCase() === target.toLowerCase()) return false;
-  return source.toLowerCase().startsWith(`${target}/`.toLowerCase());
-};
-
-const isInvalidMoveDestination = (source: string, destination: string) => {
-  const normalizedSource = normalizeRemotePath(source).replace(/\/$/, "");
-  const normalizedDestination = normalizeRemotePath(destination).replace(/\/$/, "");
-  return normalizedSource.toLowerCase() === normalizedDestination.toLowerCase()
-    || isWithinRemoteDirectory(destination, source);
-};
 
 const encodeRemoteDragPaths = (paths: string[]) =>
   `komari-remote-paths:${JSON.stringify(paths)}`;
@@ -162,6 +150,8 @@ export const RemoteFileTree = ({
   const treeScrollRef = useRef<HTMLDivElement | null>(null);
   const marqueeStartRef = useRef<number | null>(null);
   const marqueeActiveRef = useRef(false);
+  const inlineRenameSettledRef = useRef(false);
+  const inlineCreateSettledRef = useRef(false);
   const { contextMenuPosition, contextMenuOpen, openContextMenu, closeContextMenu } = useContextMenu();
 
   const loadDirectory = useCallback(
@@ -374,13 +364,19 @@ export const RemoteFileTree = ({
   const pasteInto = useCallback(
     async (destination: string) => {
       if (!uuid || !clipboardSource) return;
-      const sourceParents = new Set(clipboardSource.paths.map((source) => remoteDirname(source)));
+      const actionable = clipboardSource.paths.filter((source) => {
+        const target = joinRemotePath(destination, remoteBasename(source));
+        if (remotePathsEqual(target, source)) return false;
+        if (clipboardSource.cut && isInvalidMoveDestination(source, destination)) return false;
+        return true;
+      });
+      if (actionable.length === 0) return;
+      const sourceParents = new Set(actionable.map((source) => remoteDirname(source)));
       const refreshPaths = Array.from(new Set([destination, ...sourceParents]));
       setSubmitting(true);
       try {
-        for (const source of clipboardSource.paths) {
+        for (const source of actionable) {
           const target = joinRemotePath(destination, remoteBasename(source));
-          if (target.toLowerCase() === source.toLowerCase()) continue;
           if (clipboardSource.cut) {
             await fileService.move(source, target);
             onFileRenamed?.(source, target);
@@ -388,7 +384,10 @@ export const RemoteFileTree = ({
             await fileService.copy(source, target);
           }
         }
-        setClipboardSource(null);
+        if (clipboardSource.cut) {
+          const remaining = clipboardSource.paths.filter((source) => !actionable.includes(source));
+          setClipboardSource(remaining.length > 0 ? { ...clipboardSource, paths: remaining } : null);
+        }
         await Promise.all(refreshPaths.map((path) => loadDirectory(path, true)));
         toast.success(t("file_manager.action_success", "File operation completed"));
         onChanged?.();
@@ -405,6 +404,7 @@ export const RemoteFileTree = ({
   const startCreate = useCallback((kind: "file" | "folder", parentPath: string) => {
     setAction(null);
     setActionFile(null);
+    inlineCreateSettledRef.current = false;
     setCreatingEntry({ kind, parentPath, name: "" });
     if (parentPath !== rootPath && parentPath !== "/") {
       setExpanded((current) => new Set(current).add(parentPath));
@@ -413,6 +413,8 @@ export const RemoteFileTree = ({
   }, [loadDirectory, rootPath]);
 
   const submitCreate = useCallback(async () => {
+    if (inlineCreateSettledRef.current) return;
+    inlineCreateSettledRef.current = true;
     const entry = creatingEntry;
     const name = entry?.name.trim();
     setCreatingEntry(null);
@@ -439,6 +441,7 @@ export const RemoteFileTree = ({
   }, [creatingEntry, fileService, loadDirectory, onChanged, t, uploadBlob, uuid]);
 
   const cancelCreate = useCallback(() => {
+    inlineCreateSettledRef.current = true;
     setCreatingEntry(null);
   }, []);
 
@@ -490,6 +493,12 @@ export const RemoteFileTree = ({
     uuid,
   ]);
 
+  const beginInlineRename = useCallback((path: string, name: string) => {
+    inlineRenameSettledRef.current = false;
+    setRenamingPath(path);
+    setRenameValue(name);
+  }, []);
+
   const buildContextMenuItems = useCallback(
     (file: RemoteFileInfo | null): ContextMenuItemConfig[] => {
       if (!file || file.path === rootPath) {
@@ -528,15 +537,14 @@ export const RemoteFileTree = ({
         { key: "cut", label: t("file_manager.cut", "Cut"), icon: <Scissors size={14} />, onSelect: () => setClipboardSource({ paths: [file.path], cut: true }) },
         { key: "paste", label: clipboardSource ? (clipboardSource.cut ? t("file_manager.move_here", "Move here") : t("file_manager.copy_here", "Copy here")) : t("file_manager.paste", "Paste"), icon: <FolderInput size={14} />, disabled: !clipboardSource || !file.is_dir, onSelect: () => void pasteInto(file.path) },
         { key: "rename", label: t("file_manager.rename", "Rename"), icon: <Pencil size={14} />, separatorBefore: true, onSelect: () => {
-          setRenamingPath(file.path);
-          setRenameValue(file.name);
+          beginInlineRename(file.path, file.name);
         } },
         { key: "permissions", label: t("file_manager.permissions", "Permissions"), icon: <KeyRound size={14} />, onSelect: () => beginAction("permissions", file) },
         { key: "delete", label: t("file_manager.delete", "Delete"), icon: <Trash2 size={14} />, destructive: true, separatorBefore: true, onSelect: () => onDeleteFiles?.([file]) },
       );
       return items;
     },
-    [beginAction, clipboardSource, copySelectedPaths, downloadFile, loadDirectory, onOpenFile, onDeleteFiles, openUpload, pasteInto, rootPath, startCreate, t, toggleDirectory],
+    [beginAction, beginInlineRename, clipboardSource, copySelectedPaths, downloadFile, loadDirectory, onOpenFile, onDeleteFiles, openUpload, pasteInto, rootPath, startCreate, t, toggleDirectory],
   );
 
   const resolveActiveSelection = useCallback((file: RemoteFileInfo): RemoteFileInfo[] => {
@@ -550,7 +558,7 @@ export const RemoteFileTree = ({
   const moveSelectedPaths = useCallback(async (sourcePaths: string[], destination: string) => {
     const movedPaths = sourcePaths.filter((source) => {
       const targetPath = joinRemotePath(destination, remoteBasename(source));
-      return targetPath !== source && !isInvalidMoveDestination(source, destination);
+      return !remotePathsEqual(targetPath, source) && !isInvalidMoveDestination(source, destination);
     });
     if (movedPaths.length === 0) {
       setInternalDrag(null);
@@ -664,11 +672,12 @@ export const RemoteFileTree = ({
     const selectedPath = String(selectedPathsRef.current.values().next().value);
     const selectedFile = findTreeFile(rootPath, selectedPath, children);
     if (!selectedFile) return;
-    setRenamingPath(selectedPath);
-    setRenameValue(selectedFile.name);
-  }, [children, rootPath]);
+    beginInlineRename(selectedPath, selectedFile.name);
+  }, [beginInlineRename, children, rootPath]);
 
   const submitInlineRename = useCallback(async () => {
+    if (inlineRenameSettledRef.current) return;
+    inlineRenameSettledRef.current = true;
     const file = findTreeFile(rootPath, renamingPath ?? "", children);
     const name = renameValue.trim();
     setRenamingPath(null);
@@ -689,6 +698,7 @@ export const RemoteFileTree = ({
   }, [children, fileService, loadDirectory, onChanged, onFileRenamed, renameValue, renamingPath, rootPath, t, uuid]);
 
   const cancelInlineRename = useCallback(() => {
+    inlineRenameSettledRef.current = true;
     setRenamingPath(null);
     setRenameValue("");
   }, []);

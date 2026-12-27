@@ -31,6 +31,14 @@ import React from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
+async function parseApiResponse(res: Response, fallbackError: string) {
+  const data = await res.json().catch(() => null);
+  if (!res.ok || data?.status === "error") {
+    throw new Error(data?.message || res.statusText || (res.status ? `HTTP ${res.status}` : fallbackError));
+  }
+  return data;
+}
+
 const LoadPage = () => {
   return (
     <LoadAlertProvider>
@@ -103,75 +111,63 @@ const Row = ({ alert }: { alert: LoadAlert }) => {
     interval: alert.interval || 15,
   });
 
-  const submitEdit = (newForm: typeof form) => {
+  const submitEdit = async (newForm: typeof form) => {
     setEditSaving(true);
-    fetch("/api/admin/notification/load/edit", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        notifications: [
-          {
-            id: alert.id,
-            name: newForm.name,
-            metric: newForm.metric,
-            threshold: newForm.threshold,
-            ratio: newForm.ratio,
-            clients: newForm.clients,
-            interval: newForm.interval,
-          },
-        ],
-      }),
-    })
-      .then((res) => {
-        if (!res.ok) {
-          return res.json().then((data) => {
-            throw new Error(data?.message || t("common.error"));
-          });
-        }
-        return res.json();
-      })
-      .then(() => {
-        setEditOpen(false);
-        toast.success(t("common.updated_successfully"));
-        refresh();
-      })
-      .catch((error) => {
-        toast.error(error.message);
-      })
-      .finally(() => setEditSaving(false));
+    try {
+      const res = await fetch("/api/admin/notification/load/edit", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          notifications: [
+            {
+              id: alert.id,
+              name: newForm.name,
+              metric: newForm.metric,
+              threshold: newForm.threshold,
+              ratio: newForm.ratio,
+              clients: newForm.clients,
+              interval: newForm.interval,
+            },
+          ],
+        }),
+      });
+      await parseApiResponse(res, t("common.error"));
+      setEditOpen(false);
+      toast.success(t("common.updated_successfully"));
+      refresh();
+      return true;
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : t("common.error"));
+      return false;
+    } finally {
+      setEditSaving(false);
+    }
   };
 
   // 编辑提交
   const handleEdit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    submitEdit(form);
+    void submitEdit(form);
   };
 
   // 删除
-  const handleDelete = () => {
+  const handleDelete = async () => {
     setDeleteLoading(true);
-    fetch("/api/admin/notification/load/delete", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id: [alert.id] }),
-    })
-      .then((res) => {
-        if (!res.ok) {
-          return res.json().then((data) => {
-            throw new Error(data?.message || t("common.error"));
-          });
-        }
-        return res.json();
-      })
-      .then(() => {
-        setDeleteOpen(false);
-        toast.success(t("common.deleted_successfully"));
-        refresh();
-      })
-      .catch((error) => {
-        toast.error(error.message);
-      })
-      .finally(() => setDeleteLoading(false));
+    try {
+      const res = await fetch("/api/admin/notification/load/delete", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: [alert.id] }),
+      });
+      await parseApiResponse(res, t("common.error"));
+      setDeleteOpen(false);
+      toast.success(t("common.deleted_successfully"));
+      refresh();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : t("common.error"));
+    } finally {
+      setDeleteLoading(false);
+    }
   };
 
   return (
@@ -193,11 +189,22 @@ const Row = ({ alert }: { alert: LoadAlert }) => {
               })()
             : t("common.none")}
           <NodeSelectorDialog
-            value={form.clients ?? []}
+            value={alert.clients ?? []}
             hiddenUuidOnlyClient
             onChange={(uuids) => {
-              setForm((f) => ({ ...f, clients: uuids }));
-              submitEdit({ ...form, clients: uuids });
+              const previousClients = alert.clients || [];
+              const nextPayload = {
+                name: alert.name || "",
+                metric: alert.metric || "cpu",
+                threshold: alert.threshold || 80,
+                ratio: alert.ratio || 0.8,
+                clients: uuids,
+                interval: alert.interval || 15,
+              };
+              setForm(nextPayload);
+              void submitEdit(nextPayload).then((ok) => {
+                if (!ok) setForm((f) => ({ ...f, clients: previousClients }));
+              });
             }}
           >
             <IconButton
@@ -218,7 +225,22 @@ const Row = ({ alert }: { alert: LoadAlert }) => {
       </TableCell>
       <TableCell className="flex items-center gap-2">
         {/* 编辑按钮 */}
-        <Dialog.Root open={editOpen} onOpenChange={setEditOpen}>
+        <Dialog.Root
+          open={editOpen}
+          onOpenChange={(open) => {
+            if (open) {
+              setForm({
+                name: alert.name || "",
+                metric: alert.metric || "cpu",
+                threshold: alert.threshold || 80,
+                ratio: alert.ratio || 0.8,
+                clients: alert.clients || [],
+                interval: alert.interval || 15,
+              });
+            }
+            setEditOpen(open);
+          }}
+        >
           <Dialog.Trigger>
             <IconButton
               variant="soft"
@@ -363,7 +385,7 @@ const AddButton: React.FC = () => {
     "cpu" | "ram" | "disk" | "net_in" | "net_out"
   >("cpu");
   const [saving, setSaving] = React.useState(false);
-  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const payload = {
       name: e.currentTarget.load_name.value,
@@ -374,38 +396,26 @@ const AddButton: React.FC = () => {
       interval: parseInt(e.currentTarget.interval.value, 10),
     };
     setSaving(true);
-    fetch("/api/admin/notification/load/add", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(payload),
-    })
-      .then((response) => {
-        if (response.ok) {
-          setIsOpen(false);
-          setSelected([]);
-          setSelectedType("cpu");
-          toast.success(t("common.success"));
-        } else {
-          response
-            .json()
-            .then((data) => {
-              toast.error(data?.message || t("common.error"));
-            })
-            .catch((error) => {
-              toast.error(error.message);
-            });
-        }
-      })
-      .catch((error) => {
-        console.error("Error adding load alert:", error);
-        toast.error(error.message);
-      })
-      .finally(() => {
-        setSaving(false);
-        refresh();
+    try {
+      const response = await fetch("/api/admin/notification/load/add", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(payload),
       });
+      await parseApiResponse(response, t("common.error"));
+      setIsOpen(false);
+      setSelected([]);
+      setSelectedType("cpu");
+      toast.success(t("common.success"));
+      refresh();
+    } catch (error) {
+      console.error("Error adding load alert:", error);
+      toast.error(error instanceof Error ? error.message : t("common.error"));
+    } finally {
+      setSaving(false);
+    }
   };
   return (
     <Dialog.Root open={isOpen} onOpenChange={setIsOpen}>

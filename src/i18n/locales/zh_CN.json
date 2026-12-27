@@ -596,6 +596,7 @@
     "recentDays_other": "最近 {{count}} 天",
     "recentWeek": "最近 1 周",
     "removeMetric": "删除指标",
+    "axisLimitNotice": "单图最多显示 2 种单位",
     "sampling": {
       "first": "第一个值",
       "last": "最后一个值",

@@ -9,9 +9,11 @@ import {
   MIN_TRANSFER_CHUNK_SIZE,
   TRANSFER_CHUNK_SIZE,
   joinRemotePath,
+  nextReducedTransferChunkSize,
   normalizeRemotePath,
   remoteBasename,
   remoteDirname,
+  resolveFailedTransferChunkSize,
 } from "./fileManagerApi";
 
 export interface RemoteUploadProgress {
@@ -87,27 +89,6 @@ const isChunkTransportError = (error: unknown) => {
     return error.status === 408 || error.status === 502 || error.status === 504;
   }
   return error instanceof Error && /network|timed out|timeout|broken pipe|connection reset|closed pipe/i.test(error.message);
-};
-
-/** Choose a 1 MiB-aligned midpoint below a rejected request size. */
-const nextReducedTransferChunkSize = (failedSize: number, upperBound: number) => {
-  if (!Number.isFinite(failedSize) || failedSize <= MIN_TRANSFER_CHUNK_SIZE) {
-    return null;
-  }
-  const high = Math.min(
-    failedSize,
-    Number.isFinite(upperBound) && upperBound > 0 ? upperBound : failedSize,
-  );
-  if (high <= MIN_TRANSFER_CHUNK_SIZE) {
-    return MIN_TRANSFER_CHUNK_SIZE;
-  }
-  let candidate = MIN_TRANSFER_CHUNK_SIZE + Math.floor((high - MIN_TRANSFER_CHUNK_SIZE) / 2);
-  candidate = Math.floor(candidate / MIN_TRANSFER_CHUNK_SIZE) * MIN_TRANSFER_CHUNK_SIZE;
-  candidate = Math.max(MIN_TRANSFER_CHUNK_SIZE, candidate);
-  if (candidate >= failedSize) {
-    candidate = Math.max(MIN_TRANSFER_CHUNK_SIZE, failedSize - 1);
-  }
-  return candidate < failedSize ? candidate : null;
 };
 
 const shouldRetryUploadError = (error: unknown) => {
@@ -429,14 +410,15 @@ export const useRemoteFileUpload = (
             return;
           } catch (error) {
             if (signal.aborted) throw error;
+            const failedChunkSize = resolveFailedTransferChunkSize(chunkSize, chunkItem.size, file.size);
             if (resizeRequested) {
-              throw resizeError ?? new ChunkTooLargeError(chunkItem.size, error);
+              throw resizeError ?? new ChunkTooLargeError(failedChunkSize, error);
             }
             if (isPayloadTooLargeError(error)) {
               // A proxy has rejected this request body. Abort all sibling
               // requests so the whole session can be restarted with one
               // consistent chunk geometry.
-              resizeError ??= new ChunkTooLargeError(chunkItem.size, error);
+              resizeError ??= new ChunkTooLargeError(failedChunkSize, error);
               resizeRequested = true;
               for (const request of [...activeRequests]) {
                 request.abort();
@@ -458,13 +440,13 @@ export const useRemoteFileUpload = (
               // Some proxies close a large body without returning 413. Let
               // the session retry with a smaller logical chunk in that case.
               if (isChunkTransportError(error)) {
-                throw new ChunkTooLargeError(chunkItem.size, error);
+                throw new ChunkTooLargeError(failedChunkSize, error);
               }
               throw error;
             }
             await sleep(delay, signal);
             if (resizeRequested) {
-              throw resizeError ?? new ChunkTooLargeError(chunkItem.size, "upload session is being resized");
+              throw resizeError ?? new ChunkTooLargeError(failedChunkSize, "upload session is being resized");
             }
             delay *= 2;
           }

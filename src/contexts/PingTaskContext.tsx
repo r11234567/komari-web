@@ -26,29 +26,40 @@ export const PingTaskProvider: React.FC<{ children: React.ReactNode }> = ({
   children,
 }) => {
   const [pingTasks, setPingTasks] = React.useState<PingTask[] | null>(null);
-  const [isLoading, setIsLoading] = React.useState<boolean>(false);
+  const [isLoading, setIsLoading] = React.useState<boolean>(true);
   const [error, setError] = React.useState<string | null>(null);
+  const mountedRef = React.useRef(true);
+  const requestIdRef = React.useRef(0);
 
-  const refresh = () => {
+  const refresh = React.useCallback(() => {
+    const requestId = ++requestIdRef.current;
     setError(null);
     listPingTasks()
       .then((tasks) => {
-        setPingTasks(tasks);
+        if (mountedRef.current && requestIdRef.current === requestId) {
+          setPingTasks(tasks);
+        }
       })
       .catch((err) => {
-        setError(err.message || "An error occurred while fetching ping tasks");
+        if (mountedRef.current && requestIdRef.current === requestId) {
+          setError(err.message || "An error occurred while fetching ping tasks");
+        }
       })
       .finally(() => {
-        setIsLoading(false);
+        if (mountedRef.current && requestIdRef.current === requestId) {
+          setIsLoading(false);
+        }
       });
-  };
+  }, []);
 
   React.useEffect(() => {
+    mountedRef.current = true;
     setIsLoading(true);
-
     refresh();
-    setIsLoading(false);
-  }, []);
+    return () => {
+      mountedRef.current = false;
+    };
+  }, [refresh]);
 
   return (
     <PingTaskContext.Provider value={{ pingTasks, isLoading, error, refresh }}>

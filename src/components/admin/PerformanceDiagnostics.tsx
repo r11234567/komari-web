@@ -47,6 +47,19 @@ export function PerformanceDiagnostics({ agentId }: { agentId: string }) {
   const [state, setState] = React.useState<OperationState>(OperationState.UNSPECIFIED);
   const streamRef = React.useRef<AbortController | null>(null);
 
+  React.useEffect(() => {
+    streamRef.current?.abort();
+    streamRef.current = null;
+    setBusy(false);
+    setOutput("");
+    setReport(null);
+    setState(OperationState.UNSPECIFIED);
+    return () => {
+      streamRef.current?.abort();
+      streamRef.current = null;
+    };
+  }, [agentId]);
+
   const run = async () => {
     streamRef.current?.abort();
     const controller = new AbortController();
@@ -74,6 +87,7 @@ export function PerformanceDiagnostics({ agentId }: { agentId: string }) {
             { signal, timeoutMs },
           ),
       );
+      if (controller.signal.aborted || streamRef.current !== controller) return;
       if (response.session) {
         setState(response.session.state);
         const signal = AbortSignal.any([
@@ -85,6 +99,7 @@ export function PerformanceDiagnostics({ agentId }: { agentId: string }) {
           { signal, timeoutMs: DEFAULT_STREAM_DEADLINE_MS },
         );
         for await (const msg of stream) {
+          if (controller.signal.aborted || streamRef.current !== controller) return;
           if (msg.heartbeat) continue;
           if (msg.event) {
             const finished = terminalStates.has(msg.event.state);
@@ -100,14 +115,17 @@ export function PerformanceDiagnostics({ agentId }: { agentId: string }) {
         }
       }
     } catch (err) {
-      if (!controller.signal.aborted) {
+      if (!controller.signal.aborted && streamRef.current === controller) {
         toast.error(err instanceof Error ? err.message : t("rescue.diagnostics_failed"));
       }
     } finally {
-      if (!controller.signal.aborted) {
-        const tail = decoder.finish();
-        if (tail) setOutput((prev) => prev + tail);
-        setBusy(false);
+      if (streamRef.current === controller) {
+        streamRef.current = null;
+        if (!controller.signal.aborted) {
+          const tail = decoder.finish();
+          if (tail) setOutput((prev) => prev + tail);
+          setBusy(false);
+        }
       }
     }
   };

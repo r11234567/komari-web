@@ -52,10 +52,12 @@ import {
   fileDownloadUrl,
   copyTextToClipboard,
   getDroppedUploadFiles,
+  isInvalidMoveDestination,
   joinRemotePath,
   normalizeRemotePath,
   remoteBasename,
   remoteDirname,
+  remotePathsEqual,
   resolveSymlinkTargetPath,
   sortRemoteFiles,
   type RemoteFileInfo,
@@ -82,20 +84,6 @@ type CreatingEntry = {
 type DragTarget =
   | { kind: "blank" }
   | { kind: "directory"; path: string };
-
-const isWithinRemoteDirectory = (path: string, directory: string) => {
-  const source = normalizeRemotePath(path).replace(/\/$/, "");
-  const target = normalizeRemotePath(directory).replace(/\/$/, "");
-  if (source.toLowerCase() === target.toLowerCase()) return false;
-  return source.toLowerCase().startsWith(`${target}/`.toLowerCase());
-};
-
-const isInvalidMoveDestination = (source: string, destination: string) => {
-  const normalizedSource = normalizeRemotePath(source).replace(/\/$/, "");
-  const normalizedDestination = normalizeRemotePath(destination).replace(/\/$/, "");
-  return normalizedSource.toLowerCase() === normalizedDestination.toLowerCase()
-    || isWithinRemoteDirectory(destination, source);
-};
 
 const encodeRemoteDragPaths = (paths: string[]) =>
   `komari-remote-paths:${JSON.stringify(paths)}`;
@@ -182,9 +170,26 @@ const FileManagerPanel = ({ uuid }: FileManagerPanelProps) => {
   const [clipboardSource, setClipboardSource] = useState<ClipboardState>(null);
 
   const requestVersionRef = useRef(0);
+  const searchVersionRef = useRef(0);
+  const searchAbortRef = useRef<AbortController | null>(null);
+  const inlineRenameSettledRef = useRef(false);
+  const inlineCreateSettledRef = useRef(false);
   const uploadInputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement | null>(null);
   const marqueeStartRef = useRef<number | null>(null);
+
+  const cancelActiveSearch = useCallback(() => {
+    searchVersionRef.current += 1;
+    searchAbortRef.current?.abort();
+    searchAbortRef.current = null;
+    setSearching(false);
+  }, []);
+
+  useEffect(() => () => {
+    searchVersionRef.current += 1;
+    searchAbortRef.current?.abort();
+    searchAbortRef.current = null;
+  }, []);
 
   const selectedFiles = files.filter((file) => selectedPathsRef.current.has(file.path));
   const selectedFile = selectedFiles.length === 1 ? selectedFiles[0] : null;
@@ -279,6 +284,7 @@ const FileManagerPanel = ({ uuid }: FileManagerPanelProps) => {
   const loadDirectory = useCallback(
     async (path: string) => {
       if (!uuid) return;
+      cancelActiveSearch();
       const version = ++requestVersionRef.current;
       setLoading(true);
       let items: RemoteFileInfo[] = [];
@@ -301,10 +307,11 @@ const FileManagerPanel = ({ uuid }: FileManagerPanelProps) => {
         if (requestVersionRef.current === version) setLoading(false);
       }
     },
-    [fileService, t, uuid],
+    [cancelActiveSearch, fileService, t, uuid],
   );
   useEffect(() => {
     if (uuid && workspaceRevision > 0 && !workspaceState.grants.has(uuid)) return;
+    cancelActiveSearch();
     requestVersionRef.current += 1;
     const cachedPath = uuid ? pathCacheRef.current.get(uuid) : null;
     if (cachedPath) {
@@ -324,7 +331,7 @@ const FileManagerPanel = ({ uuid }: FileManagerPanelProps) => {
     setSelectedPath(null);
     setSearchResult(null);
     void loadDirectory("/");
-  }, [loadDirectory, uuid, workspaceRevision]);
+  }, [cancelActiveSearch, loadDirectory, uuid, workspaceRevision]);
 
   const refresh = useCallback(async () => {
     const targetPath = normalizeRemotePath(currentPath || "/");
@@ -390,7 +397,7 @@ const FileManagerPanel = ({ uuid }: FileManagerPanelProps) => {
   const moveSelectedPaths = useCallback(async (sourcePaths: string[], destination: string) => {
     const movedPaths = sourcePaths.filter((source) => {
       const targetPath = joinRemotePath(destination, remoteBasename(source));
-      return targetPath !== source && !isInvalidMoveDestination(source, destination);
+      return !remotePathsEqual(targetPath, source) && !isInvalidMoveDestination(source, destination);
     });
     if (movedPaths.length === 0) {
       setInternalDrag(null);
@@ -423,13 +430,20 @@ const FileManagerPanel = ({ uuid }: FileManagerPanelProps) => {
     internalDragPathsRef.current = null;
   }, [clipboardSource, fileService, refresh, t]);
 
+  const beginInlineRename = useCallback((path: string, name: string) => {
+    inlineRenameSettledRef.current = false;
+    setRenamingPath(path);
+    setRenameValue(name);
+  }, []);
+
   const renameSelected = useCallback(() => {
     if (!selectedFile) return;
-    setRenamingPath(selectedFile.path);
-    setRenameValue(selectedFile.name);
-  }, [selectedFile]);
+    beginInlineRename(selectedFile.path, selectedFile.name);
+  }, [beginInlineRename, selectedFile]);
 
   const submitInlineRename = useCallback(async () => {
+    if (inlineRenameSettledRef.current) return;
+    inlineRenameSettledRef.current = true;
     const file = files.find((item) => item.path === renamingPath);
     const name = renameValue.trim();
     setRenamingPath(null);
@@ -448,24 +462,34 @@ const FileManagerPanel = ({ uuid }: FileManagerPanelProps) => {
   }, [fileService, files, refresh, renameValue, renamingPath, t, uuid]);
 
   const cancelInlineRename = useCallback(() => {
+    inlineRenameSettledRef.current = true;
     setRenamingPath(null);
     setRenameValue("");
   }, []);
 
   const pasteClipboard = useCallback(async () => {
     if (!uuid || !clipboardSource) return;
+    const actionable = clipboardSource.paths.filter((source) => {
+      const target = joinRemotePath(currentPath, remoteBasename(source));
+      if (remotePathsEqual(target, source)) return false;
+      if (clipboardSource.cut && isInvalidMoveDestination(source, currentPath)) return false;
+      return true;
+    });
+    if (actionable.length === 0) return;
     setSubmitting(true);
     try {
-      for (const source of clipboardSource.paths) {
+      for (const source of actionable) {
         const target = joinRemotePath(currentPath, remoteBasename(source));
-        if (target.toLowerCase() === source.toLowerCase()) continue;
         if (clipboardSource.cut) {
           await fileService.move(source, target);
         } else {
           await fileService.copy(source, target);
         }
       }
-      if (clipboardSource.cut) setClipboardSource(null);
+      if (clipboardSource.cut) {
+        const remaining = clipboardSource.paths.filter((source) => !actionable.includes(source));
+        setClipboardSource(remaining.length > 0 ? { ...clipboardSource, paths: remaining } : null);
+      }
       await refresh();
       toast.success(t("file_manager.action_success", "File operation completed"));
     } catch (error) {
@@ -479,10 +503,13 @@ const FileManagerPanel = ({ uuid }: FileManagerPanelProps) => {
   const startCreate = useCallback((kind: "file" | "folder") => {
     setAction(null);
     setActionFile(null);
+    inlineCreateSettledRef.current = false;
     setCreatingEntry({ kind, name: "" });
   }, []);
 
   const submitCreate = useCallback(async () => {
+    if (inlineCreateSettledRef.current) return;
+    inlineCreateSettledRef.current = true;
     const entry = creatingEntry;
     const name = entry?.name.trim();
     setCreatingEntry(null);
@@ -510,6 +537,7 @@ const FileManagerPanel = ({ uuid }: FileManagerPanelProps) => {
   }, [creatingEntry, currentPath, fileService, refresh, t, uploadBlob, uuid]);
 
   const cancelCreate = useCallback(() => {
+    inlineCreateSettledRef.current = true;
     setCreatingEntry(null);
   }, []);
 
@@ -557,15 +585,14 @@ const FileManagerPanel = ({ uuid }: FileManagerPanelProps) => {
         ]),
         ...(multiple ? [] : [
           { key: "rename", label: t("file_manager.rename", "Rename"), icon: <Pencil size={14} />, separatorBefore: true, onSelect: () => {
-            setRenamingPath(file.path);
-            setRenameValue(file.name);
+            beginInlineRename(file.path, file.name);
           } },
           { key: "permissions", label: t("file_manager.permissions", "Permissions"), icon: <KeyRound size={14} />, onSelect: () => beginAction("permissions", file) },
         ]),
         { key: "delete", label: multiple ? `${t("file_manager.delete", "Delete")} (${activeSelection.length})` : t("file_manager.delete", "Delete"), icon: <Trash2 size={14} />, destructive: true, separatorBefore: true, onSelect: () => setPendingDeleteFiles(activeSelection) },
       ];
     },
-    [beginAction, beginClipboard, clipboardSource, copySelectedPaths, downloadFiles, loadDirectory, openFile, pasteClipboard, refresh, selectedFiles, startCreate, t]);
+    [beginAction, beginClipboard, beginInlineRename, clipboardSource, copySelectedPaths, downloadFiles, loadDirectory, openFile, pasteClipboard, refresh, selectedFiles, startCreate, t]);
 
   const runAction = useCallback(async () => {
     if (!uuid || !action) return;
@@ -619,19 +646,29 @@ const FileManagerPanel = ({ uuid }: FileManagerPanelProps) => {
 
   const runSearch = useCallback(async () => {
     if (!uuid || !searchQuery.trim()) {
+      cancelActiveSearch();
       setSearchResult(null);
       return;
     }
+    searchAbortRef.current?.abort();
+    const controller = new AbortController();
+    searchAbortRef.current = controller;
+    const version = ++searchVersionRef.current;
     setSearching(true);
     try {
-      const result = await fileService.search(currentPath, searchQuery.trim(), searchContent);
+      const result = await fileService.search(currentPath, searchQuery.trim(), searchContent, controller.signal);
+      if (searchVersionRef.current !== version || controller.signal.aborted) return;
       setSearchResult(result);
     } catch (error) {
+      if (searchVersionRef.current !== version || controller.signal.aborted) return;
       toast.error(error instanceof Error ? error.message : t("file_manager.search_failed", "Search failed"));
     } finally {
-      setSearching(false);
+      if (searchVersionRef.current === version) {
+        if (searchAbortRef.current === controller) searchAbortRef.current = null;
+        setSearching(false);
+      }
     }
-  }, [currentPath, fileService, searchContent, searchQuery, t, uuid]);
+  }, [cancelActiveSearch, currentPath, fileService, searchContent, searchQuery, t, uuid]);
 
   const openSearchMatch = useCallback(
     async (match: RemoteSearchMatch) => {
@@ -811,6 +848,7 @@ const FileManagerPanel = ({ uuid }: FileManagerPanelProps) => {
               type="button"
               className="absolute right-1 top-1/2 flex h-5 w-5 -translate-y-1/2 items-center justify-center text-[#888] hover:text-white"
               onClick={() => {
+                cancelActiveSearch();
                 setSearchQuery("");
                 setSearchResult(null);
               }}
@@ -1049,8 +1087,7 @@ const FileManagerPanel = ({ uuid }: FileManagerPanelProps) => {
                       )}
                       <DropdownMenu.Separator />
                       <DropdownMenu.Item onSelect={() => {
-                        setRenamingPath(file.path);
-                        setRenameValue(file.name);
+                        beginInlineRename(file.path, file.name);
                       }}>
                         <Pencil size={14} /> {t("file_manager.rename", "Rename")}
                       </DropdownMenu.Item>

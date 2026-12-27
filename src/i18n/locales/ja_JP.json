@@ -428,6 +428,7 @@
     "recentDays_other": "直近 {{count}} 日",
     "recentWeek": "直近 1 週間",
     "removeMetric": "メトリックを削除",
+    "axisLimitNotice": "1グラフ最大2単位まで",
     "sampling": {
       "first": "最初",
       "last": "最後",

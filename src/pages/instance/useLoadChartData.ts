@@ -1,5 +1,4 @@
-import { Code, ConnectError } from "@connectrpc/connect";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { CHART_TARGET_POINTS } from "@/utils/chartWindows";
 import {
     getPublicPingStats, queryPublicMetrics
@@ -39,6 +38,8 @@ export function useLoadChartData({
   const [metricSeries, setMetricSeries] = useState<MetricSeries[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const prevUuidRef = useRef<string | undefined>(uuid);
+  const pingStatsContextKeyRef = useRef<string>("");
   const metricRangeParams = useMemo<MetricRangeParams>(
     () =>
       queryRangeSignature
@@ -60,6 +61,10 @@ export function useLoadChartData({
   const metricKeys = useMemo<string[]>(() => JSON.parse(metricKeySignature), [metricKeySignature]);
 
   useEffect(() => {
+    if (prevUuidRef.current !== uuid) {
+      prevUuidRef.current = uuid;
+      setMetricSeries([]);
+    }
     if (!uuid || metricKeys.length === 0) {
       setMetricSeries([]);
       setLoading(false);
@@ -111,8 +116,18 @@ export function useLoadChartData({
 
   useEffect(() => {
     if (!uuid || !metricKeys.some(isPingMetric)) {
+      pingStatsContextKeyRef.current = "";
       setPingStats([]);
       return;
+    }
+    const contextKey = `${uuid}|${
+      "start" in metricRangeParams
+        ? `${metricRangeParams.start}|${metricRangeParams.end}`
+        : `hours:${metricRangeParams.hours}`
+    }`;
+    if (pingStatsContextKeyRef.current !== contextKey) {
+      pingStatsContextKeyRef.current = contextKey;
+      setPingStats([]);
     }
 
     let active = true;
@@ -130,9 +145,8 @@ export function useLoadChartData({
         if (!active) return;
         setPingStats(result);
       })
-      .catch((error: unknown) => {
-        if (active && ConnectError.from(error).code !== Code.ResourceExhausted &&
-            ConnectError.from(error).code !== Code.Unavailable) setPingStats([]);
+      .catch(() => {
+        if (active) setPingStats([]);
       });
 
     return () => {
