@@ -24,7 +24,9 @@ export const metricSeriesToLiveRecords = (series: MetricSeries[]): LiveRecord[] 
     byTime.set(time, record);
     return record;
   };
+  if (!Array.isArray(series)) return [];
   for (const item of series) {
+    if (!item || !Array.isArray(item.points)) continue;
     for (const point of item.points) {
       if (point.value == null || !point.time) continue;
       const record = recordAt(point.time);
@@ -50,11 +52,11 @@ export const metricSeriesToLiveRecords = (series: MetricSeries[]): LiveRecord[] 
         case "gpu.memory.total":
         case "gpu.temperature": {
           const deviceIndex = Number(item.tags?.device_index ?? 0);
-          const deviceName = item.tags?.device_name ?? `GPU ${deviceIndex + 1}`;
+          const deviceName = String(item.tags?.device_name ?? `GPU ${deviceIndex + 1}`);
           record.gpu ??= { count: 0, average_usage: 0, detailed_info: [] };
           // Model names are display labels; identical GPUs still have distinct
           // device indices. Keep all metric kinds on the same stable device.
-          const deviceKey = item.tags?.device_id ?? item.tags?.device_index ?? deviceName;
+          const deviceKey = String(item.tags?.device_id ?? item.tags?.device_index ?? deviceName);
           let devices = devicesAtTime.get(point.time);
           if (!devices) {
             devices = new Map();
@@ -80,10 +82,10 @@ export const metricSeriesToLiveRecords = (series: MetricSeries[]): LiveRecord[] 
   }
   for (const [time, devices] of devicesAtTime) {
     byTime.get(time)!.gpu!.detailed_info = [...devices.entries()]
-      .sort(([left], [right]) => left.localeCompare(right, undefined, { numeric: true }))
+      .sort(([left], [right]) => String(left).localeCompare(String(right), undefined, { numeric: true }))
       .map(([, device]) => device);
   }
   return [...byTime.values()].sort((left, right) =>
-    left.updated_at.localeCompare(right.updated_at),
+    String(left.updated_at).localeCompare(String(right.updated_at)),
   );
 };

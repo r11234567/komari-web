@@ -79,10 +79,15 @@ export function classifyHTTPSError(error: unknown): HTTPSErrorKind {
 
 async function parseResponse<T>(response: Response): Promise<T> {
   const data = await response.json().catch(() => null);
-  if (!response.ok || data?.status === "error") {
-    throw new Error(data?.message || `HTTP ${response.status}`);
+  if (!data || typeof data !== "object" || Array.isArray(data)) {
+    throw new Error(`HTTP ${response.status}`);
   }
-  return data?.data as T;
+  const envelope = data as { status?: unknown; message?: unknown; data?: unknown };
+  if (!response.ok || envelope.status === "error" || !envelope.data || typeof envelope.data !== "object") {
+    const message = typeof envelope.message === "string" && envelope.message ? envelope.message : `HTTP ${response.status}`;
+    throw new Error(message);
+  }
+  return envelope.data as T;
 }
 
 export async function getHTTPSSettings(): Promise<HTTPSPayload> {
@@ -105,10 +110,12 @@ export function buildHTTPFallbackURL(
   try {
     const origin = new URL(httpOrigin);
     if (origin.protocol !== "http:") return null;
+    const safePathname = `/${(location.pathname || "").replace(/^[/\\]+/, "")}`;
     const fallback = new URL(
-      `${location.pathname}${location.search}${location.hash}`,
+      `${safePathname}${location.search}${location.hash}`,
       origin,
     );
+    if (fallback.origin !== origin.origin) return null;
     fallback.searchParams.set("_komari_http_recovery", recoveryToken);
     return fallback.toString();
   } catch {
@@ -124,10 +131,13 @@ export function buildHTTPSRedirectURL(
   try {
     const origin = new URL(httpsOrigin);
     if (origin.protocol !== "https:") return null;
-    return new URL(
-      `${location.pathname}${location.search}${location.hash}`,
+    const safePathname = `/${(location.pathname || "").replace(/^[/\\]+/, "")}`;
+    const target = new URL(
+      `${safePathname}${location.search}${location.hash}`,
       origin,
-    ).toString();
+    );
+    if (target.origin !== origin.origin) return null;
+    return target.toString();
   } catch {
     return null;
   }
@@ -153,6 +163,9 @@ export async function reloadHTTPSCertificate(token: string, signal: AbortSignal)
     headers: token ? { [credentialHeader]: token } : undefined,
     signal,
   });
-  const payload = await parseResponse<{ status: HTTPSStatus }>(response);
+  const payload = await parseResponse<{ status?: HTTPSStatus }>(response);
+  if (!payload.status || typeof payload.status !== "object") {
+    throw new Error("Invalid HTTPS reload response");
+  }
   return payload.status;
 }

@@ -141,7 +141,14 @@ export async function trafficRequest<T>(url: string, signal: AbortSignal, body?:
     signal,
     ...(body === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
   });
-  const payload = await response.json();
-  if (!response.ok || payload?.status !== "success") throw new Error(payload?.message || `请求失败 (${response.status})`);
-  return payload.data as T;
+  const payload = await response.json().catch(() => null);
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+    throw new Error(`请求失败 (${response.status})`);
+  }
+  const envelope = payload as { status?: unknown; message?: unknown; data?: unknown };
+  if (!response.ok || envelope.status !== "success") {
+    const message = typeof envelope.message === "string" && envelope.message ? envelope.message : `请求失败 (${response.status})`;
+    throw new Error(message);
+  }
+  return envelope.data as T;
 }

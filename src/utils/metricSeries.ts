@@ -52,8 +52,9 @@ export const metricSeriesDataKey = (metricKey: string, tags?: MetricTags) => {
 };
 
 export const metricSeriesColor = (index: number) => {
-  if (index < METRIC_SERIES_COLORS.length) return METRIC_SERIES_COLORS[index];
-  const hue = Math.round((index * 137.508) % 360);
+  const safeIndex = Number.isFinite(index) ? Math.max(0, Math.floor(index)) : 0;
+  if (safeIndex < METRIC_SERIES_COLORS.length) return METRIC_SERIES_COLORS[safeIndex];
+  const hue = Math.round((safeIndex * 137.508) % 360);
   return `hsl(${hue} 68% 48%)`;
 };
 

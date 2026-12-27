@@ -6,24 +6,30 @@ export function safeLoginReturnTo(value: string | null | undefined): string {
     return DEFAULT_ADMIN_RETURN_TO;
   }
 
-  if (
-    value === "/terminal" ||
-    value.startsWith("/terminal?") ||
-    value.startsWith("/terminal#") ||
-    value === "/bind" ||
-    value.startsWith("/bind?") ||
-    value.startsWith("/bind/") ||
-    value === "/bind-login" ||
-    value.startsWith("/bind-login?") ||
-    value === "/enroll" ||
-    value.startsWith("/enroll?")
-  ) {
-    return value;
+  let parsed: URL;
+  try {
+    parsed = new URL(value, "https://komari.invalid");
+  } catch {
+    return DEFAULT_ADMIN_RETURN_TO;
+  }
+  if (parsed.origin !== "https://komari.invalid") {
+    return DEFAULT_ADMIN_RETURN_TO;
   }
 
-  return value === "/admin" || value.startsWith("/admin/")
-    ? value
-    : DEFAULT_ADMIN_RETURN_TO;
+  const p = parsed.pathname;
+  if (
+    p === "/terminal" ||
+    p === "/bind" ||
+    p.startsWith("/bind/") ||
+    p === "/bind-login" ||
+    p === "/enroll" ||
+    p === "/admin" ||
+    p.startsWith("/admin/")
+  ) {
+    return `${parsed.pathname}${parsed.search}${parsed.hash}`;
+  }
+
+  return DEFAULT_ADMIN_RETURN_TO;
 }
 
 export function safeBindReturnTo(value: string | null | undefined): string {
@@ -31,16 +37,24 @@ export function safeBindReturnTo(value: string | null | undefined): string {
     return DEFAULT_BIND_RETURN_TO;
   }
 
+  let parsed: URL;
+  try {
+    parsed = new URL(value, "https://komari.invalid");
+  } catch {
+    return DEFAULT_BIND_RETURN_TO;
+  }
+  if (parsed.origin !== "https://komari.invalid") {
+    return DEFAULT_BIND_RETURN_TO;
+  }
+
+  const p = parsed.pathname;
   if (
-    value === "/bind" ||
-    value.startsWith("/bind?") ||
-    value.startsWith("/bind/") ||
-    value === "/enroll" ||
-    value.startsWith("/enroll?") ||
-    value === "/admin/enroll" ||
-    value.startsWith("/admin/enroll?")
+    p === "/bind" ||
+    p.startsWith("/bind/") ||
+    p === "/enroll" ||
+    p === "/admin/enroll"
   ) {
-    return value;
+    return `${parsed.pathname}${parsed.search}${parsed.hash}`;
   }
 
   return DEFAULT_BIND_RETURN_TO;
@@ -59,7 +73,9 @@ export function safeOAuthRedirectUrl(value: unknown, fallback = "/api/oauth"): s
   }
   try {
     const parsed = new URL(trimmed);
-    return parsed.protocol === "https:" ? parsed.toString() : fallback;
+    return parsed.protocol === "https:" && parsed.username === "" && parsed.password === ""
+      ? parsed.toString()
+      : fallback;
   } catch {
     return fallback;
   }
