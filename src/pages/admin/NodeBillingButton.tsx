@@ -75,17 +75,19 @@ export function BillingNodeDialog({
     try {
       setSaving(true);
       const formData = new FormData(e.target as HTMLFormElement);
-      const priceValue = (formData.get("price") as string) || "0";
+      const priceRaw = String(formData.get("price") ?? "").trim() || "0";
+      const price = Number(priceRaw);
 
-      const price = parseFloat(priceValue);
-
-      if (isNaN(price) || (price < 0 && price !== -1)) {
+      if (!Number.isFinite(price) || (price < 0 && price !== -1)) {
         toast.error(t("admin.nodeTable.invalidPrice"));
         return;
       }
-      const billingCycleValue = parseInt(
-        (formData.get("billingCycle") as string) || "30"
-      );
+      const billingCycleRaw = String(formData.get("billingCycle") ?? "").trim() || "30";
+      const billingCycleValue = /^-?\d+$/.test(billingCycleRaw) ? Number(billingCycleRaw) : Number.NaN;
+      if (!Number.isSafeInteger(billingCycleValue) || (billingCycleValue < 0 && billingCycleValue !== -1)) {
+        toast.error(t("common.invalid_input", "计费周期必须是大于等于 0 的整数，或 -1（一次性）"));
+        return;
+      }
       if (!policy) throw new Error("账单策略尚未加载");
       const currencyValue = (formData.get("currency") as string) || "$";
 
@@ -102,8 +104,14 @@ export function BillingNodeDialog({
           "Content-Type": "application/json",
         },
       });
-      const result = await response.json();
-      if (!response.ok || result.status !== "success") throw new Error(result.message || `HTTP ${response.status}`);
+      const result = (await response.json().catch(() => null)) as { status?: unknown; message?: unknown } | null;
+      if (!response.ok || !result || typeof result !== "object" || result.status !== "success") {
+        const message =
+          result && typeof result === "object" && typeof result.message === "string" && result.message
+            ? result.message
+            : `HTTP ${response.status}`;
+        throw new Error(message);
+      }
       resetBillingCache();
       onRefresh?.();
       if (onSaved) {

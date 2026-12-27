@@ -83,7 +83,7 @@ const ServerRow: React.FC<{
   }, [ownedTasks]);
 
   const handleSave = () => {
-    setSaving(true);
+    if (saving) return;
     // 收集需要更新的任务（ membership 发生变化 ）
     const toUpdate = pingTasks
       .filter((task) => task.id !== undefined)
@@ -111,10 +111,18 @@ const ServerRow: React.FC<{
 
     if (toUpdate.length === 0) {
       setOpen(false);
-      setSaving(false);
       return;
     }
 
+    const emptyManualTask = toUpdate.find(
+      (task) => !task.default_on && task.clients.length === 0
+    );
+    if (emptyManualTask) {
+      toast.error(t("ping.default_on_description"));
+      return;
+    }
+
+    setSaving(true);
     updatePingTasks(toUpdate)
       .then(() => {
         toast.success(t("common.updated_successfully"));
@@ -134,7 +142,7 @@ const ServerRow: React.FC<{
       <TableCell>
         <Flex align="center" gap="2">
           {ownedTasks.length > 0 ? display : t("common.none")}
-          <Dialog.Root open={open} onOpenChange={setOpen}>
+          <Dialog.Root open={open} onOpenChange={(next) => { if (!saving) setOpen(next); }}>
             <Dialog.Trigger>
               <IconButton
                 variant="ghost"
@@ -180,7 +188,8 @@ const ServerRow: React.FC<{
                     variant="soft"
                     color="gray"
                     type="button"
-                    onClick={() => setOpen(false)}
+                    disabled={saving}
+                    onClick={() => { if (!saving) setOpen(false); }}
                   >
                     {t("common.cancel")}
                   </Button>
