@@ -124,12 +124,12 @@ const Row = ({ alert }: { alert: LoadAlert }) => {
   const [deleteOpen, setDeleteOpen] = React.useState(false);
   const [deleteLoading, setDeleteLoading] = React.useState(false);
   const [form, setForm] = React.useState({
-    name: alert.name || "",
+    name: alert.name ?? "",
     metric: alert.metric || "cpu",
-    threshold: alert.threshold || 80,
-    ratio: alert.ratio || 0.8,
-    clients: alert.clients || [],
-    interval: alert.interval || 15,
+    threshold: alert.threshold ?? 80,
+    ratio: alert.ratio ?? 0.8,
+    clients: alert.clients ?? [],
+    interval: alert.interval ?? 15,
   });
 
   const submitEdit = async (newForm: typeof form) => {
@@ -215,12 +215,12 @@ const Row = ({ alert }: { alert: LoadAlert }) => {
             onChange={(uuids) => {
               const previousClients = alert.clients || [];
               const nextPayload = {
-                name: alert.name || "",
+                name: alert.name ?? "",
                 metric: alert.metric || "cpu",
-                threshold: alert.threshold || 80,
-                ratio: alert.ratio || 0.8,
+                threshold: alert.threshold ?? 80,
+                ratio: alert.ratio ?? 0.8,
                 clients: uuids,
-                interval: alert.interval || 15,
+                interval: alert.interval ?? 15,
               };
               setForm(nextPayload);
               void submitEdit(nextPayload).then((ok) => {
@@ -252,12 +252,12 @@ const Row = ({ alert }: { alert: LoadAlert }) => {
             if (editSaving) return;
             if (open) {
               setForm({
-                name: alert.name || "",
+                name: alert.name ?? "",
                 metric: alert.metric || "cpu",
-                threshold: alert.threshold || 80,
-                ratio: alert.ratio || 0.8,
-                clients: alert.clients || [],
-                interval: alert.interval || 15,
+                threshold: alert.threshold ?? 80,
+                ratio: alert.ratio ?? 0.8,
+                clients: alert.clients ?? [],
+                interval: alert.interval ?? 15,
               });
             }
             setEditOpen(open);
