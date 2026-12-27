@@ -43,10 +43,16 @@ const ThemeManaged: React.FC = () => {
 
   // 拉取主题配置
   useEffect(() => {
+    const controller = new AbortController();
+    let cancelled = false;
+
     async function load() {
       if (!theme) {
         setFields([]);
         setValues({});
+        setError(null);
+        setLoading(false);
+        setFirstLoading(false);
         return;
       }
       setLoading(true);
@@ -55,9 +61,12 @@ const ThemeManaged: React.FC = () => {
         const resp = await fetch(adminThemeManifestPath(theme), {
           cache: "no-store",
           credentials: "same-origin",
+          signal: controller.signal,
         });
         if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-        const data = normalizeThemeManifest(await resp.json());
+        const raw = await resp.json().catch(() => null);
+        if (cancelled || controller.signal.aborted) return;
+        const data = normalizeThemeManifest(raw);
         if (!data) throw new Error("Invalid theme manifest");
         const configuration = data.configuration;
         if (
@@ -83,13 +92,29 @@ const ThemeManaged: React.FC = () => {
         });
         setValues(init);
       } catch (e: any) {
+        if (
+          cancelled ||
+          controller.signal.aborted ||
+          (typeof DOMException !== "undefined" &&
+            e instanceof DOMException &&
+            e.name === "AbortError") ||
+          e?.name === "AbortError"
+        ) {
+          return;
+        }
         setError(e.message || t("theme.load_config_failed"));
       } finally {
-        setLoading(false);
-        setFirstLoading(false);
+        if (!cancelled && !controller.signal.aborted) {
+          setLoading(false);
+          setFirstLoading(false);
+        }
       }
     }
-    load();
+    void load();
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
   }, [theme, themeSettings, t]);
 
   const handleValueChange = (key: string, val: any) => {
@@ -129,8 +154,12 @@ const ThemeManaged: React.FC = () => {
         },
       );
       if (!resp.ok) {
-        const d = await resp.json().catch(() => ({ message: "unknown" }));
-        throw new Error(d.message || `HTTP ${resp.status}`);
+        const d = (await resp.json().catch(() => null)) as { message?: unknown } | null;
+        const message =
+          d && typeof d === "object" && typeof d.message === "string" && d.message
+            ? d.message
+            : `HTTP ${resp.status}`;
+        throw new Error(message);
       }
       toast.success(t("settings.settings_saved"));
       // 刷新 publicInfo 以反映最新设置
