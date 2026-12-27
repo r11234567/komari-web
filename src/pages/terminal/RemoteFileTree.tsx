@@ -374,24 +374,30 @@ export const RemoteFileTree = ({
       const sourceParents = new Set(actionable.map((source) => remoteDirname(source)));
       const refreshPaths = Array.from(new Set([destination, ...sourceParents]));
       setSubmitting(true);
+      const movedSources: string[] = [];
       try {
         for (const source of actionable) {
           const target = joinRemotePath(destination, remoteBasename(source));
           if (clipboardSource.cut) {
             await fileService.move(source, target);
+            movedSources.push(source);
             onFileRenamed?.(source, target);
           } else {
             await fileService.copy(source, target);
           }
         }
-        if (clipboardSource.cut) {
-          const remaining = clipboardSource.paths.filter((source) => !actionable.includes(source));
+        if (clipboardSource.cut && movedSources.length > 0) {
+          const remaining = clipboardSource.paths.filter((source) => !movedSources.includes(source));
           setClipboardSource(remaining.length > 0 ? { ...clipboardSource, paths: remaining } : null);
         }
         await Promise.all(refreshPaths.map((path) => loadDirectory(path, true)));
         toast.success(t("file_manager.action_success", "File operation completed"));
         onChanged?.();
       } catch (error) {
+        if (clipboardSource.cut && movedSources.length > 0) {
+          const remaining = clipboardSource.paths.filter((source) => !movedSources.includes(source));
+          setClipboardSource(remaining.length > 0 ? { ...clipboardSource, paths: remaining } : null);
+        }
         toast.error(error instanceof Error ? error.message : t("file_manager.action_failed", "File operation failed"));
         await Promise.all(refreshPaths.map((path) => loadDirectory(path, true)));
       } finally {
@@ -570,14 +576,16 @@ export const RemoteFileTree = ({
     setSubmitting(true);
     const sourceParents = new Set(movedPaths.map((source) => remoteDirname(source)));
     const refreshPaths = Array.from(new Set([destination, ...sourceParents]));
+    const movedSources: string[] = [];
     try {
       for (const source of movedPaths) {
         const targetPath = joinRemotePath(destination, remoteBasename(source));
         await fileService.move(source, targetPath);
+        movedSources.push(source);
         onFileRenamed?.(source, targetPath);
       }
-      if (clipboardSource?.cut) {
-        const remaining = clipboardSource.paths.filter((source) => !movedPaths.includes(source));
+      if (clipboardSource?.cut && movedSources.length > 0) {
+        const remaining = clipboardSource.paths.filter((source) => !movedSources.includes(source));
         setClipboardSource(remaining.length > 0 ? { ...clipboardSource, paths: remaining } : null);
       }
       await Promise.all(refreshPaths.map((path) => loadDirectory(path, true)));
@@ -586,6 +594,10 @@ export const RemoteFileTree = ({
       toast.success(t("file_manager.action_success", "File operation completed"));
       onChanged?.();
     } catch (error) {
+      if (clipboardSource?.cut && movedSources.length > 0) {
+        const remaining = clipboardSource.paths.filter((source) => !movedSources.includes(source));
+        setClipboardSource(remaining.length > 0 ? { ...clipboardSource, paths: remaining } : null);
+      }
       toast.error(error instanceof Error ? error.message : t("file_manager.action_failed", "File operation failed"));
       await Promise.all(refreshPaths.map((path) => loadDirectory(path, true)));
     } finally {
@@ -797,6 +809,7 @@ export const RemoteFileTree = ({
               onDoubleClick={(event) => event.stopPropagation()}
               onKeyDown={(event) => {
                 event.stopPropagation();
+                if (event.nativeEvent.isComposing || event.keyCode === 229) return;
                 if (event.key === "Enter") {
                   event.preventDefault();
                   void submitInlineRename();
@@ -847,6 +860,7 @@ export const RemoteFileTree = ({
               onBlur={() => void submitCreate()}
               onKeyDown={(event) => {
                 event.stopPropagation();
+                if (event.nativeEvent.isComposing || event.keyCode === 229) return;
                 if (event.key === "Enter") {
                   event.preventDefault();
                   void submitCreate();

@@ -51,34 +51,36 @@ const LogPage = () => {
     return () => controller.abort();
   }, [page, limit, reloadNonce]);
 
-  const totalPages = Math.ceil(total / limit);
+  const totalPages = Math.max(0, Math.ceil(total / limit));
   // 计算分页页码，显示当前页及前后1页，两端省略号
   const siblingsCount = 1;
-  let pageNumbers: (number | string)[] = [];
-  const leftSibling = Math.max(page - siblingsCount, 1);
-  const rightSibling = Math.min(page + siblingsCount, totalPages);
-  const showLeftDots = leftSibling > 2;
-  const showRightDots = rightSibling < totalPages - 1;
-  // 始终包含第一页
-  pageNumbers.push(1);
-  // 左侧省略或中间连续页
-  if (showLeftDots) {
-    pageNumbers.push("...");
-  } else {
-    for (let i = 2; i < leftSibling; i++) pageNumbers.push(i);
+  const pageNumbers: (number | string)[] = [];
+  if (totalPages > 0) {
+    const leftSibling = Math.max(page - siblingsCount, 1);
+    const rightSibling = Math.min(page + siblingsCount, totalPages);
+    const showLeftDots = leftSibling > 2;
+    const showRightDots = rightSibling < totalPages - 1;
+    // 始终包含第一页
+    pageNumbers.push(1);
+    // 左侧省略或中间连续页
+    if (showLeftDots) {
+      pageNumbers.push("...");
+    } else {
+      for (let i = 2; i < leftSibling; i++) pageNumbers.push(i);
+    }
+    // 中间页，仅当不重复首尾页时加入
+    for (let i = leftSibling; i <= rightSibling; i++) {
+      if (i > 1 && i < totalPages) pageNumbers.push(i);
+    }
+    // 右侧省略或中间连续页
+    if (showRightDots) {
+      pageNumbers.push("...");
+    } else {
+      for (let i = rightSibling + 1; i < totalPages; i++) pageNumbers.push(i);
+    }
+    // 始终包含最后一页（如果大于1）
+    if (totalPages > 1) pageNumbers.push(totalPages);
   }
-  // 中间页，仅当不重复首尾页时加入
-  for (let i = leftSibling; i <= rightSibling; i++) {
-    if (i > 1 && i < totalPages) pageNumbers.push(i);
-  }
-  // 右侧省略或中间连续页
-  if (showRightDots) {
-    pageNumbers.push("...");
-  } else {
-    for (let i = rightSibling + 1; i < totalPages; i++) pageNumbers.push(i);
-  }
-  // 始终包含最后一页（如果大于1）
-  if (totalPages > 1) pageNumbers.push(totalPages);
 
   if (loading) {
     return <Loading />;
@@ -203,7 +205,7 @@ const LogPage = () => {
           )
         )}
         <Button
-          disabled={page === totalPages}
+          disabled={totalPages === 0 || page >= totalPages}
           onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
           title={t("common.next_page", "Next page")}
           aria-label={t("common.next_page", "Next page")}

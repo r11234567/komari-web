@@ -493,12 +493,13 @@ test("M-133: prepareChartData reports 3rd-unit metrics in omittedSeries and Load
   const cardSource = readSource("../src/pages/instance/LoadChartCard.tsx");
   assert.match(cardSource, /omittedMetricKeys/);
   assert.match(cardSource, /chart-omitted-metric/);
-  assert.match(cardSource, /unplottedMetrics\.map/);
+  assert.match(cardSource, /omittedMetrics\.map/);
+  assert.match(cardSource, /noDataMetrics\.map/);
 });
 
 test("M-134 and M-135: chart data clears stale state and contexts keep isLoading until async completion", () => {
   const hookSource = readSource("../src/pages/instance/useLoadChartData.ts");
-  assert.match(hookSource, /prevUuidRef/);
+  assert.match(hookSource, /metricContextKeyRef/);
   assert.match(hookSource, /pingStatsContextKeyRef/);
   assert.doesNotMatch(hookSource, /Code\.ResourceExhausted/);
   assert.doesNotMatch(hookSource, /Code\.Unavailable/);
@@ -539,7 +540,7 @@ test("M-136: isEditableKeyboardTarget ignores form fields, contentEditable, and 
   assert.equal(isEditableKeyboardTarget(null), false);
 
   const nodeDisplaySource = readSource("../src/components/NodeDisplay.tsx");
-  assert.match(nodeDisplaySource, /isEditableKeyboardTarget\(e\.target\)/);
+  assert.match(nodeDisplaySource, /isEditableKeyboardEvent\(e\)/);
 });
 
 test("M-137: matchesAccept strictly compares MIME subtypes and handles wildcards, params, and extensions", () => {

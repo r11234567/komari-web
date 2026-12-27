@@ -307,12 +307,13 @@ const Row = ({
             </span>
           )}
           <NodeSelectorDialog
-            value={form.clients ?? []}
+            value={task.clients ?? []}
             onChange={(uuids) => {
-              const previousForm = form;
-              const nextForm = { ...form, clients: uuids };
+              if (editSaving) return;
+              const baseForm = toPingTaskForm(task);
+              const nextForm = { ...baseForm, clients: uuids };
               setForm(nextForm);
-              submitEdit(nextForm, previousForm);
+              submitEdit(nextForm, baseForm);
             }}
           >
             <IconButton
@@ -422,7 +423,10 @@ const Row = ({
                     variant="soft"
                     color="gray"
                     type="button"
-                    onClick={() => setEditOpen(false)}
+                    disabled={editSaving}
+                    onClick={() => {
+                      if (!editSaving) setEditOpen(false);
+                    }}
                   >
                     {t("common.cancel")}
                   </Button>
@@ -435,7 +439,12 @@ const Row = ({
           </Dialog.Content>
         </Dialog.Root>
         {/* 删除按钮 */}
-        <Dialog.Root open={deleteOpen} onOpenChange={setDeleteOpen}>
+        <Dialog.Root
+          open={deleteOpen}
+          onOpenChange={(open) => {
+            if (!deleteLoading) setDeleteOpen(open);
+          }}
+        >
           <Dialog.Trigger>
             <IconButton
               variant="soft"

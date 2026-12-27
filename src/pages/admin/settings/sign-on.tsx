@@ -42,6 +42,10 @@ function SignOnGate() {
 }
 
 import { renderProviderInputs } from "@/utils/renderProviders";
+import {
+  initialOidcProviderState,
+  oidcProviderSettingsReducer,
+} from "@/utils/oidcProviderState";
 
 function SignOnSettingsBody() {
   // Machine authorization management must remain reachable even if an
@@ -51,15 +55,21 @@ function SignOnSettingsBody() {
 
 function SignOnProviderSettings() {
   const { t } = useTranslation();
-  const { settings, loading, error } = useSettings();
-  const [providerDefs, setProviderDefs] = React.useState<any>({});
-  const [providerList, setProviderList] = React.useState<string[]>([]);
-  const [currentProvider, setCurrentProvider] = React.useState<string>("");
-  const [providerValues, setProviderValues] = React.useState<any>({});
-  const [providerLoading, setProviderLoading] = React.useState(false);
-  const [providerCatalogError, setProviderCatalogError] = React.useState("");
-  const [providerFieldsError, setProviderFieldsError] = React.useState("");
-  const [providerSaveError, setProviderSaveError] = React.useState("");
+  const { settings, loading, error, refetch } = useSettings();
+  const [state, dispatch] = React.useReducer(oidcProviderSettingsReducer, initialOidcProviderState);
+  const {
+    providerDefs,
+    providerList,
+    currentProvider,
+    providerValues,
+    catalogLoading,
+    fieldsLoading,
+    saving,
+    catalogError: providerCatalogError,
+    fieldsError: providerFieldsError,
+    saveError: providerSaveError,
+  } = state;
+  const saveInFlightRef = React.useRef(false);
   const [catalogReloadKey, setCatalogReloadKey] = React.useState(0);
   const [fieldsReloadKey, setFieldsReloadKey] = React.useState(0);
 
@@ -67,33 +77,31 @@ function SignOnProviderSettings() {
   React.useEffect(() => {
     if (loading) return;
     const controller = new AbortController();
-    setProviderLoading(true);
-    setProviderCatalogError("");
+    dispatch({ type: "catalogFetchStart" });
     fetch("/api/admin/settings/oidc", { signal: controller.signal })
       .then(async (res) => {
         const data = await res.json().catch(() => null);
         if (controller.signal.aborted) return;
         if (res.ok && data?.status === "success" && data?.data) {
-          setProviderDefs(data.data);
-          const providers = Object.keys(data.data);
-          setProviderList(providers);
-          setCurrentProvider((prev) => {
-            if (prev && providers.includes(prev)) return prev;
-            return settings.o_auth_provider && providers.includes(settings.o_auth_provider)
-              ? settings.o_auth_provider
-              : "";
+          dispatch({
+            type: "catalogFetchSuccess",
+            defs: data.data,
+            defaultProvider: settings.o_auth_provider,
           });
         } else {
-          setProviderCatalogError(data?.message || t("settings.sso.provider_fetch_failed"));
+          dispatch({
+            type: "catalogFetchError",
+            message: data?.message || t("settings.sso.provider_fetch_failed"),
+          });
         }
       })
       .catch(() => {
         if (!controller.signal.aborted) {
-          setProviderCatalogError(t("settings.sso.provider_fetch_failed"));
+          dispatch({
+            type: "catalogFetchError",
+            message: t("settings.sso.provider_fetch_failed"),
+          });
         }
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setProviderLoading(false);
       });
     return () => controller.abort();
   }, [loading, settings.o_auth_provider, catalogReloadKey, t]);
@@ -101,14 +109,10 @@ function SignOnProviderSettings() {
   // 拉取当前 provider 的设置
   React.useEffect(() => {
     if (!currentProvider) {
-      setProviderFieldsError("");
-      setProviderSaveError("");
       return;
     }
     const controller = new AbortController();
-    setProviderLoading(true);
-    setProviderFieldsError("");
-    setProviderSaveError("");
+    dispatch({ type: "fieldsFetchStart" });
     fetch(`/api/admin/settings/oidc?provider=${encodeURIComponent(currentProvider)}`, {
       signal: controller.signal,
     })
@@ -116,30 +120,39 @@ function SignOnProviderSettings() {
         const data = await res.json().catch(() => null);
         if (controller.signal.aborted) return;
         if (res.ok && data?.status === "success" && data?.data) {
+          let parsed: Record<string, unknown> = {};
           try {
-            setProviderValues(JSON.parse(data.data.addition || "{}"));
+            const candidate = JSON.parse(data.data.addition || "{}");
+            if (candidate && typeof candidate === "object" && !Array.isArray(candidate)) {
+              parsed = candidate as Record<string, unknown>;
+            }
           } catch {
-            setProviderValues({});
+            parsed = {};
           }
+          dispatch({ type: "fieldsFetchSuccess", values: parsed });
         } else {
-          setProviderFieldsError(data?.message || t("settings.sso.provider_settings_fetch_failed"));
+          dispatch({
+            type: "fieldsFetchError",
+            message: data?.message || t("settings.sso.provider_settings_fetch_failed"),
+          });
         }
       })
       .catch(() => {
         if (!controller.signal.aborted) {
-          setProviderFieldsError(t("settings.sso.provider_settings_fetch_failed"));
+          dispatch({
+            type: "fieldsFetchError",
+            message: t("settings.sso.provider_settings_fetch_failed"),
+          });
         }
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setProviderLoading(false);
       });
     return () => controller.abort();
   }, [currentProvider, fieldsReloadKey, t]);
 
   // 处理保存
-  const handleOidcSave = async (values: any) => {
-    setProviderLoading(true);
-    setProviderSaveError("");
+  const handleOidcSave = async (values: Record<string, unknown>) => {
+    if (saveInFlightRef.current || saving || !currentProvider || fieldsLoading || providerFieldsError) return;
+    saveInFlightRef.current = true;
+    dispatch({ type: "saveStart" });
     const body = {
       name: currentProvider,
       addition: JSON.stringify(values),
@@ -153,18 +166,18 @@ function SignOnProviderSettings() {
       const data = await res.json().catch(() => null);
       if (!res.ok || data?.status !== "success") {
         const message = data?.message || t("settings.sso.provider_save_failed");
-        setProviderSaveError(message);
+        dispatch({ type: "saveError", message });
         toast.error(message);
       } else {
-        setProviderValues(values);
+        dispatch({ type: "saveSuccess", values });
         toast.success(t("settings.settings_saved"));
       }
     } catch {
       const message = t("settings.sso.provider_save_failed");
-      setProviderSaveError(message);
+      dispatch({ type: "saveError", message });
       toast.error(message);
     } finally {
-      setProviderLoading(false);
+      saveInFlightRef.current = false;
     }
   };
 
@@ -174,7 +187,18 @@ function SignOnProviderSettings() {
     return <Loading />;
   }
   if (error) {
-    return <Text color="red">{error}</Text>;
+    return (
+      <Callout.Root color="red" role="alert" size="1">
+        <Callout.Text>
+          <Flex align="center" gap="2" wrap="wrap">
+            <span>{error}</span>
+            <Button size="1" variant="soft" onClick={() => void refetch().catch(() => {})}>
+              {t("common.refresh", "Refresh")}
+            </Button>
+          </Flex>
+        </Callout.Text>
+      </Callout.Root>
+    );
   }
 
   return (
@@ -217,9 +241,12 @@ function SignOnProviderSettings() {
         value={currentProvider}
         OnSave={async (val: string) => {
           if (val === currentProvider) return;
-          await updateSettingsWithToast({ o_auth_provider: val }, t);
-          setProviderSaveError("");
-          setCurrentProvider(val);
+          try {
+            await updateSettingsWithToast({ o_auth_provider: val }, t);
+            dispatch({ type: "switchProvider", provider: val });
+          } catch {
+            // Keep currentProvider unchanged when persisting the selection fails.
+          }
         }}
       />
       {providerFieldsError && (
@@ -239,7 +266,7 @@ function SignOnProviderSettings() {
           <Callout.Text>{providerSaveError}</Callout.Text>
         </Callout.Root>
       )}
-      {providerLoading ? <Loading /> : renderProviderInputs({
+      {catalogLoading || fieldsLoading ? <Loading /> : (!providerFieldsError && renderProviderInputs({
         currentProvider,
         providerDefs,
         providerValues,
@@ -247,10 +274,10 @@ function SignOnProviderSettings() {
         title: t("settings.sso.provider_fields"),
         description: t("settings.sso.provider_fields_description"),
         footer: t("settings.sso.callback_url_tips", { url: `${window.location.origin}/api/oauth_callback` }),
-        setProviderValues,
+        setProviderValues: (updater) => dispatch({ type: "setValues", updater }),
         handleSave: handleOidcSave,
         t,
-      })}
+      }))}
     </>
   );
 }

@@ -444,7 +444,10 @@ function MetricRetentionTable({
     await saveRetentionChanges(changes);
   };
 
+  const batchSaveInFlightRef = React.useRef(false);
+
   const handleBatchSave = async () => {
+    if (batchSaveInFlightRef.current || saving) return;
     if (batchMetricNames.length === 0) {
       toast.error(t("settings.metrics.batch_select_required"));
       return;
@@ -455,13 +458,18 @@ function MetricRetentionTable({
       return;
     }
 
-    const result = await saveRetentionChanges(
-      batchMetricNames.map((name) => ({ name, retention_days: days })),
-    );
-    if (result.ok) {
-      setBatchDialogOpen(false);
-    } else if (result.failedNames.size > 0) {
-      setBatchMetricNames(Array.from(result.failedNames));
+    batchSaveInFlightRef.current = true;
+    try {
+      const result = await saveRetentionChanges(
+        batchMetricNames.map((name) => ({ name, retention_days: days })),
+      );
+      if (result.ok) {
+        setBatchDialogOpen(false);
+      } else if (result.failedNames.size > 0) {
+        setBatchMetricNames(Array.from(result.failedNames));
+      }
+    } finally {
+      batchSaveInFlightRef.current = false;
     }
   };
 
@@ -482,7 +490,12 @@ function MetricRetentionTable({
     >
       <Flex direction="column" gap="3" className="w-full pt-3">
         <Flex justify="between" align="center" gap="2" wrap="wrap">
-          <Dialog.Root open={batchDialogOpen} onOpenChange={setBatchDialogOpen}>
+          <Dialog.Root
+            open={batchDialogOpen}
+            onOpenChange={(open) => {
+              if (!saving) setBatchDialogOpen(open);
+            }}
+          >
             <Dialog.Trigger>
               <Button
                 variant="soft"

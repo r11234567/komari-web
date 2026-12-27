@@ -190,6 +190,11 @@ const BindPageContent = ({ expiresAt }: BindPageContentProps) => {
   const [approving, setApproving] = React.useState(false);
   const [denying, setDenying] = React.useState(false);
   const actionInFlightRef = React.useRef(false);
+  const actionAbortRef = React.useRef<AbortController | null>(null);
+  React.useEffect(() => () => {
+    actionAbortRef.current?.abort();
+    actionAbortRef.current = null;
+  }, []);
   const actionBusy = approving || denying;
   const [wizardNode, setWizardNode] = React.useState<NodeDetail | null>(null);
   const [wizardStep, setWizardStep] = React.useState<"edit" | "billing" | null>(null);
@@ -514,7 +519,9 @@ const BindPageContent = ({ expiresAt }: BindPageContentProps) => {
     const defaultName = enrollment.device?.hostname?.trim() || `node-${code.replace(/-/g, "")}`;
     actionInFlightRef.current = true;
     setApproving(true);
+    actionAbortRef.current?.abort();
     const controller = new AbortController();
+    actionAbortRef.current = controller;
     try {
       const response = await connectUnary({ signal: controller.signal }, (signal, timeoutMs) =>
         connectClients.enrollmentAdmin.approveEnrollment(
@@ -532,17 +539,21 @@ const BindPageContent = ({ expiresAt }: BindPageContentProps) => {
           { signal, timeoutMs },
         ),
       );
+      if (controller.signal.aborted) return;
       toast.success(t("bind.newNode.createdToast", { name: defaultName }));
       const node = await refreshWizardNode(response.agentId, defaultName);
+      if (controller.signal.aborted) return;
       setWizardNode(node);
       setWizardStep("edit");
     } catch (err) {
+      if (controller.signal.aborted) return;
       const failure = describeBindError(err, t("bind.newNode.failedToast"));
       toast.error(failure.message);
       if (failure.invalidatesTicket) {
         navigate(bindLoginPath(location.pathname, location.search, location.hash), { replace: true });
       }
     } finally {
+      if (actionAbortRef.current === controller) actionAbortRef.current = null;
       actionInFlightRef.current = false;
       setApproving(false);
     }
@@ -559,7 +570,9 @@ const BindPageContent = ({ expiresAt }: BindPageContentProps) => {
     actionInFlightRef.current = true;
     setApproving(true);
     setConfirmBindOpen(false);
+    actionAbortRef.current?.abort();
     const controller = new AbortController();
+    actionAbortRef.current = controller;
     try {
       await connectUnary({ signal: controller.signal }, (signal, timeoutMs) =>
         connectClients.enrollmentAdmin.approveEnrollment(
@@ -570,15 +583,18 @@ const BindPageContent = ({ expiresAt }: BindPageContentProps) => {
           { signal, timeoutMs },
         ),
       );
+      if (controller.signal.aborted) return;
       toast.success(t("bind.existing.boundToast"));
       navigate("/admin/servers");
     } catch (err) {
+      if (controller.signal.aborted) return;
       const failure = describeBindError(err, t("bind.existing.failedToast"));
       toast.error(failure.message);
       if (failure.invalidatesTicket) {
         navigate(bindLoginPath(location.pathname, location.search, location.hash), { replace: true });
       }
     } finally {
+      if (actionAbortRef.current === controller) actionAbortRef.current = null;
       actionInFlightRef.current = false;
       setApproving(false);
     }
@@ -593,7 +609,9 @@ const BindPageContent = ({ expiresAt }: BindPageContentProps) => {
     }
     actionInFlightRef.current = true;
     setDenying(true);
+    actionAbortRef.current?.abort();
     const controller = new AbortController();
+    actionAbortRef.current = controller;
     try {
       await connectUnary({ signal: controller.signal }, (signal, timeoutMs) =>
         connectClients.enrollmentAdmin.denyEnrollment(
@@ -601,15 +619,18 @@ const BindPageContent = ({ expiresAt }: BindPageContentProps) => {
           { signal, timeoutMs },
         ),
       );
+      if (controller.signal.aborted) return;
       toast.success(t("bind.deny.successToast"));
       setEnrollment(null);
     } catch (err) {
+      if (controller.signal.aborted) return;
       const failure = describeBindError(err, t("bind.deny.failedToast"));
       toast.error(failure.message);
       if (failure.invalidatesTicket) {
         navigate(bindLoginPath(location.pathname, location.search, location.hash), { replace: true });
       }
     } finally {
+      if (actionAbortRef.current === controller) actionAbortRef.current = null;
       actionInFlightRef.current = false;
       setDenying(false);
     }

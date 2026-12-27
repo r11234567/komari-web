@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { Button, Code, Flex, Text, TextField } from "@radix-ui/themes";
+import { Button, Callout, Code, Flex, TextField } from "@radix-ui/themes";
 import {
   updateSettingsWithToast,
   useSettings,
@@ -18,7 +18,7 @@ import GeneralConnectivitySettings from "./reverse-proxy";
 
 export default function GeneralSettings() {
   const { t } = useTranslation();
-  const { settings, loading, error } = useSettings();
+  const { settings, loading, error, refetch } = useSettings();
   const [geoipTestIp, setGeoipTestIp] = React.useState("");
   const [geoip_testResult, setGeoipTestResult] = React.useState<string | null>(
     null
@@ -28,7 +28,18 @@ export default function GeneralSettings() {
   }
 
   if (error) {
-    return <Text color="red">{error}</Text>;
+    return (
+      <Callout.Root color="red" role="alert" size="1">
+        <Callout.Text>
+          <Flex align="center" gap="2" wrap="wrap">
+            <span>{error}</span>
+            <Button size="1" variant="soft" onClick={() => void refetch().catch(() => {})}>
+              {t("common.refresh", "Refresh")}
+            </Button>
+          </Flex>
+        </Callout.Text>
+      </Callout.Root>
+    );
   }
 
   return (

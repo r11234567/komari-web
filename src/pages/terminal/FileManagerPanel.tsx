@@ -406,13 +406,15 @@ const FileManagerPanel = ({ uuid }: FileManagerPanelProps) => {
     }
 
     setSubmitting(true);
+    const movedSources: string[] = [];
     try {
       for (const source of movedPaths) {
         const targetPath = joinRemotePath(destination, remoteBasename(source));
         await fileService.move(source, targetPath);
+        movedSources.push(source);
       }
       if (clipboardSource?.cut) {
-        const remaining = clipboardSource.paths.filter((source) => !movedPaths.includes(source));
+        const remaining = clipboardSource.paths.filter((source) => !movedSources.includes(source));
         setClipboardSource(remaining.length > 0 ? { ...clipboardSource, paths: remaining } : null);
       }
       await refresh();
@@ -420,6 +422,10 @@ const FileManagerPanel = ({ uuid }: FileManagerPanelProps) => {
       setSelectedPath(null);
       toast.success(t("file_manager.action_success", "File operation completed"));
     } catch (error) {
+      if (clipboardSource?.cut && movedSources.length > 0) {
+        const remaining = clipboardSource.paths.filter((source) => !movedSources.includes(source));
+        setClipboardSource(remaining.length > 0 ? { ...clipboardSource, paths: remaining } : null);
+      }
       toast.error(error instanceof Error ? error.message : t("file_manager.action_failed", "File operation failed"));
       await refresh();
     } finally {
@@ -477,22 +483,28 @@ const FileManagerPanel = ({ uuid }: FileManagerPanelProps) => {
     });
     if (actionable.length === 0) return;
     setSubmitting(true);
+    const movedSources: string[] = [];
     try {
       for (const source of actionable) {
         const target = joinRemotePath(currentPath, remoteBasename(source));
         if (clipboardSource.cut) {
           await fileService.move(source, target);
+          movedSources.push(source);
         } else {
           await fileService.copy(source, target);
         }
       }
-      if (clipboardSource.cut) {
-        const remaining = clipboardSource.paths.filter((source) => !actionable.includes(source));
+      if (clipboardSource.cut && movedSources.length > 0) {
+        const remaining = clipboardSource.paths.filter((source) => !movedSources.includes(source));
         setClipboardSource(remaining.length > 0 ? { ...clipboardSource, paths: remaining } : null);
       }
       await refresh();
       toast.success(t("file_manager.action_success", "File operation completed"));
     } catch (error) {
+      if (clipboardSource.cut && movedSources.length > 0) {
+        const remaining = clipboardSource.paths.filter((source) => !movedSources.includes(source));
+        setClipboardSource(remaining.length > 0 ? { ...clipboardSource, paths: remaining } : null);
+      }
       toast.error(error instanceof Error ? error.message : t("file_manager.action_failed", "File operation failed"));
       await refresh();
     } finally {
@@ -925,6 +937,7 @@ const FileManagerPanel = ({ uuid }: FileManagerPanelProps) => {
                   onBlur={() => void submitCreate()}
                   onKeyDown={(event) => {
                     event.stopPropagation();
+                    if (event.nativeEvent.isComposing || event.keyCode === 229) return;
                     if (event.key === "Enter") {
                       event.preventDefault();
                       void submitCreate();
@@ -1026,6 +1039,7 @@ const FileManagerPanel = ({ uuid }: FileManagerPanelProps) => {
                       onDoubleClick={(event) => event.stopPropagation()}
                       onKeyDown={(event) => {
                         event.stopPropagation();
+                        if (event.nativeEvent.isComposing || event.keyCode === 229) return;
                         if (event.key === "Enter") {
                           event.preventDefault();
                           void submitInlineRename();

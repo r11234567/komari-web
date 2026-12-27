@@ -1,4 +1,4 @@
-import { normalizeRemotePath } from "./fileManagerApi.ts";
+import { isWindowsRemotePath, normalizeRemotePath } from "./fileManagerApi.ts";
 
 export type EditorPendingClose =
   | { kind: "dialog" }
@@ -11,6 +11,21 @@ const stripTrailingSlash = (value: string) => {
   return normalized.length > 1 ? normalized.replace(/\/+$/, "") : normalized;
 };
 
+const matchesPathOrPrefix = (target: string, base: string): boolean => {
+  const normalizedTarget = normalizeRemotePath(target);
+  const normalizedBase = stripTrailingSlash(base);
+  const basePrefix = normalizedBase.endsWith("/")
+    ? normalizedBase
+    : `${normalizedBase}/`;
+  if (isWindowsRemotePath(normalizedTarget) && isWindowsRemotePath(normalizedBase)) {
+    const lowerTarget = normalizedTarget.toLowerCase();
+    const lowerBase = normalizedBase.toLowerCase();
+    const lowerPrefix = basePrefix.toLowerCase();
+    return lowerTarget === lowerBase || lowerTarget.startsWith(lowerPrefix);
+  }
+  return normalizedTarget === normalizedBase || normalizedTarget.startsWith(basePrefix);
+};
+
 export function remapRenamedRemotePath(
   targetPath: string,
   source: string,
@@ -19,10 +34,7 @@ export function remapRenamedRemotePath(
   const normalizedSource = stripTrailingSlash(source);
   const normalizedDestination = stripTrailingSlash(destination);
   const normalizedTarget = normalizeRemotePath(targetPath);
-  const sourcePrefix = normalizedSource.endsWith("/")
-    ? normalizedSource
-    : `${normalizedSource}/`;
-  if (normalizedTarget === normalizedSource || normalizedTarget.startsWith(sourcePrefix)) {
+  if (matchesPathOrPrefix(normalizedTarget, normalizedSource)) {
     const suffix = normalizedTarget.slice(normalizedSource.length);
     return normalizeRemotePath(`${normalizedDestination}${suffix}`);
   }
@@ -49,14 +61,7 @@ export function remapPendingCloseOnRename(
 }
 
 export function matchesRemovedRemotePath(targetPath: string, removedPaths: string[]): boolean {
-  const normalizedTarget = normalizeRemotePath(targetPath);
-  return removedPaths.some((removed) => {
-    const normalizedRemoved = stripTrailingSlash(removed);
-    const prefix = normalizedRemoved.endsWith("/")
-      ? normalizedRemoved
-      : `${normalizedRemoved}/`;
-    return normalizedTarget === normalizedRemoved || normalizedTarget.startsWith(prefix);
-  });
+  return removedPaths.some((removed) => matchesPathOrPrefix(targetPath, removed));
 }
 
 export function prunePendingCloseOnRemove(
@@ -72,4 +77,38 @@ export function prunePendingCloseOnRemove(
   if (remaining.length === 0) return null;
   if (remaining.length === 1) return { kind: "tab", path: remaining[0] };
   return { ...pending, paths: remaining };
+}
+
+export class InFlightPathTracker {
+  private readonly entries = new Map<symbol, string>();
+
+  track(path: string): symbol {
+    const token = Symbol("in-flight-path");
+    this.entries.set(token, path);
+    return token;
+  }
+
+  resolve(token: symbol, fallback: string): string {
+    return this.entries.get(token) ?? fallback;
+  }
+
+  release(token: symbol): void {
+    this.entries.delete(token);
+  }
+
+  remapAll(source: string, destination: string): boolean {
+    let changed = false;
+    for (const [token, currentPath] of this.entries.entries()) {
+      const nextPath = remapRenamedRemotePath(currentPath, source, destination);
+      if (nextPath !== currentPath) {
+        this.entries.set(token, nextPath);
+        changed = true;
+      }
+    }
+    return changed;
+  }
+
+  values(): Set<string> {
+    return new Set(this.entries.values());
+  }
 }

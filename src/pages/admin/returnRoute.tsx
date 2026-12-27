@@ -451,12 +451,14 @@ function RouteTaskDialog({
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
+  const submitInFlightRef = useRef(false);
   const [form, setForm] = useState<TaskForm>(() => toTaskForm(task));
   const [selectedClients, setSelectedClients] = useState<string[]>(() =>
     task?.client ? [task.client] : [],
   );
 
   const handleOpenChange = (nextOpen: boolean) => {
+    if (saving || submitInFlightRef.current) return;
     if (nextOpen) {
       setForm(toTaskForm(task));
       setSelectedClients(task?.client ? [task.client] : []);
@@ -473,11 +475,13 @@ function RouteTaskDialog({
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
-    const clients = task?.id ? [form.client] : selectedClients;
+    if (submitInFlightRef.current || saving) return;
+    const clients = task?.id ? [form.client] : Array.from(new Set(selectedClients));
     if (!form.name.trim() || clients.length === 0 || !form.target.trim() || !form.expected_line.trim()) {
       toast.error(t("return_route.task_required"));
       return;
     }
+    submitInFlightRef.current = true;
     setSaving(true);
     try {
       if (task?.id) {
@@ -525,6 +529,7 @@ function RouteTaskDialog({
           : message || t("return_route.save_failed"),
       );
     } finally {
+      submitInFlightRef.current = false;
       setSaving(false);
     }
   };
@@ -609,7 +614,7 @@ function RouteTaskDialog({
             </div>
           </FormSection>
           <Flex justify="end" gap="3" mt="6">
-            <Dialog.Close><Button type="button" variant="soft" color="gray">{t("common.cancel")}</Button></Dialog.Close>
+            <Dialog.Close><Button type="button" variant="soft" color="gray" disabled={saving}>{t("common.cancel")}</Button></Dialog.Close>
             <Button type="submit" loading={saving}>{t("common.save")}</Button>
           </Flex>
         </form>
@@ -634,11 +639,13 @@ function RouteTaskBatchDialog({
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
+  const submitInFlightRef = useRef(false);
   const [form, setForm] = useState<TaskBatchForm>(() =>
     toTaskBatchForm(tasks[0] || defaults),
   );
 
   const handleOpenChange = (nextOpen: boolean) => {
+    if (saving || submitInFlightRef.current) return;
     if (nextOpen && tasks.length > 0) {
       setForm(toTaskBatchForm(tasks[0]));
     }
@@ -647,11 +654,13 @@ function RouteTaskBatchDialog({
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
+    if (submitInFlightRef.current || saving) return;
     const ids = tasks.flatMap((task) => task.id ? [task.id] : []);
     if (ids.length === 0 || !form.target.trim() || !form.expected_line.trim()) {
       toast.error(t("return_route.batch_required"));
       return;
     }
+    submitInFlightRef.current = true;
     setSaving(true);
     try {
       await request("/edit/batch", { ids, ...toTaskBatchPayload(form) });
@@ -662,6 +671,7 @@ function RouteTaskBatchDialog({
     } catch (error) {
       toast.error(error instanceof Error ? error.message : t("return_route.batch_failed"));
     } finally {
+      submitInFlightRef.current = false;
       setSaving(false);
     }
   };
@@ -736,7 +746,7 @@ function RouteTaskBatchDialog({
             </div>
           </FormSection>
           <Flex justify="end" gap="3" mt="6">
-            <Dialog.Close><Button type="button" variant="soft" color="gray">{t("common.cancel")}</Button></Dialog.Close>
+            <Dialog.Close><Button type="button" variant="soft" color="gray" disabled={saving}>{t("common.cancel")}</Button></Dialog.Close>
             <Button type="submit" loading={saving}>{t("return_route.batch_save", { count: tasks.length })}</Button>
           </Flex>
         </form>

@@ -19,7 +19,9 @@ export function useSensitiveSetting() {
       title,
       execute: async (token, signal) => {
         await updateSettingsWithToast({ [key]: value }, t, { token, signal });
-        onSuccess?.();
+        if (!signal.aborted) {
+          onSuccess?.();
+        }
       },
     });
   };

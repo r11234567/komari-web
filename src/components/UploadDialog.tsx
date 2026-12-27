@@ -1,6 +1,7 @@
 import React, { useRef } from "react";
 import { Dialog, Box, Flex, Button, Text, Card } from "@radix-ui/themes";
 import { Upload as UploadIcon } from "lucide-react";
+import { toast } from "sonner";
 import { matchesAccept } from "@/utils/uploadAccept";
 
 export type UploadDialogProps = {
@@ -44,8 +45,13 @@ const UploadDialog: React.FC<UploadDialogProps> = ({
     e.preventDefault();
     if (uploading) return;
     const files = Array.from(e.dataTransfer.files);
+    if (files.length === 0) return;
     const file = files.find((f) => matchesAccept(f, accept));
-    if (file && onFileSelected) onFileSelected(file);
+    if (!file) {
+      toast.error(`Unsupported file type (${accept})`);
+      return;
+    }
+    onFileSelected?.(file);
   };
 
   const handleDragOver = (e: React.DragEvent) => {
@@ -53,10 +59,18 @@ const UploadDialog: React.FC<UploadDialogProps> = ({
   };
 
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (uploading) return;
+    if (uploading) {
+      e.target.value = "";
+      return;
+    }
     const file = e.target.files?.[0];
-    if (file && matchesAccept(file, accept) && onFileSelected)
-      onFileSelected(file);
+    e.target.value = "";
+    if (!file) return;
+    if (!matchesAccept(file, accept)) {
+      toast.error(`Unsupported file type (${accept})`);
+      return;
+    }
+    onFileSelected?.(file);
   };
 
   return (

@@ -31,7 +31,7 @@ test("持续切线只有显式开启逐次报警才重复通知", () => {
 test("编辑表单只在打开弹窗时读取任务数据", () => {
   assert.match(
     source,
-    /const handleOpenChange = \(nextOpen: boolean\) => \{\s*if \(nextOpen\) \{\s*setForm\(toTaskForm\(task\)\);\s*setSelectedClients\(task\?\.client \? \[task\.client\] : \[\]\);\s*\}\s*setOpen\(nextOpen\);\s*\};/,
+    /const handleOpenChange = \(nextOpen: boolean\) => \{\s*if \(saving \|\| submitInFlightRef\.current\) return;\s*if \(nextOpen\) \{\s*setForm\(toTaskForm\(task\)\);\s*setSelectedClients\(task\?\.client \? \[task\.client\] : \[\]\);\s*\}\s*setOpen\(nextOpen\);\s*\};/,
   );
   assert.doesNotMatch(
     source,
