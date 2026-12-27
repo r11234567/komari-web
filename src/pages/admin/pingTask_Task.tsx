@@ -186,18 +186,32 @@ const Row = ({
   const [editSaving, setEditSaving] = React.useState(false);
   const [deleteOpen, setDeleteOpen] = React.useState(false);
   const [deleteLoading, setDeleteLoading] = React.useState(false);
-  const [form, setForm] = React.useState({
-    name: task.name || "",
-    type: task.type || "icmp",
-    target: task.target || "",
-    clients: task.clients || [],
-    default_on: task.default_on || false,
-    interval: task.interval || 60,
-  });
+  const toPingTaskForm = React.useCallback((source: PingTask) => ({
+    name: source.name || "",
+    type: source.type || "icmp",
+    target: source.target || "",
+    clients: [...(source.clients || [])],
+    default_on: source.default_on || false,
+    interval: source.interval || 60,
+  }), []);
+  const [form, setForm] = React.useState(() => toPingTaskForm(task));
 
-  const submitEdit = (newForm: typeof form) => {
+  React.useEffect(() => {
+    if (!editOpen) {
+      setForm(toPingTaskForm(task));
+    }
+  }, [editOpen, task, toPingTaskForm]);
+
+  const submitEdit = (newForm: typeof form, rollbackForm?: typeof form) => {
+    if (editSaving) return;
     if (!newForm.default_on && newForm.clients.length === 0) {
+      if (rollbackForm) setForm(rollbackForm);
       toast.error(t("ping.default_on_description"));
+      return;
+    }
+    if (!Number.isInteger(newForm.interval) || newForm.interval < 1) {
+      if (rollbackForm) setForm(rollbackForm);
+      toast.error(t("common.invalid_input", "Interval must be a positive integer"));
       return;
     }
     setEditSaving(true);
@@ -218,6 +232,7 @@ const Row = ({
         refresh();
       })
       .catch((error) => {
+        if (rollbackForm) setForm(rollbackForm);
         toast.error(error.message);
       })
       .finally(() => setEditSaving(false));
@@ -294,9 +309,10 @@ const Row = ({
           <NodeSelectorDialog
             value={form.clients ?? []}
             onChange={(uuids) => {
+              const previousForm = form;
               const nextForm = { ...form, clients: uuids };
               setForm(nextForm);
-              submitEdit(nextForm);
+              submitEdit(nextForm, previousForm);
             }}
           >
             <IconButton
@@ -314,7 +330,15 @@ const Row = ({
       <TableCell>{task.interval}</TableCell>
       <TableCell className="flex items-center gap-2">
         {/* 编辑按钮 */}
-        <Dialog.Root open={editOpen} onOpenChange={setEditOpen}>
+        <Dialog.Root
+          open={editOpen}
+          onOpenChange={(open) => {
+            if (open) {
+              setForm(toPingTaskForm(task));
+            }
+            if (!editSaving) setEditOpen(open);
+          }}
+        >
           <Dialog.Trigger>
             <IconButton
               variant="soft"
@@ -384,6 +408,8 @@ const Row = ({
               </label>
               <TextField.Root
                 type="number"
+                min={1}
+                step={1}
                 value={form.interval}
                 onChange={(e) =>
                   setForm((f) => ({ ...f, interval: Number(e.target.value) }))

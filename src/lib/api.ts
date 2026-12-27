@@ -189,6 +189,7 @@ let cachedSettings: SettingsResponse = { ...defaultSettings };
 let isSettingsLoading = true;
 let settingsError: string | null = null;
 let settingsPromise: Promise<SettingsResponse> | null = null;
+let settingsRequestId = 0;
 const settingsListeners = new Set<() => void>();
 
 function notifySettingsListeners() {
@@ -201,29 +202,37 @@ export async function reloadGlobalSettings(force = false): Promise<SettingsRespo
   if (settingsPromise && !force) {
     return settingsPromise;
   }
+  const requestId = ++settingsRequestId;
   isSettingsLoading = true;
   settingsError = null;
   notifySettingsListeners();
 
-  settingsPromise = getSettings()
+  const currentPromise = getSettings()
     .then((data) => {
-      cachedSettings = data;
-      isSettingsLoading = false;
-      settingsError = null;
-      notifySettingsListeners();
+      if (requestId === settingsRequestId) {
+        cachedSettings = data;
+        isSettingsLoading = false;
+        settingsError = null;
+        notifySettingsListeners();
+      }
       return data;
     })
     .catch((err) => {
-      settingsError = err instanceof Error ? err.message : "Failed to fetch settings";
-      isSettingsLoading = false;
-      notifySettingsListeners();
+      if (requestId === settingsRequestId) {
+        settingsError = err instanceof Error ? err.message : "Failed to fetch settings";
+        isSettingsLoading = false;
+        notifySettingsListeners();
+      }
       throw err;
     })
     .finally(() => {
-      settingsPromise = null;
+      if (requestId === settingsRequestId) {
+        settingsPromise = null;
+      }
     });
 
-  return settingsPromise;
+  settingsPromise = currentPromise;
+  return currentPromise;
 }
 
 /**
@@ -237,7 +246,7 @@ export function useSettings() {
     settingsListeners.add(listener);
 
     if (isSettingsLoading && !settingsPromise) {
-      void reloadGlobalSettings();
+      void reloadGlobalSettings().catch(() => {});
     }
 
     return () => {

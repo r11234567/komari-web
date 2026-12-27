@@ -1,5 +1,5 @@
 import React from "react";
-import { setStrictFreshPolicy, setSudoExpiresAt, type StrictFreshPolicy } from "@/utils/sudoState";
+import { clearSudo, setStrictFreshPolicy, setSudoExpiresAt, type StrictFreshPolicy } from "@/utils/sudoState";
 
 // 账户数据类型
 type Account = {
@@ -34,29 +34,45 @@ export const AccountProvider: React.FC<{ children: React.ReactNode }> = ({ child
     const [account, setAccount] = React.useState<Account | null>(null);
     const [loading, setLoading] = React.useState(true);
     const [error, setError] = React.useState<Error | null>(null);
+    const requestIdRef = React.useRef(0);
+    const abortRef = React.useRef<AbortController | null>(null);
     
-    const refresh = async () => {
+    const refresh = React.useCallback(async () => {
+        abortRef.current?.abort();
+        const controller = new AbortController();
+        abortRef.current = controller;
+        const requestId = ++requestIdRef.current;
         setLoading(true);
         setError(null);
         try {
-        const response = await fetch("/api/me");
+        const response = await fetch("/api/me", { signal: controller.signal });
         if (!response.ok) {
             throw new Error("Failed to fetch account data");
         }
         const data: Account = await response.json();
+        if (requestId !== requestIdRef.current || controller.signal.aborted) return;
         setSudoExpiresAt(data.sudo_expires_at ?? null);
         setStrictFreshPolicy(data.sudo_strict_fresh ?? null);
         setAccount(data);
         } catch (err) {
+        if (requestId !== requestIdRef.current || controller.signal.aborted) return;
+        setAccount(null);
+        clearSudo();
+        setStrictFreshPolicy(null);
         setError(err as Error);
         } finally {
-        setLoading(false);
+        if (requestId === requestIdRef.current && !controller.signal.aborted) {
+            setLoading(false);
         }
-    };
+        }
+    }, []);
     
     React.useEffect(() => {
-        refresh();
-    }, []);
+        void refresh();
+        return () => {
+            abortRef.current?.abort();
+        };
+    }, [refresh]);
     
     return (
         <AccountContext.Provider value={{ account, loading, error, refresh }}>

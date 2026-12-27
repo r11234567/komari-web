@@ -53,7 +53,7 @@ test("新建任务使用原选择框外观进行节点多选", () => {
   assert.match(source, /if \(event\.detail > 0\) \{\s*listboxRef\.current\?\.focus\(\{ preventScroll: true \}\)/);
   assert.match(source, /<MultiNodeSelect[\s\S]*value=\{selectedClients\}[\s\S]*onChange=\{setSelectedClients\}/);
   assert.doesNotMatch(source, /<NodeSelectorDialog/);
-  assert.match(source, /for \(const client of clients\) \{[\s\S]*request\([\s\S]*"\/add"/);
+  assert.match(source, /runReturnRouteBatchCreate\(clients,[\s\S]*request\("\/add"/);
   assert.match(source, /if \(task\?\.id\) \{\s*await request\("\/edit", toTaskPayload\(form\)\)/);
   assert.doesNotMatch(source, /find\([^\n]*carrier[^\n]*target/);
 });

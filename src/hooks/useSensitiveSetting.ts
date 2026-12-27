@@ -6,13 +6,21 @@ import { type SettingsResponse, updateSettingsWithToast } from "@/lib/api";
 export function useSensitiveSetting() {
   const { t } = useTranslation();
   const [request, setRequest] = useState<SensitiveAction | null>(null);
-  const save = (key: keyof SettingsResponse & string, value: string | boolean, title: string) => {
+  const save = (
+    key: keyof SettingsResponse & string,
+    value: string | boolean,
+    title: string,
+    onSuccess?: () => void,
+  ) => {
     const type = typeof value === "boolean" ? "bool" : "string";
     setRequest({
       action: "settings:edit",
       targets: [key, `${type}:${value}`],
       title,
-      execute: (token, signal) => updateSettingsWithToast({ [key]: value }, t, { token, signal }),
+      execute: async (token, signal) => {
+        await updateSettingsWithToast({ [key]: value }, t, { token, signal });
+        onSuccess?.();
+      },
     });
   };
   return { request, save, close: () => setRequest(null) };

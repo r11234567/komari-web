@@ -4,8 +4,9 @@ import {
   SettingCardSwitch,
 } from "@/components/admin/SettingCard";
 import { updateSettingsWithToast, useSettings } from "@/lib/api";
-import { Button, Text } from "@radix-ui/themes";
+import { Button, Callout, Flex, Text } from "@radix-ui/themes";
 import { useTranslation } from "react-i18next";
+import { toast } from "sonner";
 import Loading from "@/components/loading";
 import AgentCredentialLifecycle from "@/components/admin/AgentCredentialLifecycle";
 import ApiTokenManager from "@/components/admin/ApiTokenManager";
@@ -56,58 +57,89 @@ function SignOnProviderSettings() {
   const [currentProvider, setCurrentProvider] = React.useState<string>("");
   const [providerValues, setProviderValues] = React.useState<any>({});
   const [providerLoading, setProviderLoading] = React.useState(false);
-  const [providerError, setProviderError] = React.useState("");
-
+  const [providerCatalogError, setProviderCatalogError] = React.useState("");
+  const [providerFieldsError, setProviderFieldsError] = React.useState("");
+  const [providerSaveError, setProviderSaveError] = React.useState("");
+  const [catalogReloadKey, setCatalogReloadKey] = React.useState(0);
+  const [fieldsReloadKey, setFieldsReloadKey] = React.useState(0);
 
   // 拉取所有 provider 及字段定义
   React.useEffect(() => {
     if (loading) return;
+    const controller = new AbortController();
     setProviderLoading(true);
-    fetch("/api/admin/settings/oidc")
-      .then((res) => res.json())
-      .then((data) => {
-        if (data.status === "success" && data.data) {
+    setProviderCatalogError("");
+    fetch("/api/admin/settings/oidc", { signal: controller.signal })
+      .then(async (res) => {
+        const data = await res.json().catch(() => null);
+        if (controller.signal.aborted) return;
+        if (res.ok && data?.status === "success" && data?.data) {
           setProviderDefs(data.data);
           const providers = Object.keys(data.data);
           setProviderList(providers);
-          const initialProvider =
-            settings.o_auth_provider && providers.includes(settings.o_auth_provider)
+          setCurrentProvider((prev) => {
+            if (prev && providers.includes(prev)) return prev;
+            return settings.o_auth_provider && providers.includes(settings.o_auth_provider)
               ? settings.o_auth_provider
               : "";
-          setCurrentProvider(initialProvider);
+          });
         } else {
-          setProviderError(data.message || t("settings.sso.provider_fetch_failed"));
+          setProviderCatalogError(data?.message || t("settings.sso.provider_fetch_failed"));
         }
       })
-      .catch(() => setProviderError(t("settings.sso.provider_fetch_failed")))
-      .finally(() => setProviderLoading(false));
-  }, [loading, settings.o_auth_provider, t]);
+      .catch(() => {
+        if (!controller.signal.aborted) {
+          setProviderCatalogError(t("settings.sso.provider_fetch_failed"));
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setProviderLoading(false);
+      });
+    return () => controller.abort();
+  }, [loading, settings.o_auth_provider, catalogReloadKey, t]);
 
   // 拉取当前 provider 的设置
   React.useEffect(() => {
-    if (!currentProvider) return;
+    if (!currentProvider) {
+      setProviderFieldsError("");
+      setProviderSaveError("");
+      return;
+    }
+    const controller = new AbortController();
     setProviderLoading(true);
-    fetch(`/api/admin/settings/oidc?provider=${currentProvider}`)
-      .then((res) => res.json())
-      .then((data) => {
-        if (data.status === "success" && data.data) {
+    setProviderFieldsError("");
+    setProviderSaveError("");
+    fetch(`/api/admin/settings/oidc?provider=${encodeURIComponent(currentProvider)}`, {
+      signal: controller.signal,
+    })
+      .then(async (res) => {
+        const data = await res.json().catch(() => null);
+        if (controller.signal.aborted) return;
+        if (res.ok && data?.status === "success" && data?.data) {
           try {
             setProviderValues(JSON.parse(data.data.addition || "{}"));
           } catch {
             setProviderValues({});
           }
         } else {
-          setProviderError(data.message || t("settings.sso.provider_settings_fetch_failed"));
+          setProviderFieldsError(data?.message || t("settings.sso.provider_settings_fetch_failed"));
         }
       })
-      .catch(() => setProviderError(t("settings.sso.provider_settings_fetch_failed")))
-      .finally(() => setProviderLoading(false));
-  }, [currentProvider, t]);
+      .catch(() => {
+        if (!controller.signal.aborted) {
+          setProviderFieldsError(t("settings.sso.provider_settings_fetch_failed"));
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setProviderLoading(false);
+      });
+    return () => controller.abort();
+  }, [currentProvider, fieldsReloadKey, t]);
 
   // 处理保存
   const handleOidcSave = async (values: any) => {
     setProviderLoading(true);
-    setProviderError("");
+    setProviderSaveError("");
     const body = {
       name: currentProvider,
       addition: JSON.stringify(values),
@@ -118,28 +150,31 @@ function SignOnProviderSettings() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
       });
-      const data = await res.json();
-      if (data.status !== "success") {
-        setProviderError(data.message || t("settings.sso.provider_save_failed"));
+      const data = await res.json().catch(() => null);
+      if (!res.ok || data?.status !== "success") {
+        const message = data?.message || t("settings.sso.provider_save_failed");
+        setProviderSaveError(message);
+        toast.error(message);
       } else {
         setProviderValues(values);
+        toast.success(t("settings.settings_saved"));
       }
     } catch {
-      setProviderError(t("settings.sso.provider_save_failed"));
+      const message = t("settings.sso.provider_save_failed");
+      setProviderSaveError(message);
+      toast.error(message);
+    } finally {
+      setProviderLoading(false);
     }
-    setProviderLoading(false);
   };
 
   // 渲染 provider 的输入项已抽象到 utils/renderProviders.tsx 中
 
-  if (loading || (!providerLoading && providerList.length === 0 && !providerError)) {
+  if (loading) {
     return <Loading />;
   }
   if (error) {
     return <Text color="red">{error}</Text>;
-  }
-  if (providerError) {
-    return <Text color="red">{providerError}</Text>;
   }
 
   return (
@@ -163,6 +198,18 @@ function SignOnProviderSettings() {
         }}
         className="km-setting-card"
       />
+      {providerCatalogError && (
+        <Callout.Root color="red" role="alert" size="1">
+          <Callout.Text>
+            <Flex align="center" gap="2" wrap="wrap">
+              <span>{providerCatalogError}</span>
+              <Button size="1" variant="soft" onClick={() => setCatalogReloadKey((k) => k + 1)}>
+                {t("common.refresh", "Refresh")}
+              </Button>
+            </Flex>
+          </Callout.Text>
+        </Callout.Root>
+      )}
       <SettingCardSelect
         title={String(t("settings.sso.provider"))}
         description={String(t("settings.sso.provider_description"))}
@@ -171,9 +218,27 @@ function SignOnProviderSettings() {
         OnSave={async (val: string) => {
           if (val === currentProvider) return;
           await updateSettingsWithToast({ o_auth_provider: val }, t);
+          setProviderSaveError("");
           setCurrentProvider(val);
         }}
       />
+      {providerFieldsError && (
+        <Callout.Root color="red" role="alert" size="1">
+          <Callout.Text>
+            <Flex align="center" gap="2" wrap="wrap">
+              <span>{providerFieldsError}</span>
+              <Button size="1" variant="soft" onClick={() => setFieldsReloadKey((k) => k + 1)}>
+                {t("common.refresh", "Refresh")}
+              </Button>
+            </Flex>
+          </Callout.Text>
+        </Callout.Root>
+      )}
+      {providerSaveError && (
+        <Callout.Root color="red" role="alert" size="1">
+          <Callout.Text>{providerSaveError}</Callout.Text>
+        </Callout.Root>
+      )}
       {providerLoading ? <Loading /> : renderProviderInputs({
         currentProvider,
         providerDefs,

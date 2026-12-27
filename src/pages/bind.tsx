@@ -46,6 +46,7 @@ import { formatTicketTime, getBindAuthorizationExpiry } from "@/utils/bindTicket
 import { bindLoginPath } from "@/utils/loginRedirect";
 import { writeClipboardText } from "@/utils/clipboard";
 import { agentInstallCommand, type InstallPlatform } from "@/utils/agentInstallCommand";
+import { resolveBindConfirmTarget } from "@/utils/bindTarget";
 
 const TICKET_FAILURE_REASONS = new Set([
   "bind_ticket_missing",
@@ -187,6 +188,9 @@ const BindPageContent = ({ expiresAt }: BindPageContentProps) => {
   const [allServers, setAllServers] = React.useState<SimpleNode[]>([]);
   const [loading, setLoading] = React.useState(false);
   const [approving, setApproving] = React.useState(false);
+  const [denying, setDenying] = React.useState(false);
+  const actionInFlightRef = React.useRef(false);
+  const actionBusy = approving || denying;
   const [wizardNode, setWizardNode] = React.useState<NodeDetail | null>(null);
   const [wizardStep, setWizardStep] = React.useState<"edit" | "billing" | null>(null);
   const requestedAgentId = enrollment?.requestedAgentId ?? "";
@@ -501,13 +505,14 @@ const BindPageContent = ({ expiresAt }: BindPageContentProps) => {
   };
 
   const approveNew = async () => {
-    if (!enrollment || requestedAgentId) return;
+    if (!enrollment || requestedAgentId || actionInFlightRef.current) return;
     if (Date.now() >= expiresAt) {
       toast.error(t("bind.ticketExpiredToast"));
       navigate(bindLoginPath(location.pathname, location.search, location.hash), { replace: true });
       return;
     }
     const defaultName = enrollment.device?.hostname?.trim() || `node-${code.replace(/-/g, "")}`;
+    actionInFlightRef.current = true;
     setApproving(true);
     const controller = new AbortController();
     try {
@@ -538,18 +543,20 @@ const BindPageContent = ({ expiresAt }: BindPageContentProps) => {
         navigate(bindLoginPath(location.pathname, location.search, location.hash), { replace: true });
       }
     } finally {
+      actionInFlightRef.current = false;
       setApproving(false);
     }
   };
 
   const approveBind = async () => {
     const target = requestedAgentId || bindTarget;
-    if (!enrollment || !target || (requestedAgentId && !requestedNode)) return;
+    if (!enrollment || !target || (requestedAgentId && !requestedNode) || actionInFlightRef.current) return;
     if (Date.now() >= expiresAt) {
       toast.error(t("bind.ticketExpiredToast"));
       navigate(bindLoginPath(location.pathname, location.search, location.hash), { replace: true });
       return;
     }
+    actionInFlightRef.current = true;
     setApproving(true);
     setConfirmBindOpen(false);
     const controller = new AbortController();
@@ -572,17 +579,20 @@ const BindPageContent = ({ expiresAt }: BindPageContentProps) => {
         navigate(bindLoginPath(location.pathname, location.search, location.hash), { replace: true });
       }
     } finally {
+      actionInFlightRef.current = false;
       setApproving(false);
     }
   };
 
   const deny = async () => {
-    if (!enrollment) return;
+    if (!enrollment || actionInFlightRef.current) return;
     if (Date.now() >= expiresAt) {
       toast.error(t("bind.ticketExpiredToast"));
       navigate(bindLoginPath(location.pathname, location.search, location.hash), { replace: true });
       return;
     }
+    actionInFlightRef.current = true;
+    setDenying(true);
     const controller = new AbortController();
     try {
       await connectUnary({ signal: controller.signal }, (signal, timeoutMs) =>
@@ -599,6 +609,9 @@ const BindPageContent = ({ expiresAt }: BindPageContentProps) => {
       if (failure.invalidatesTicket) {
         navigate(bindLoginPath(location.pathname, location.search, location.hash), { replace: true });
       }
+    } finally {
+      actionInFlightRef.current = false;
+      setDenying(false);
     }
   };
 
@@ -618,6 +631,12 @@ const BindPageContent = ({ expiresAt }: BindPageContentProps) => {
 
   const st = enrollment ? stateBadge(enrollment.state, t) : null;
   const isPending = enrollment?.state === EnrollmentState.PENDING;
+  const confirmTarget = resolveBindConfirmTarget(
+    requestedAgentId,
+    bindTarget,
+    candidates,
+    allServers,
+  );
   const showPreauthControls = Boolean(preauth || (preauthStatus?.active && preauthLeft > 0));
   const usedCount = preauthStatus?.usedCount ?? 0;
   const remainingUses = preauthStatus?.remainingUses ?? 32;
@@ -871,10 +890,11 @@ const BindPageContent = ({ expiresAt }: BindPageContentProps) => {
               {t("bind.newNode.description")}
             </Text>
             <Flex gap="2" justify="end">
-              <Button color="red" variant="soft" onClick={() => void deny()} disabled={approving}>
-                <XCircle size={14} />{t("bind.newNode.deny")}
+              <Button color="red" variant="soft" onClick={() => void deny()} disabled={actionBusy}>
+                {denying ? <RefreshCw size={14} className="animate-spin" /> : <XCircle size={14} />}
+                {t("bind.newNode.deny")}
               </Button>
-              <Button onClick={() => void approveNew()} disabled={approving}>
+              <Button onClick={() => void approveNew()} disabled={actionBusy}>
                 {approving ? <RefreshCw size={14} className="animate-spin" /> : <CheckCircle2 size={14} />}
                 {t("bind.newNode.approve")}
               </Button>
@@ -891,8 +911,11 @@ const BindPageContent = ({ expiresAt }: BindPageContentProps) => {
             <Text size="2">{requestedNode?.name || t("bind.migrate.notFound")}</Text>
             <code className="break-all text-xs">{requestedAgentId}</code>
             <Flex gap="2" justify="end">
-              <Button color="red" variant="soft" onClick={() => void deny()} disabled={approving}>{t("bind.newNode.deny")}</Button>
-              <Button onClick={() => setConfirmBindOpen(true)} disabled={approving || !requestedNode}>{t("bind.migrate.reviewAndBind")}</Button>
+              <Button color="red" variant="soft" onClick={() => void deny()} disabled={actionBusy}>
+                {denying && <RefreshCw size={14} className="animate-spin" />}
+                {t("bind.newNode.deny")}
+              </Button>
+              <Button onClick={() => setConfirmBindOpen(true)} disabled={actionBusy || !requestedNode}>{t("bind.migrate.reviewAndBind")}</Button>
             </Flex>
           </Flex>
         </Card>
@@ -930,7 +953,7 @@ const BindPageContent = ({ expiresAt }: BindPageContentProps) => {
                         setBindTarget(c.agentId);
                         setConfirmBindOpen(true);
                       }}
-                      disabled={approving}
+                      disabled={actionBusy}
                     >
                       {t("bind.existing.bindHere")}
                     </Button>
@@ -956,7 +979,7 @@ const BindPageContent = ({ expiresAt }: BindPageContentProps) => {
                   <Button
                     variant="soft"
                     color="orange"
-                    disabled={!bindTarget || approving}
+                    disabled={!bindTarget || actionBusy}
                     onClick={() => setConfirmBindOpen(true)}
                   >
                     {t("bind.existing.bindButton")}
@@ -969,18 +992,27 @@ const BindPageContent = ({ expiresAt }: BindPageContentProps) => {
       )}
 
       {/* ── bind confirm dialog ── */}
-      <Dialog.Root open={confirmBindOpen} onOpenChange={setConfirmBindOpen}>
+      <Dialog.Root
+        open={confirmBindOpen}
+        onOpenChange={(open) => {
+          if (!approving) setConfirmBindOpen(open);
+        }}
+      >
         <Dialog.Content maxWidth="420px">
           <Dialog.Title>{t("bind.confirmBind.title")}</Dialog.Title>
           <Dialog.Description size="2" color="gray">
             {t("bind.confirmBind.description")}
           </Dialog.Description>
-          {requestedNode && <Text as="p" size="2" mt="2">{requestedNode.name} · <code>{requestedAgentId}</code></Text>}
+          {confirmTarget && (
+            <Text as="p" size="2" mt="2">
+              {confirmTarget.name} · <code>{confirmTarget.agentId}</code>
+            </Text>
+          )}
           <Flex gap="2" justify="end" mt="4">
             <Dialog.Close>
-              <Button variant="soft" color="gray">{t("bind.confirmBind.cancel")}</Button>
+              <Button variant="soft" color="gray" disabled={actionBusy}>{t("bind.confirmBind.cancel")}</Button>
             </Dialog.Close>
-            <Button color="red" onClick={() => void approveBind()} disabled={approving}>
+            <Button color="red" onClick={() => void approveBind()} disabled={actionBusy || !confirmTarget}>
               {approving ? <RefreshCw size={14} className="animate-spin" /> : t("bind.confirmBind.confirm")}
             </Button>
           </Flex>
