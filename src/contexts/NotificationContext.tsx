@@ -21,32 +21,47 @@ export const OfflineNotificationProvider: React.FC<{ children: React.ReactNode }
   const [offlineNotification, setOfflineNotification] = React.useState<OfflineNotification[]>([]);
   const [loading, setLoading] = React.useState<boolean>(false);
   const firstLoad = React.useRef(true);
+  const mountedRef = React.useRef(true);
+  const requestIdRef = React.useRef(0);
   const [error, setError] = React.useState<Error | null>(null);
 
-  const refresh = async () => {
-    if (firstLoad.current) setLoading(true);
+  const refresh = React.useCallback(async () => {
+    const requestId = ++requestIdRef.current;
+    if (firstLoad.current && mountedRef.current) setLoading(true);
     try {
       const response = await fetch("/api/admin/notification/offline");
+      const data = await response.json().catch(() => null);
       if (!response.ok) {
-        throw new Error("Failed to fetch offline notifications");
+        const message =
+          data && typeof data === "object" && typeof data.message === "string" && data.message
+            ? data.message
+            : "Failed to fetch offline notifications";
+        throw new Error(message);
       }
-      const data = await response.json();
-      setOfflineNotification(data.data || []);
+      if (!mountedRef.current || requestIdRef.current !== requestId) return;
+      setOfflineNotification(
+        data && typeof data === "object" && Array.isArray(data.data) ? data.data : []
+      );
       setError(null);
     } catch (error) {
       console.error("Error fetching offline notifications:", error);
+      if (!mountedRef.current || requestIdRef.current !== requestId) return;
       setError(error instanceof Error ? error : new Error(String(error)));
     } finally {
-      if (firstLoad.current) {
+      if (mountedRef.current && requestIdRef.current === requestId && firstLoad.current) {
         setLoading(false);
         firstLoad.current = false;
       }
     }
-  };
+  }, []);
 
   React.useEffect(() => {
-    refresh();
-  }, []);
+    mountedRef.current = true;
+    void refresh();
+    return () => {
+      mountedRef.current = false;
+    };
+  }, [refresh]);
 
   return (
     <NotificationContext.Provider value={{ offlineNotification, refresh, loading, error }}>
