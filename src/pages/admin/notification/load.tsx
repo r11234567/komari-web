@@ -20,6 +20,7 @@ import {
 
 import {
   Button,
+  Callout,
   Dialog,
   Flex,
   IconButton,
@@ -50,15 +51,35 @@ const LoadPage = () => {
 };
 
 const InnerLayout = () => {
-  const { loadAlerts, isLoading, error } = useLoadAlert();
-  const { isLoading: nodeDetailLoading, error: nodeDetailError } =
+  const { loadAlerts, isLoading, error, refresh } = useLoadAlert();
+  const { isLoading: nodeDetailLoading, error: nodeDetailError, refresh: refreshNodes } =
     useNodeDetails();
   const { t } = useTranslation();
   if (isLoading || nodeDetailLoading) {
     return <Loading />;
   }
   if (error || nodeDetailError) {
-    return <div>{error || nodeDetailError}</div>;
+    return (
+      <div className="p-4">
+        <Callout.Root color="red" role="alert" size="1">
+          <Callout.Text>
+            <Flex align="center" gap="2" wrap="wrap">
+              <span>{error || nodeDetailError}</span>
+              <Button
+                size="1"
+                variant="soft"
+                onClick={() => {
+                  refresh();
+                  refreshNodes();
+                }}
+              >
+                {t("common.refresh", "Refresh")}
+              </Button>
+            </Flex>
+          </Callout.Text>
+        </Callout.Root>
+      </div>
+    );
   }
   return (
     <Flex direction="column" gap="4" className="km-page-admin-notification-load p-4">

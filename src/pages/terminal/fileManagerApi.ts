@@ -125,8 +125,15 @@ export interface RemoteSearchResult {
   limited: boolean;
 }
 
-export const normalizeRemotePath = (value: string) =>
-  value.replace(/\\/g, "/").replace(/\/{2,}/g, "/");
+export const normalizeRemotePath = (value: string) => {
+  if (value.startsWith("\\\\")) {
+    return `//${value.slice(2).replace(/\\/g, "/").replace(/\/{2,}/g, "/").replace(/^\/+/, "")}`;
+  }
+  if (/^[A-Za-z]:(?:[\\/]|$)/.test(value)) {
+    return value.replace(/\\/g, "/").replace(/\/{2,}/g, "/");
+  }
+  return value.replace(/\/{2,}/g, "/");
+};
 
 export const remoteBasename = (value: string) => {
   const source = normalizeRemotePath(value);
@@ -230,6 +237,57 @@ export const nextReducedTransferChunkSize = (failedSize: number, upperBound: num
     candidate = Math.max(MIN_TRANSFER_CHUNK_SIZE, failedSize - 1);
   }
   return candidate < failedSize ? candidate : null;
+};
+
+/**
+ * Clamp the server-returned upload chunk size after adaptive reduction so a
+ * gateway/server that ignores a smaller requested chunk_size cannot loop 413s.
+ */
+export const resolveNegotiatedUploadChunkSize = (
+  requestedChunkSize: number,
+  serverChunkSize: unknown,
+  adaptiveUpperBound: number,
+  hasAdapted: boolean,
+): { chunkSize: number; upperBound: number; ignoredReduction: boolean } => {
+  if (
+    typeof serverChunkSize === "number" &&
+    Number.isSafeInteger(serverChunkSize) &&
+    serverChunkSize >= MIN_TRANSFER_CHUNK_SIZE &&
+    serverChunkSize <= MAX_TRANSFER_CHUNK_SIZE
+  ) {
+    if (hasAdapted && serverChunkSize > requestedChunkSize) {
+      return {
+        chunkSize: requestedChunkSize,
+        upperBound: Math.min(adaptiveUpperBound, requestedChunkSize),
+        ignoredReduction: true,
+      };
+    }
+    const clamped = Math.min(serverChunkSize, adaptiveUpperBound);
+    return {
+      chunkSize: clamped,
+      upperBound: clamped,
+      ignoredReduction: false,
+    };
+  }
+  return {
+    chunkSize: requestedChunkSize,
+    upperBound: Math.min(adaptiveUpperBound, requestedChunkSize),
+    ignoredReduction: false,
+  };
+};
+
+export const nextAdaptiveUploadChunkSize = (
+  failedSize: number,
+  requestedChunkSize: number,
+  currentChunkSize: number,
+  adaptiveUpperBound: number,
+): number | null => {
+  const nextUpperBound = Math.min(adaptiveUpperBound, failedSize);
+  const candidate = nextReducedTransferChunkSize(failedSize, nextUpperBound);
+  if (!candidate || candidate >= requestedChunkSize || candidate >= currentChunkSize) {
+    return null;
+  }
+  return candidate;
 };
 
 export const joinRemotePath = (directory: string, name: string) => {

@@ -19,6 +19,7 @@ import {
     type RemoteTextEncoding
 } from "./fileManagerApi";
 import {
+  InFlightPathTracker,
   matchesRemovedRemotePath,
   prunePendingCloseOnRemove,
   remapPendingCloseOnRename,
@@ -55,7 +56,8 @@ export function useFileEditorDocuments({
   const documentsRef = useRef<EditorDocument[]>([]);
   const activePathRef = useRef<string | null>(null);
   const openingPathsRef = useRef<Set<string>>(new Set());
-  const activeSavesRef = useRef<Map<symbol, string>>(new Map());
+  const activeReadsRef = useRef(new InFlightPathTracker());
+  const activeSavesRef = useRef(new InFlightPathTracker());
   const savingPathsRef = useRef<Set<string>>(new Set());
   const openedInitialRef = useRef("");
   const openChangeRef = useRef(onOpenChange);
@@ -115,6 +117,7 @@ export function useFileEditorDocuments({
       }
 
       openingPathsRef.current.add(file.path);
+      const readToken = activeReadsRef.current.track(file.path);
       try {
         const extensionKind = previewKindForFile(file.path);
         if (extensionKind !== "text") {
@@ -153,30 +156,35 @@ export function useFileEditorDocuments({
         const sourceBytes = result.bytes;
         const encoding = detectRemoteTextEncoding(sourceBytes);
         const content = decodeRemoteTextBytes(sourceBytes, encoding);
-        const document: EditorDocument = {
-          ...placeholder,
-          content,
-          savedContent: content,
-          contentType: result.content_type,
-          encoding,
-          sourceBytes,
-          kind: "text",
-          size: result.size,
-          loading: false,
-        };
+        const currentPath = activeReadsRef.current.resolve(readToken, file.path);
         setDocuments((current) =>
-          current.map((item) => (item.path === file.path ? document : item)),
+          current.map((item) =>
+            item.path === currentPath
+              ? {
+                  ...item,
+                  content,
+                  savedContent: content,
+                  contentType: result.content_type,
+                  encoding,
+                  sourceBytes,
+                  kind: "text",
+                  size: result.size,
+                  loading: false,
+                }
+              : item,
+          ),
         );
         window.setTimeout(() => {
           editorRef.current?.revealLineInCenter(line);
           editorRef.current?.setPosition({ lineNumber: line, column: 1 });
         }, 60);
       } catch (error) {
+        const currentPath = activeReadsRef.current.resolve(readToken, file.path);
         const message = error instanceof Error ? error.message : t("file_manager.load_failed", "Failed to load file");
         const sizeLimitError = /exceeds.*limit|too large|too_big/i.test(message);
         setDocuments((current) =>
           current.map((item) =>
-            item.path === file.path
+            item.path === currentPath
               ? {
                   ...item,
                   kind: sizeLimitError ? "too-large" : "error",
@@ -188,7 +196,10 @@ export function useFileEditorDocuments({
         );
         toast.error(message);
       } finally {
+        const currentPath = activeReadsRef.current.resolve(readToken, file.path);
+        activeReadsRef.current.release(readToken);
         openingPathsRef.current.delete(file.path);
+        openingPathsRef.current.delete(currentPath);
       }
     },
     [fileService, t],
@@ -222,14 +233,13 @@ export function useFileEditorDocuments({
       }
       const contentToSave = document.content;
       if (!document.sourceBytes || document.conflict) return false;
-      const saveToken = Symbol("save");
-      activeSavesRef.current.set(saveToken, path);
-      savingPathsRef.current = new Set(activeSavesRef.current.values());
+      const saveToken = activeSavesRef.current.track(path);
+      savingPathsRef.current = activeSavesRef.current.values();
       setSavingPaths(new Set(savingPathsRef.current));
       try {
         const encodedBytes = await encodeRemoteTextBytes(contentToSave, targetEncoding);
         await fileService.saveEdit(path, document.sourceBytes, encodedBytes);
-        const currentPath = activeSavesRef.current.get(saveToken) ?? path;
+        const currentPath = activeSavesRef.current.resolve(saveToken, path);
         setDocuments((current) =>
           current.map((item) =>
             item.path === currentPath
@@ -247,7 +257,7 @@ export function useFileEditorDocuments({
         toast.success(t("file_manager.editor.saved", "File saved"));
         return true;
       } catch (error) {
-        const currentPath = activeSavesRef.current.get(saveToken) ?? path;
+        const currentPath = activeSavesRef.current.resolve(saveToken, path);
         if (error instanceof FileEditConflict) {
           setDocuments((current) => current.map((item) => item.path === currentPath ? { ...item, conflict: true } : item));
           toast.error(t("file_manager.editor.edit_conflict"));
@@ -256,8 +266,8 @@ export function useFileEditorDocuments({
         toast.error(error instanceof Error ? error.message : t("file_manager.save_failed", "Failed to save file"));
         return false;
       } finally {
-        activeSavesRef.current.delete(saveToken);
-        savingPathsRef.current = new Set(activeSavesRef.current.values());
+        activeSavesRef.current.release(saveToken);
+        savingPathsRef.current = activeSavesRef.current.values();
         setSavingPaths(new Set(savingPathsRef.current));
       }
     },
@@ -266,16 +276,20 @@ export function useFileEditorDocuments({
 
   const reloadConflictedFile = useCallback(async (path: string) => {
     setReloadEditPath(undefined);
+    const reloadToken = activeReadsRef.current.track(path);
     try {
       const result = await fileService.read(path);
       const encoding = detectRemoteTextEncoding(result.bytes);
       const content = decodeRemoteTextBytes(result.bytes, encoding);
-      setDocuments((current) => current.map((item) => item.path === path && item.conflict ? {
+      const currentPath = activeReadsRef.current.resolve(reloadToken, path);
+      setDocuments((current) => current.map((item) => item.path === currentPath && item.conflict ? {
         ...item, sourceBytes: result.bytes, content, savedContent: content, encoding,
         size: result.size, contentType: result.content_type, conflict: false,
       } : item));
     } catch (error) {
       toast.error(error instanceof Error ? error.message : t("file_manager.load_failed"));
+    } finally {
+      activeReadsRef.current.release(reloadToken);
     }
   }, [fileService, t]);
 
@@ -331,16 +345,17 @@ export function useFileEditorDocuments({
     const affectedPaths = documentsRef.current
       .filter((document) => remapRenamedRemotePath(document.path, source, destination) !== document.path)
       .map((document) => document.path);
-    let savesChanged = false;
-    for (const [token, savingPath] of activeSavesRef.current.entries()) {
-      const nextSavingPath = remapRenamedRemotePath(savingPath, source, destination);
-      if (nextSavingPath !== savingPath) {
-        activeSavesRef.current.set(token, nextSavingPath);
-        savesChanged = true;
+    const savesChanged = activeSavesRef.current.remapAll(source, destination);
+    activeReadsRef.current.remapAll(source, destination);
+    if (openingPathsRef.current.size > 0) {
+      const remappedOpening = new Set<string>();
+      for (const openingPath of openingPathsRef.current) {
+        remappedOpening.add(remapRenamedRemotePath(openingPath, source, destination));
       }
+      openingPathsRef.current = remappedOpening;
     }
     if (savesChanged) {
-      savingPathsRef.current = new Set(activeSavesRef.current.values());
+      savingPathsRef.current = activeSavesRef.current.values();
       setSavingPaths(new Set(savingPathsRef.current));
     }
     setDocuments((current) =>

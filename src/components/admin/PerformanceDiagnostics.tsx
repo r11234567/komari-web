@@ -169,11 +169,12 @@ export function PerformanceDiagnostics({ agentId }: { agentId: string }) {
           {output && (
             <Button
               variant="soft"
-              onClick={() =>
-                navigator.clipboard
+              onClick={() => {
+                void navigator.clipboard
                   .writeText(output)
                   .then(() => toast.success(t("rescue.copied")))
-              }
+                  .catch(() => toast.error(t("common.error")));
+              }}
             >
               {t("rescue.copy_result")}
             </Button>

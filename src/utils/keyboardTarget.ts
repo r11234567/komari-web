@@ -30,3 +30,14 @@ export function isEditableKeyboardTarget(target: EventTarget | null): boolean {
   if (!target || typeof target !== "object") return false;
   return isElementEditable(target as Parameters<typeof isElementEditable>[0]);
 }
+
+export function isEditableKeyboardEvent(event: {
+  target: EventTarget | null;
+  composedPath?: () => EventTarget[];
+}): boolean {
+  const path = event.composedPath?.();
+  if (Array.isArray(path) && path.length > 0) {
+    return path.some((entry) => isEditableKeyboardTarget(entry));
+  }
+  return isEditableKeyboardTarget(event.target);
+}

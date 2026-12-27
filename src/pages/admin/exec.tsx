@@ -88,7 +88,8 @@ const ExecContent = () => {
     const [taskId, setTaskId] = useState<string | null>(null);
     const [commandFocused, setCommandFocused] = useState(false);
     const [commandEditorHeight, setCommandEditorHeight] = useState(COMMAND_EDITOR_COLLAPSED_HEIGHT);
-    const [twoFaEnabled, setTwoFaEnabled] = useState(false);
+    const [twoFaState, setTwoFaState] = useState<"loading" | "enabled" | "disabled" | "error">("loading");
+    const twoFaEnabled = twoFaState === "enabled";
     const [credentialAction, setCredentialAction] = useState<SensitiveAction | null>(null);
     const [executionCapableNodes, setExecutionCapableNodes] = useState<Set<string>>(new Set());
     const [capabilitiesState, setCapabilitiesState] = useState<"loading" | "ready" | "error">("loading");
@@ -96,6 +97,8 @@ const ExecContent = () => {
     const capabilitiesAbortRef = useRef<AbortController | null>(null);
 
     const executionControllersRef = useRef(new Map<string, AbortController>());
+    const executionSequenceRef = useRef(new Map<string, bigint>());
+    const executeInFlightRef = useRef(false);
     const commandTextareaRef = useRef<HTMLTextAreaElement | null>(null);
     const commandEditorRef = useRef<HTMLDivElement | null>(null);
     const commandLineGutterRef = useRef<HTMLDivElement | null>(null);
@@ -187,14 +190,26 @@ const ExecContent = () => {
     }, [loadCapabilities]);
 
     useEffect(() => {
-        fetch("/api/me")
-            .then((response) => response.json())
-            .then((data) => {
-                setTwoFaEnabled(Boolean(data?.trusted_2fa_enabled ?? data?.["2fa_enabled"]));
+        const controller = new AbortController();
+        fetch("/api/me", { signal: controller.signal })
+            .then(async (response) => {
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}`);
+                }
+                const data = await response.json().catch(() => null);
+                if (!data || typeof data !== "object") {
+                    throw new Error("Invalid account response");
+                }
+                if (!controller.signal.aborted) {
+                    setTwoFaState((data.trusted_2fa_enabled ?? data["2fa_enabled"]) ? "enabled" : "disabled");
+                }
             })
             .catch(() => {
-                setTwoFaEnabled(false);
+                if (!controller.signal.aborted) {
+                    setTwoFaState("error");
+                }
             });
+        return () => controller.abort();
     }, []);
 
     useLayoutEffect(() => {
@@ -221,7 +236,7 @@ const ExecContent = () => {
         textarea.style.height = "100%";
     }, [command, commandFocused]);
 
-    const startWatchExecution = useCallback((executionId: string, initialOutput = "") => {
+    const startWatchExecution = useCallback((executionId: string, initialOutput = "", afterSequence = 0n) => {
         executionControllersRef.current.get(executionId)?.abort();
         const controller = new AbortController();
         executionControllersRef.current.set(executionId, controller);
@@ -233,9 +248,10 @@ const ExecContent = () => {
             let output = initialOutput;
             let reachedTerminal = false;
             try {
-                for await (const update of watchRemoteExecution({ executionId, signal: controller.signal })) {
+                for await (const update of watchRemoteExecution({ executionId, afterSequence, signal: controller.signal })) {
                     const event = update.event;
                     if (!event) continue;
+                    executionSequenceRef.current.set(executionId, event.sequence);
                     output += decoder.decode(event.stream, event.output);
                     const finished = [OperationState.CANCELLED, OperationState.DEADLINE_EXCEEDED, OperationState.FAILED, OperationState.SUCCEEDED].includes(event.state);
                     if (finished) {
@@ -287,6 +303,11 @@ const ExecContent = () => {
     }
 
     const executeCommand = async () => {
+        if (executeInFlightRef.current || executing) return;
+        if (twoFaState === "error" || twoFaState === "loading") {
+            toast.error(t("common.unknownError"));
+            return;
+        }
 		if (!twoFaEnabled) {
 			toast.error(t("exec.errors.twoFactorRequired", "请先配置双重验证"));
 			return;
@@ -314,6 +335,7 @@ const ExecContent = () => {
         let resolvedExecution: ReturnType<typeof resolveExecutionDefaults>;
         let proofTargets: string[];
         let idempotencyKey: string;
+        executeInFlightRef.current = true;
         try {
             resolvedExecution = resolveExecutionDefaults({
                 command,
@@ -324,12 +346,15 @@ const ExecContent = () => {
         } catch (err) {
             toast.error(err instanceof Error ? err.message : t("common.unknownError"));
             return;
+        } finally {
+            executeInFlightRef.current = false;
         }
         setCredentialAction({ action: "execution:create", targets: proofTargets, title: asRoot ? t("exec.executeAsRoot") : t("exec.execute"), execute: async (authorizationToken, verificationSignal) => {
             for (const controller of executionControllersRef.current.values()) {
                 controller.abort();
             }
             executionControllersRef.current.clear();
+            executionSequenceRef.current.clear();
 
             setExecuting(true);
             setResults([]);
@@ -388,8 +413,9 @@ const ExecContent = () => {
     };
 
     const copyOutput = (output: string) => {
-        navigator.clipboard.writeText(output);
-        toast.success(t("common.success"));
+        void navigator.clipboard.writeText(output)
+            .then(() => toast.success(t("common.success")))
+            .catch(() => toast.error(t("common.error")));
     };
 
     const getSelectedNodeNames = () => {
@@ -637,7 +663,11 @@ const ExecContent = () => {
                                                     <Button
                                                         variant="soft"
                                                         size="1"
-                                                        onClick={() => startWatchExecution(result.task_id, result.result)}
+                                                        onClick={() => startWatchExecution(
+                                                            result.task_id,
+                                                            result.result,
+                                                            executionSequenceRef.current.get(result.task_id) ?? 0n,
+                                                        )}
                                                         title={t("common.refresh", "Reconnect")}
                                                         aria-label={t("common.refresh", "Reconnect")}
                                                     >

@@ -1,17 +1,34 @@
 export const CHUNK_SIZE = 5 * 1024 * 1024;
 export const CHUNK_RETRY_BASE_DELAY_MS = 500;
 export const CHUNK_RETRY_MAX_DELAY_MS = 4_000;
+const RETRY_AFTER_MAX_MS = 30_000;
 const WORKER_COUNT = 2;
 const MAX_ATTEMPTS = 4;
 
 export class ChunkUploadHttpError extends Error {
   readonly status: number;
+  readonly retryAfterMs?: number;
 
-  constructor(message: string, status: number) {
+  constructor(message: string, status: number, retryAfterMs?: number) {
     super(message);
     this.name = "ChunkUploadHttpError";
     this.status = status;
+    this.retryAfterMs = retryAfterMs;
   }
+}
+
+export function parseRetryAfterMs(header: string | null | undefined, nowMs = Date.now()): number | undefined {
+  if (!header) return undefined;
+  const trimmed = header.trim();
+  if (!trimmed) return undefined;
+  if (/^\d+(?:\.\d+)?$/.test(trimmed)) {
+    const seconds = Number(trimmed);
+    if (!Number.isFinite(seconds)) return undefined;
+    return Math.min(RETRY_AFTER_MAX_MS, Math.max(0, Math.round(seconds * 1000)));
+  }
+  const timestamp = Date.parse(trimmed);
+  if (Number.isNaN(timestamp)) return undefined;
+  return Math.min(RETRY_AFTER_MAX_MS, Math.max(0, timestamp - nowMs));
 }
 
 export function isRetryableChunkUploadError(error: unknown): boolean {
@@ -113,18 +130,31 @@ export function createChunkUploadTask(
       };
 
       xhr.upload.addEventListener("progress", (event) => {
-        if (event.lengthComputable) onProgress(event.loaded);
+        if (!cancelled && event.lengthComputable) onProgress(event.loaded);
       });
       xhr.addEventListener("load", () => {
         if (xhr.status >= 200 && xhr.status < 300) {
+          let payload: { status?: string };
           try {
-            const payload = JSON.parse(xhr.responseText) as { status?: string };
-            if (payload.status !== "success") throw responseError(xhr.responseText, xhr.status);
-          } catch (error) { finish(() => reject(error)); return; }
+            payload = JSON.parse(xhr.responseText) as { status?: string };
+          } catch {
+            finish(() => reject(new ChunkUploadHttpError(
+              `chunk ${index} returned invalid JSON (HTTP ${xhr.status}${xhr.statusText ? ` ${xhr.statusText}` : ""})`,
+              xhr.status,
+            )));
+            return;
+          }
+          if (!payload || payload.status !== "success") {
+            finish(() => reject(responseError(xhr.responseText, xhr.status, xhr.statusText)));
+            return;
+          }
           finish(resolve);
           return;
         }
-        finish(() => reject(responseError(xhr.responseText, xhr.status)));
+        const retryAfterMs = parseRetryAfterMs(
+          typeof xhr.getResponseHeader === "function" ? xhr.getResponseHeader("Retry-After") : null,
+        );
+        finish(() => reject(responseError(xhr.responseText, xhr.status, xhr.statusText, retryAfterMs)));
       });
       xhr.addEventListener("error", () =>
         finish(() => reject(new Error(`chunk ${index} upload failed`))),
@@ -166,7 +196,11 @@ export function createChunkUploadTask(
         });
         const initPayload = (await initResponse.json().catch(() => null)) as InitResponse | null;
         if (!initResponse.ok || initPayload?.status !== "success") {
-          throw new ChunkUploadHttpError(initPayload?.message || `HTTP ${initResponse.status}`, initResponse.status);
+          throw new ChunkUploadHttpError(
+            initPayload?.message || httpStatusMessage(initResponse.status, initResponse.statusText),
+            initResponse.status,
+            parseRetryAfterMs(initResponse.headers.get("Retry-After")),
+          );
         }
         const id = initPayload.data?.upload_id;
         const chunkSize = initPayload.data?.chunk_size;
@@ -204,7 +238,10 @@ export function createChunkUploadTask(
               if (cancelled || attempt === MAX_ATTEMPTS - 1 || !isRetryableChunkUploadError(error)) {
                 throw error;
               }
-              const delay = Math.min(CHUNK_RETRY_MAX_DELAY_MS, retryBaseMs * 2 ** attempt);
+              const backoff = Math.min(CHUNK_RETRY_MAX_DELAY_MS, retryBaseMs * 2 ** attempt);
+              const delay = error instanceof ChunkUploadHttpError && error.retryAfterMs !== undefined
+                ? Math.max(backoff, error.retryAfterMs)
+                : backoff;
               await waitForRetry(delay, controller.signal);
             }
           }
@@ -231,7 +268,11 @@ export function createChunkUploadTask(
         });
         const mergePayload = (await mergeResponse.json().catch(() => null)) as MergeResponse<T> | null;
         if (!mergeResponse.ok || mergePayload?.status !== "success") {
-          throw new ChunkUploadHttpError(mergePayload?.message || `HTTP ${mergeResponse.status}`, mergeResponse.status);
+          throw new ChunkUploadHttpError(
+            mergePayload?.message || httpStatusMessage(mergeResponse.status, mergeResponse.statusText),
+            mergeResponse.status,
+            parseRetryAfterMs(mergeResponse.headers.get("Retry-After")),
+          );
         }
         uploadID = "";
         onProgress(100);
@@ -244,12 +285,23 @@ export function createChunkUploadTask(
   };
 }
 
-function responseError(body: string, status: number) {
+function httpStatusMessage(status: number, statusText?: string) {
+  const trimmed = (statusText || "").trim();
+  return trimmed ? `HTTP ${status} ${trimmed}` : `HTTP ${status}`;
+}
+
+function responseError(body: string, status: number, statusText?: string, retryAfterMs?: number) {
   try {
     const payload = JSON.parse(body) as { message?: unknown };
-    if (typeof payload.message === "string") return new ChunkUploadHttpError(payload.message, status);
+    if (typeof payload.message === "string" && payload.message.trim()) {
+      return new ChunkUploadHttpError(payload.message, status, retryAfterMs);
+    }
   } catch {
     // Keep the HTTP status message when the response is not JSON.
   }
-  return new ChunkUploadHttpError(`chunk upload failed: ${status}`, status);
+  return new ChunkUploadHttpError(
+    `chunk upload failed: ${httpStatusMessage(status, statusText)}`,
+    status,
+    retryAfterMs,
+  );
 }

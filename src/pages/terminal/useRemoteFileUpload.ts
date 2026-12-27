@@ -5,15 +5,14 @@ import { toast } from "sonner";
 import {
   cacheTransferChunkSize,
   getCachedTransferChunkSize,
-  MAX_TRANSFER_CHUNK_SIZE,
-  MIN_TRANSFER_CHUNK_SIZE,
   TRANSFER_CHUNK_SIZE,
   joinRemotePath,
-  nextReducedTransferChunkSize,
+  nextAdaptiveUploadChunkSize,
   normalizeRemotePath,
   remoteBasename,
   remoteDirname,
   resolveFailedTransferChunkSize,
+  resolveNegotiatedUploadChunkSize,
 } from "./fileManagerApi";
 
 export interface RemoteUploadProgress {
@@ -214,6 +213,7 @@ export const useRemoteFileUpload = (
       let resizeRequested = false;
       let resizeError: ChunkTooLargeError | null = null;
       let chunkSizeWasAdapted = false;
+      let hasAdaptedChunkSize = false;
       const activeRequests = new Set<XMLHttpRequest>();
       let lastReportTime = performance.now();
       let lastSpeedTime = lastReportTime;
@@ -472,14 +472,16 @@ export const useRemoteFileUpload = (
         signal = access.signal;
         let sessionComplete = false;
         while (!sessionComplete) {
+          const requestedChunkSize = chunkSize;
           resizeRequested = false;
           resizeError = null;
           uploadID = "";
           chunks = createChunkProgress(file.size, chunkSize);
           chunkTransferState.clear();
           chunkSpeedState.clear();
+          let chunksUploaded = false;
           try {
-            const initBody = JSON.stringify({ path: targetPath, size: file.size, chunk_size: chunkSize });
+            const initBody = JSON.stringify({ path: targetPath, size: file.size, chunk_size: requestedChunkSize });
             const session = await send("init", {
               method: "POST",
               headers: { "Content-Type": "application/json" },
@@ -491,13 +493,18 @@ export const useRemoteFileUpload = (
             }
 
             uploadID = session.upload_id;
-            if (
-              Number.isSafeInteger(session.chunk_size) &&
-              session.chunk_size >= MIN_TRANSFER_CHUNK_SIZE &&
-              session.chunk_size <= MAX_TRANSFER_CHUNK_SIZE
-            ) {
-              chunkSize = session.chunk_size;
-              adaptiveUpperBound = Math.min(adaptiveUpperBound, chunkSize);
+            const negotiated = resolveNegotiatedUploadChunkSize(
+              requestedChunkSize,
+              session.chunk_size,
+              adaptiveUpperBound,
+              hasAdaptedChunkSize,
+            );
+            if (negotiated.ignoredReduction) {
+              throw new Error(`Server ignored reduced upload chunk size (${session.chunk_size} > ${requestedChunkSize})`);
+            }
+            if (negotiated.chunkSize !== chunkSize || negotiated.upperBound !== adaptiveUpperBound) {
+              chunkSize = negotiated.chunkSize;
+              adaptiveUpperBound = negotiated.upperBound;
               chunks = createChunkProgress(file.size, chunkSize);
             }
             const chunkCount = Number(session.chunk_count);
@@ -532,35 +539,46 @@ export const useRemoteFileUpload = (
               throw resizeError ?? new ChunkTooLargeError(chunkSize, "upload session is being resized");
             }
             report(true);
-            await send("merge", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ upload_id: uploadID }),
-            });
-            sessionComplete = true;
+            chunksUploaded = true;
           } catch (error) {
             const tooLarge = error instanceof ChunkTooLargeError || isPayloadTooLargeError(error);
             if (!tooLarge) {
               throw error;
             }
-            const failedSize = error instanceof ChunkTooLargeError ? error.chunkSize : chunkSize;
+            const failedSize = error instanceof ChunkTooLargeError ? error.chunkSize : requestedChunkSize;
             await cancelSession(uploadID);
             uploadID = "";
             adaptiveUpperBound = Math.min(adaptiveUpperBound, failedSize);
-            const nextChunkSize = nextReducedTransferChunkSize(failedSize, adaptiveUpperBound);
-            if (!nextChunkSize || nextChunkSize >= chunkSize) {
+            const nextChunkSize = nextAdaptiveUploadChunkSize(
+              failedSize,
+              requestedChunkSize,
+              chunkSize,
+              adaptiveUpperBound,
+            );
+            if (!nextChunkSize) {
               if (error instanceof ChunkTooLargeError && error.original instanceof Error) {
                 throw error.original;
               }
               throw error;
             }
             chunkSize = nextChunkSize;
+            hasAdaptedChunkSize = true;
             chunkSizeWasAdapted = true;
             resizeRequested = false;
             chunks = createChunkProgress(file.size, chunkSize);
             chunkTransferState.clear();
             chunkSpeedState.clear();
             report(true);
+          }
+          if (chunksUploaded) {
+            // Keep merge outside the 413 resize catch so a merge error never
+            // restarts chunk negotiation and re-uploads the entire file.
+            await send("merge", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ upload_id: uploadID }),
+            });
+            sessionComplete = true;
           }
         }
         cacheTransferChunkSize(uuid!, "upload", chunkSize);

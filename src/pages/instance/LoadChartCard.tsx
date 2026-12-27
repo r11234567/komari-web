@@ -137,7 +137,10 @@ export function LoadChartCard({chart, pingStatsMap, metricSeries, definitionMap,
   const allHidden = built.series.length > 0 && built.series.every((item) => isSeriesHidden(chart.id, item));
   const plottedMetricKeys = new Set(built.series.map((item) => item.metricKey));
   const omittedMetricKeys = new Set(built.omittedSeries.map((item) => item.metricKey));
-  const unplottedMetrics = chart.metrics.filter((metricKey) => !plottedMetricKeys.has(metricKey));
+  const noDataMetrics = chart.metrics.filter(
+    (metricKey) => !plottedMetricKeys.has(metricKey) && !omittedMetricKeys.has(metricKey),
+  );
+  const omittedMetrics = chart.metrics.filter((metricKey) => omittedMetricKeys.has(metricKey));
 
   return (
     <SortableChartCard
@@ -254,37 +257,44 @@ export function LoadChartCard({chart, pingStatsMap, metricSeries, definitionMap,
                 </div>
               );
             })}
-            {unplottedMetrics.map((metricKey) => {
-              const omitted = omittedMetricKeys.has(metricKey);
-              return (
-                <span
-                  key={`unplotted:${metricKey}`}
-                  data-testid={omitted ? "chart-omitted-metric" : undefined}
-                  className={cn(
-                    "inline-flex max-w-full items-center gap-1 rounded-md px-2 py-1 text-xs",
-                    omitted
-                      ? "bg-amber-500/15 text-amber-700 dark:text-amber-300"
-                      : "bg-accent-2 text-muted-foreground",
-                  )}
-                >
-                  <span className="truncate">{resolveMetricLabel(metricKey, definitionMap, t)}</span>
-                  {omitted && (
-                    <span className="shrink-0 opacity-80">
-                      ({t("chart.axisLimitNotice", "Max 2 units per chart")})
-                    </span>
-                  )}
-                  <button
-                    type="button"
-                    title={t("chart.removeMetric", "Remove metric")}
-                    aria-label={t("chart.removeMetric", "Remove metric")}
-                    onClick={() => removeMetric(chart.id, metricKey)}
-                    className="rounded-sm text-current opacity-70 hover:opacity-100"
-                  >
-                    <X className="size-3" />
-                  </button>
+            {omittedMetrics.map((metricKey) => (
+              <span
+                key={`omitted:${metricKey}`}
+                data-testid="chart-omitted-metric"
+                className="inline-flex max-w-full items-center gap-1 rounded-md bg-amber-500/15 px-2 py-1 text-xs text-amber-700 dark:text-amber-300"
+              >
+                <span className="truncate">{resolveMetricLabel(metricKey, definitionMap, t)}</span>
+                <span className="shrink-0 opacity-80">
+                  ({t("chart.axisLimitNotice", "Max 2 units per chart")})
                 </span>
-              );
-            })}
+                <button
+                  type="button"
+                  title={t("chart.removeMetric", "Remove metric")}
+                  aria-label={t("chart.removeMetric", "Remove metric")}
+                  onClick={() => removeMetric(chart.id, metricKey)}
+                  className="rounded-sm text-current opacity-70 hover:opacity-100"
+                >
+                  <X className="size-3" />
+                </button>
+              </span>
+            ))}
+            {noDataMetrics.map((metricKey) => (
+              <span
+                key={`unplotted:${metricKey}`}
+                className="inline-flex max-w-full items-center gap-1 rounded-md bg-accent-2 px-2 py-1 text-xs text-muted-foreground"
+              >
+                <span className="truncate">{resolveMetricLabel(metricKey, definitionMap, t)}</span>
+                <button
+                  type="button"
+                  title={t("chart.removeMetric", "Remove metric")}
+                  aria-label={t("chart.removeMetric", "Remove metric")}
+                  onClick={() => removeMetric(chart.id, metricKey)}
+                  className="rounded-sm text-current opacity-70 hover:opacity-100"
+                >
+                  <X className="size-3" />
+                </button>
+              </span>
+            ))}
           </>
         )}
         {built.series.length === 0 &&

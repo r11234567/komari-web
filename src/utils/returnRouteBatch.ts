@@ -16,7 +16,8 @@ export async function runReturnRouteBatchCreate(
   const failed: Array<{ client: string; error: unknown }> = [];
   let dispatched = 0;
 
-  for (const client of clients) {
+  const uniqueClients = Array.from(new Set(clients));
+  for (const client of uniqueClients) {
     try {
       const result = await createOne(client);
       succeeded.push(client);

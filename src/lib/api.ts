@@ -245,7 +245,7 @@ export function useSettings() {
     const listener = () => setTick((t) => t + 1);
     settingsListeners.add(listener);
 
-    if (isSettingsLoading && !settingsPromise) {
+    if ((isSettingsLoading || settingsError !== null) && !settingsPromise) {
       void reloadGlobalSettings().catch(() => {});
     }
 

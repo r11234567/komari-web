@@ -38,7 +38,7 @@ export function useLoadChartData({
   const [metricSeries, setMetricSeries] = useState<MetricSeries[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const prevUuidRef = useRef<string | undefined>(uuid);
+  const metricContextKeyRef = useRef<string>("");
   const pingStatsContextKeyRef = useRef<string>("");
   const metricRangeParams = useMemo<MetricRangeParams>(
     () =>
@@ -61,8 +61,12 @@ export function useLoadChartData({
   const metricKeys = useMemo<string[]>(() => JSON.parse(metricKeySignature), [metricKeySignature]);
 
   useEffect(() => {
-    if (prevUuidRef.current !== uuid) {
-      prevUuidRef.current = uuid;
+    const rangeKey = "start" in metricRangeParams
+      ? `${metricRangeParams.start}|${metricRangeParams.end}`
+      : `hours:${metricRangeParams.hours}`;
+    const contextKey = `${uuid ?? ""}|${aggregation}|${rangeKey}`;
+    if (metricContextKeyRef.current !== contextKey) {
+      metricContextKeyRef.current = contextKey;
       setMetricSeries([]);
     }
     if (!uuid || metricKeys.length === 0) {
@@ -72,7 +76,10 @@ export function useLoadChartData({
       return;
     }
 
-    if (!pageVisible || !definitionsLoaded) return;
+    if (!pageVisible || !definitionsLoaded) {
+      setLoading(false);
+      return;
+    }
     let active = true;
     const controller = new AbortController();
     setLoading(true);

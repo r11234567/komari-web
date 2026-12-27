@@ -17,9 +17,13 @@ export function matchesAccept(
     } else if (item.includes("/")) {
       const mime = item.split(";")[0].trim();
       if (fileType && fileType === mime) return true;
-      const [mainType, subType] = mime.split("/");
+      const [rawMainType, rawSubType] = mime.split("/");
+      const mainType = (rawMainType ?? "").trim();
+      const subType = (rawSubType ?? "").trim();
+      const normalizedMime = subType ? `${mainType}/${subType}` : mainType;
+      if (fileType && fileType === normalizedMime) return true;
       const [fileMainType] = fileType.split("/");
-      if (subType === "*" && mainType && fileMainType && mainType === fileMainType) {
+      if (subType === "*" && mainType && fileMainType && mainType === fileMainType.trim()) {
         return true;
       }
     }

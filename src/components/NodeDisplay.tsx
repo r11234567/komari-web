@@ -13,7 +13,7 @@ import type { NodeBasicInfo } from "@/contexts/NodeListContext";
 import type { LiveData } from "../types/LiveData";
 import { NodeGrid } from "./Node";
 const NodeTable = React.lazy(() => import("./NodeTable"));
-import { isEditableKeyboardTarget } from "@/utils/keyboardTarget";
+import { isEditableKeyboardEvent } from "@/utils/keyboardTarget";
 import { isRegionMatch } from "@/utils/regionHelper";
 import "./NodeDisplay.css";
 
@@ -63,7 +63,7 @@ const NodeDisplay: React.FC<NodeDisplayProps> = ({ nodes, liveData }) => {
         && !e.ctrlKey
         && !e.metaKey
         && !e.altKey
-        && !isEditableKeyboardTarget(e.target)
+        && !isEditableKeyboardEvent(e)
       ) {
         e.preventDefault();
         searchRef.current?.focus();
@@ -73,7 +73,7 @@ const NodeDisplay: React.FC<NodeDisplayProps> = ({ nodes, liveData }) => {
         e.key === "Escape"
         && !e.defaultPrevented
         && searchTerm
-        && (document.activeElement === searchRef.current || !isEditableKeyboardTarget(e.target))
+        && (document.activeElement === searchRef.current || !isEditableKeyboardEvent(e))
       ) {
         setSearchTerm("");
         searchRef.current?.blur();

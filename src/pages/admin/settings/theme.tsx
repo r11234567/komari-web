@@ -280,7 +280,10 @@ const ThemePage = () => {
       execute: async (token, signal) => {
         await updateSettingsWithToast({ shared_origin_themes_enabled: true }, t, { token, signal });
         if (!signal.aborted) {
-          await activateThemeNow(themeShort);
+          const activated = await activateThemeNow(themeShort);
+          if (!activated) {
+            throw new Error(t("theme.set_failed"));
+          }
         }
       },
     });

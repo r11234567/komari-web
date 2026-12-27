@@ -26,6 +26,8 @@ export default function Sessions() {
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
   const [sensitiveAction, setSensitiveAction] = React.useState<SensitiveAction | null>(null);
+  const [deletingIds, setDeletingIds] = React.useState<Set<string>>(() => new Set());
+  const deletingSessionsRef = React.useRef<Set<string>>(new Set());
   const fetchAbortRef = React.useRef<AbortController | null>(null);
 
   const fetchSessions = React.useCallback(() => {
@@ -62,6 +64,9 @@ export default function Sessions() {
   }, [fetchSessions]);
 
   function deleteSession(sessionId: string) {
+    if (deletingSessionsRef.current.has(sessionId)) return;
+    deletingSessionsRef.current.add(sessionId);
+    setDeletingIds(new Set(deletingSessionsRef.current));
     const isCurrent = sessionId === sessions?.current;
     deleteAdminSession(sessionId)
       .then(() => {
@@ -78,6 +83,10 @@ export default function Sessions() {
       .catch((error) => {
         console.error("Error deleting session:", error);
         toast.error(t("sessions.delete_failed"));
+      })
+      .finally(() => {
+        deletingSessionsRef.current.delete(sessionId);
+        setDeletingIds(new Set(deletingSessionsRef.current));
       });
   }
   function deleteAllSessions() {
@@ -261,6 +270,7 @@ export default function Sessions() {
                           <Dialog.Trigger>
                             <Button
                               color="red"
+                              disabled={deletingIds.has(s.session)}
                               onClick={() => deleteSession(s.session)}
                             >
                               {t("common.delete")}
