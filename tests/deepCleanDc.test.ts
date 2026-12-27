@@ -547,3 +547,96 @@ test("FI-03: load notification page preserves threshold=0 and empty name on inli
   assert.equal(fetchBodies.length, 2);
   assert.equal(fetchBodies[1].body.notifications[0].threshold, 0);
 });
+
+test("FI-05: GeneralNotification strictly validates expire_notification_lead_days and traffic_limit_percentage", async () => {
+  const savedPayloads: Array<Record<string, unknown>> = [];
+  const toastErrors: string[] = [];
+  const harness = createHookHarness();
+  const code = transpileTSX("../src/pages/admin/notification/general.tsx");
+  const exports: Record<string, any> = {};
+  const passthrough = (name: string) => {
+    const Comp = (props: any) =>
+      harness.React.createElement(name, props, ...(Array.isArray(props?.children) ? props.children : props?.children ? [props.children] : []));
+    (Comp as any).displayName = name;
+    return Comp;
+  };
+  vm.runInNewContext(code, {
+    exports,
+    React: harness.React,
+    Number,
+    String,
+    Array,
+    Object,
+    require(name: string) {
+      if (name === "react") return { __esModule: true, default: harness.React, ...harness.React };
+      if (name === "react-i18next") return { useTranslation: () => ({ t: (k: string) => k }) };
+      if (name === "sonner") return { toast: { error: (m: string) => toastErrors.push(m), success: () => {} } };
+      if (name === "@radix-ui/themes") return { Flex: passthrough("Flex"), Text: passthrough("Text") };
+      if (name === "@/components/loading") return { __esModule: true, default: passthrough("Loading") };
+      if (name === "@/components/admin/SettingCard") {
+        return {
+          SettingCardLabel: passthrough("SettingCardLabel"),
+          SettingCardShortTextInput: passthrough("SettingCardShortTextInput"),
+          SettingCardSwitch: passthrough("SettingCardSwitch"),
+        };
+      }
+      if (name === "@/lib/api") {
+        return {
+          updateSettingsWithToast: async (payload: Record<string, unknown>) => {
+            savedPayloads.push(payload);
+          },
+          useSettings: () => ({
+            settings: {
+              expire_notification_enabled: true,
+              expire_notification_lead_days: 7,
+              login_notification: true,
+              traffic_limit_percentage: 80,
+            },
+            loading: false,
+            error: null,
+          }),
+        };
+      }
+      throw new Error(`Unexpected import ${name}`);
+    },
+  });
+
+  const pageTree = harness.render(exports.default, {});
+  const innerNode = collectNodes(pageTree).find((n) => typeof n.type === "function" && !n.type.displayName);
+  assert.ok(innerNode);
+
+  const innerTree = harness.render(innerNode.type, innerNode.props);
+  const inputs = collectNodes(innerTree).filter((n) => n.type?.displayName === "SettingCardShortTextInput");
+  assert.equal(inputs.length, 2);
+  const [expireInput, trafficInput] = inputs;
+
+  // Invalid expire_notification_lead_days values
+  for (const bad of ["Infinity", "-1", "1.5", "", "abc"]) {
+    const beforeErrors = toastErrors.length;
+    await expireInput.props.OnSave(bad);
+    assert.equal(savedPayloads.length, 0, `expire=${bad} must be rejected`);
+    assert.equal(toastErrors.length, beforeErrors + 1, `expire=${bad} must toast error`);
+  }
+
+  // Invalid traffic_limit_percentage values
+  for (const bad of ["-50", "abc", "Infinity", "101", ""]) {
+    const beforeErrors = toastErrors.length;
+    await trafficInput.props.OnSave(bad);
+    assert.equal(savedPayloads.length, 0, `traffic=${bad} must be rejected`);
+    assert.equal(toastErrors.length, beforeErrors + 1, `traffic=${bad} must toast error`);
+  }
+
+  // Valid values
+  await expireInput.props.OnSave("0");
+  await expireInput.props.OnSave("7");
+  await trafficInput.props.OnSave("0");
+  await trafficInput.props.OnSave("80.5");
+  await trafficInput.props.OnSave("100");
+  assert.deepEqual(JSON.parse(JSON.stringify(savedPayloads)), [
+    { expire_notification_lead_days: 0 },
+    { expire_notification_lead_days: 7 },
+    { traffic_limit_percentage: 0 },
+    { traffic_limit_percentage: 80.5 },
+    { traffic_limit_percentage: 100 },
+  ]);
+});
