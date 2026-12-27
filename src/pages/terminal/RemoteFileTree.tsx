@@ -35,6 +35,7 @@ import {
   isInvalidMoveDestination,
   joinRemotePath,
   normalizeRemotePath,
+  pruneCutClipboard,
   remoteAncestors,
   remoteBasename,
   remoteDirname,
@@ -387,16 +388,14 @@ export const RemoteFileTree = ({
           }
         }
         if (clipboardSource.cut && movedSources.length > 0) {
-          const remaining = clipboardSource.paths.filter((source) => !movedSources.includes(source));
-          setClipboardSource(remaining.length > 0 ? { ...clipboardSource, paths: remaining } : null);
+          setClipboardSource((prev) => pruneCutClipboard(prev, movedSources));
         }
         await Promise.all(refreshPaths.map((path) => loadDirectory(path, true)));
         toast.success(t("file_manager.action_success", "File operation completed"));
         onChanged?.();
       } catch (error) {
         if (clipboardSource.cut && movedSources.length > 0) {
-          const remaining = clipboardSource.paths.filter((source) => !movedSources.includes(source));
-          setClipboardSource(remaining.length > 0 ? { ...clipboardSource, paths: remaining } : null);
+          setClipboardSource((prev) => pruneCutClipboard(prev, movedSources));
         }
         toast.error(error instanceof Error ? error.message : t("file_manager.action_failed", "File operation failed"));
         await Promise.all(refreshPaths.map((path) => loadDirectory(path, true)));
@@ -585,8 +584,7 @@ export const RemoteFileTree = ({
         onFileRenamed?.(source, targetPath);
       }
       if (clipboardSource?.cut && movedSources.length > 0) {
-        const remaining = clipboardSource.paths.filter((source) => !movedSources.includes(source));
-        setClipboardSource(remaining.length > 0 ? { ...clipboardSource, paths: remaining } : null);
+        setClipboardSource((prev) => pruneCutClipboard(prev, movedSources));
       }
       await Promise.all(refreshPaths.map((path) => loadDirectory(path, true)));
       selectedPathsRef.current = new Set();
@@ -595,8 +593,7 @@ export const RemoteFileTree = ({
       onChanged?.();
     } catch (error) {
       if (clipboardSource?.cut && movedSources.length > 0) {
-        const remaining = clipboardSource.paths.filter((source) => !movedSources.includes(source));
-        setClipboardSource(remaining.length > 0 ? { ...clipboardSource, paths: remaining } : null);
+        setClipboardSource((prev) => pruneCutClipboard(prev, movedSources));
       }
       toast.error(error instanceof Error ? error.message : t("file_manager.action_failed", "File operation failed"));
       await Promise.all(refreshPaths.map((path) => loadDirectory(path, true)));

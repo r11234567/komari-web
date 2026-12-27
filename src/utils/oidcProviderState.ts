@@ -2,6 +2,7 @@ export interface OidcProviderState {
   providerDefs: Record<string, unknown>;
   providerList: string[];
   currentProvider: string;
+  providerGeneration: number;
   providerValues: Record<string, unknown>;
   catalogLoading: boolean;
   fieldsLoading: boolean;
@@ -15,6 +16,7 @@ export const initialOidcProviderState: OidcProviderState = {
   providerDefs: {},
   providerList: [],
   currentProvider: "",
+  providerGeneration: 0,
   providerValues: {},
   catalogLoading: false,
   fieldsLoading: false,
@@ -33,9 +35,9 @@ export type OidcProviderAction =
   | { type: "fieldsFetchSuccess"; values: Record<string, unknown> }
   | { type: "fieldsFetchError"; message: string }
   | { type: "setValues"; updater: (prev: Record<string, unknown>) => Record<string, unknown> }
-  | { type: "saveStart" }
-  | { type: "saveSuccess"; values: Record<string, unknown> }
-  | { type: "saveError"; message: string };
+  | { type: "saveStart"; provider: string; generation: number }
+  | { type: "saveSuccess"; provider: string; generation: number; values: Record<string, unknown> }
+  | { type: "saveError"; provider: string; generation: number; message: string };
 
 export function oidcProviderSettingsReducer(
   state: OidcProviderState,
@@ -64,7 +66,9 @@ export function oidcProviderSettingsReducer(
         providerDefs: action.defs,
         providerList,
         currentProvider: nextProvider,
+        providerGeneration: providerChanged ? state.providerGeneration + 1 : state.providerGeneration,
         providerValues: providerChanged ? {} : state.providerValues,
+        saving: providerChanged ? false : state.saving,
         fieldsError: providerChanged ? "" : state.fieldsError,
         saveError: providerChanged ? "" : state.saveError,
       };
@@ -80,16 +84,20 @@ export function oidcProviderSettingsReducer(
       return {
         ...state,
         currentProvider: action.provider,
+        providerGeneration: state.providerGeneration + 1,
         providerValues: {},
         fieldsLoading: Boolean(action.provider),
+        saving: false,
         fieldsError: "",
         saveError: "",
       };
     case "fieldsFetchStart":
       return {
         ...state,
+        providerGeneration: state.providerGeneration + 1,
         providerValues: {},
         fieldsLoading: true,
+        saving: false,
         fieldsError: "",
         saveError: "",
       };
@@ -113,12 +121,18 @@ export function oidcProviderSettingsReducer(
         providerValues: action.updater(state.providerValues),
       };
     case "saveStart":
+      if (action.provider !== state.currentProvider || action.generation !== state.providerGeneration) {
+        return state;
+      }
       return {
         ...state,
         saving: true,
         saveError: "",
       };
     case "saveSuccess":
+      if (action.provider !== state.currentProvider || action.generation !== state.providerGeneration) {
+        return state;
+      }
       return {
         ...state,
         saving: false,
@@ -126,6 +140,9 @@ export function oidcProviderSettingsReducer(
         providerValues: action.values,
       };
     case "saveError":
+      if (action.provider !== state.currentProvider || action.generation !== state.providerGeneration) {
+        return state;
+      }
       return {
         ...state,
         saving: false,

@@ -89,6 +89,8 @@ const ExecContent = () => {
     const [commandFocused, setCommandFocused] = useState(false);
     const [commandEditorHeight, setCommandEditorHeight] = useState(COMMAND_EDITOR_COLLAPSED_HEIGHT);
     const [twoFaState, setTwoFaState] = useState<"loading" | "enabled" | "disabled" | "error">("loading");
+    const [twoFaError, setTwoFaError] = useState<string | null>(null);
+    const twoFaAbortRef = useRef<AbortController | null>(null);
     const twoFaEnabled = twoFaState === "enabled";
     const [credentialAction, setCredentialAction] = useState<SensitiveAction | null>(null);
     const [executionCapableNodes, setExecutionCapableNodes] = useState<Set<string>>(new Set());
@@ -189,8 +191,12 @@ const ExecContent = () => {
         };
     }, [loadCapabilities]);
 
-    useEffect(() => {
+    const loadTwoFaState = useCallback(() => {
+        twoFaAbortRef.current?.abort();
         const controller = new AbortController();
+        twoFaAbortRef.current = controller;
+        setTwoFaState("loading");
+        setTwoFaError(null);
         fetch("/api/me", { signal: controller.signal })
             .then(async (response) => {
                 if (!response.ok) {
@@ -204,13 +210,20 @@ const ExecContent = () => {
                     setTwoFaState((data.trusted_2fa_enabled ?? data["2fa_enabled"]) ? "enabled" : "disabled");
                 }
             })
-            .catch(() => {
+            .catch((err) => {
                 if (!controller.signal.aborted) {
+                    setTwoFaError(err instanceof Error ? err.message : t("common.unknownError"));
                     setTwoFaState("error");
                 }
             });
-        return () => controller.abort();
-    }, []);
+    }, [t]);
+
+    useEffect(() => {
+        loadTwoFaState();
+        return () => {
+            twoFaAbortRef.current?.abort();
+        };
+    }, [loadTwoFaState]);
 
     useLayoutEffect(() => {
         const textarea = commandTextareaRef.current;
@@ -527,6 +540,22 @@ const ExecContent = () => {
 
 
                     <div>
+                        {twoFaState === "error" && (
+                            <Callout.Root color="red" size="1" className="mb-3" role="alert">
+                                <Callout.Icon>
+                                    <AlertCircle size={14} />
+                                </Callout.Icon>
+                                <Callout.Text>
+                                    <Flex align="center" gap="2" wrap="wrap">
+                                        <span>{twoFaError || t("common.unknownError")}</span>
+                                        <Button size="1" variant="soft" onClick={loadTwoFaState}>
+                                            <RefreshCw size={12} />
+                                            {t("common.refresh", "Refresh")}
+                                        </Button>
+                                    </Flex>
+                                </Callout.Text>
+                            </Callout.Root>
+                        )}
                         {capabilitiesState === "error" && (
                             <Callout.Root color="red" size="1" className="mb-3" role="alert">
                                 <Callout.Icon>

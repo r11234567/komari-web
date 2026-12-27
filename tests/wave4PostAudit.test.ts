@@ -7,9 +7,13 @@ import {
 } from "../src/utils/oidcProviderState.ts";
 import { runReturnRouteBatchCreate } from "../src/utils/returnRouteBatch.ts";
 import {
+  isWindowsRemotePath,
+  joinRemotePath,
   MIN_TRANSFER_CHUNK_SIZE,
   nextAdaptiveUploadChunkSize,
   normalizeRemotePath,
+  pruneCutClipboard,
+  remotePathsEqual,
   resolveNegotiatedUploadChunkSize,
 } from "../src/pages/terminal/fileManagerApi.ts";
 import {
@@ -53,22 +57,57 @@ test("W4-P1-01: oidcProviderSettingsReducer isolates loading flags and prevents 
   assert.deepEqual(state.providerValues, { client_id: "gh-id", client_secret: "gh-secret" });
 
   // Saving toggles only `saving` — never unmounts the form via catalogLoading/fieldsLoading.
-  state = oidcProviderSettingsReducer(state, { type: "saveStart" });
+  const ghGeneration = state.providerGeneration;
+  state = oidcProviderSettingsReducer(state, { type: "saveStart", provider: "github", generation: ghGeneration });
   assert.equal(state.saving, true);
   assert.equal(state.catalogLoading, false);
   assert.equal(state.fieldsLoading, false);
-  state = oidcProviderSettingsReducer(state, { type: "saveError", message: "boom" });
+  state = oidcProviderSettingsReducer(state, { type: "saveError", provider: "github", generation: ghGeneration, message: "boom" });
   assert.equal(state.saving, false);
   assert.equal(state.saveError, "boom");
   assert.equal(state.providerValues.client_secret, "gh-secret");
+
+  // Start a slow save for Provider A, then switch to Provider B before A's save resolves.
+  state = oidcProviderSettingsReducer(state, { type: "saveStart", provider: "github", generation: ghGeneration });
+  assert.equal(state.saving, true);
 
   // Concurrent catalog reload must not clear fieldsLoading early.
   state = oidcProviderSettingsReducer(state, { type: "switchProvider", provider: "oidc" });
   assert.equal(state.currentProvider, "oidc");
   assert.deepEqual(state.providerValues, {});
   assert.equal(state.fieldsLoading, true);
+  assert.equal(state.saving, false);
   assert.equal(state.saveError, "");
 
+  // Late saveSuccess / saveError from Provider A must be completely ignored.
+  const afterSwitch = state;
+  state = oidcProviderSettingsReducer(state, {
+    type: "saveSuccess",
+    provider: "github",
+    generation: ghGeneration,
+    values: { client_secret: "stale-gh-secret" },
+  });
+  assert.deepEqual(state, afterSwitch);
+  state = oidcProviderSettingsReducer(state, {
+    type: "saveError",
+    provider: "github",
+    generation: ghGeneration,
+    message: "stale-error",
+  });
+  assert.deepEqual(state, afterSwitch);
+
+  // Even switching A -> B -> A must reject stale generation from the first A visit.
+  state = oidcProviderSettingsReducer(state, { type: "switchProvider", provider: "github" });
+  const beforeStaleBack = state;
+  state = oidcProviderSettingsReducer(state, {
+    type: "saveSuccess",
+    provider: "github",
+    generation: ghGeneration,
+    values: { client_secret: "stale-gh-secret" },
+  });
+  assert.deepEqual(state, beforeStaleBack);
+
+  state = oidcProviderSettingsReducer(state, { type: "switchProvider", provider: "oidc" });
   state = oidcProviderSettingsReducer(state, { type: "catalogFetchStart" });
   state = oidcProviderSettingsReducer(state, {
     type: "catalogFetchSuccess",
@@ -84,9 +123,10 @@ test("W4-P1-01: oidcProviderSettingsReducer isolates loading flags and prevents 
   assert.equal(state.fieldsError, "502 Bad Gateway");
   assert.deepEqual(state.providerValues, {});
 
-  // sign-on.tsx only switches provider after updateSettingsWithToast resolves.
+  // sign-on.tsx propagates OnSave errors so SettingCardSelect rolls back its selection.
   const signOn = readSource("../src/pages/admin/settings/sign-on.tsx");
-  assert.match(signOn, /await updateSettingsWithToast\(\{ o_auth_provider: val \}, t\);\s*dispatch\(\{ type: "switchProvider", provider: val \}\)/);
+  assert.match(signOn, /await updateSettingsWithToast\(\{ o_auth_provider: val \}, t\);\s*saveRequestIdRef\.current \+= 1;\s*saveInFlightRef\.current = false;\s*dispatch\(\{ type: "switchProvider", provider: val \}\)/);
+  assert.doesNotMatch(signOn, /try \{\s*await updateSettingsWithToast\(\{ o_auth_provider: val \}/);
   assert.match(signOn, /!providerFieldsError && renderProviderInputs/);
 });
 
@@ -111,7 +151,14 @@ test("W4-P1-02: runReturnRouteBatchCreate deduplicates client IDs and isolates p
 
 test("W4-P1-03: upload negotiation rejects server ignoring 413 reduction and merge stays outside resize catch", () => {
   const mib = MIN_TRANSFER_CHUNK_SIZE;
-  // Initial request before adaptation accepts server size and clamps upper bound.
+  // Before adaptive reduction, trust server chunk_size even when cached upper bound is smaller.
+  assert.deepEqual(resolveNegotiatedUploadChunkSize(13 * mib, 25 * mib, 13 * mib, false), {
+    chunkSize: 25 * mib,
+    upperBound: 25 * mib,
+    ignoredReduction: false,
+  });
+
+  // Initial request before adaptation accepts server size and sets upper bound to server value.
   assert.deepEqual(resolveNegotiatedUploadChunkSize(25 * mib, 16 * mib, 25 * mib, false), {
     chunkSize: 16 * mib,
     upperBound: 16 * mib,
@@ -323,11 +370,48 @@ test("P2#8, P2#11, and P3: composedPath shadow DOM input, POSIX backslash preser
     false,
   );
 
-  // POSIX preserves literal backslashes while Windows normalizes separators.
+  // POSIX preserves literal backslashes while Windows (drive, drive-relative, UNC) normalizes separators.
   assert.equal(normalizeRemotePath("/tmp/foo\\bar.txt"), "/tmp/foo\\bar.txt");
   assert.equal(normalizeRemotePath("/tmp//foo///bar"), "/tmp/foo/bar");
   assert.equal(normalizeRemotePath("C:\\Windows\\System32\\\\drivers"), "C:/Windows/System32/drivers");
+  assert.equal(normalizeRemotePath("C:foo\\bar.txt"), "C:foo/bar.txt");
   assert.equal(normalizeRemotePath("\\\\server\\share\\file.txt"), "//server/share/file.txt");
+  assert.equal(normalizeRemotePath("//server/share\\sub\\file.txt"), "//server/share/sub/file.txt");
+  assert.equal(joinRemotePath("/", "/etc/nginx"), "/etc/nginx");
+  assert.equal(isWindowsRemotePath("\\\\server\\share\\File.txt"), true);
+  assert.equal(isWindowsRemotePath("//server/share/File.txt"), true);
+  assert.equal(isWindowsRemotePath("C:foo\\bar.txt"), true);
+  assert.equal(isWindowsRemotePath("/etc/nginx"), false);
+  assert.equal(remotePathsEqual("\\\\server\\share\\File.txt", "//SERVER/SHARE/file.txt"), true);
+  assert.equal(remotePathsEqual("C:foo\\Bar.txt", "c:FOO/bar.txt"), true);
+
+  // Follow-up: pruneCutClipboard preserves newly cut paths and removes only moved sources.
+  assert.deepEqual(
+    pruneCutClipboard({ paths: ["/new/cut.txt"], cut: true }, ["/old/a.txt"]),
+    { paths: ["/new/cut.txt"], cut: true },
+  );
+  assert.deepEqual(
+    pruneCutClipboard({ paths: ["/old/a.txt", "/old/b.txt", "/new/c.txt"], cut: true }, ["/old/a.txt"]),
+    { paths: ["/old/b.txt", "/new/c.txt"], cut: true },
+  );
+  assert.equal(pruneCutClipboard({ paths: ["/old/a.txt"], cut: true }, ["/old/a.txt"]), null);
+  assert.deepEqual(
+    pruneCutClipboard({ paths: ["/old/a.txt"], cut: false }, ["/old/a.txt"]),
+    { paths: ["/old/a.txt"], cut: false },
+  );
+
+  // Follow-up: api.ts decouples write failures from global settingsError; pingTask_Task & exec guards.
+  const apiSource = readSource("../src/lib/api.ts");
+  assert.equal((apiSource.match(/settingsError\s*=/g) ?? []).length, 3, "settingsError should only be assigned on read load start/success/error");
+  assert.match(apiSource, /updateSetting = async[\s\S]*?=> updateSingleSetting\(key, value\)/);
+  assert.match(apiSource, /updateMultipleSettings = async[\s\S]*?=> updateSettings\(newSettings\)/);
+
+  const pingTaskSource = readSource("../src/pages/admin/pingTask_Task.tsx");
+  assert.match(pingTaskSource, /disabled=\{deleteLoading\}\s*onClick=\{\(\) => \{\s*if \(!deleteLoading\) setDeleteOpen\(false\);/);
+
+  const execSource = readSource("../src/pages/admin/exec.tsx");
+  assert.match(execSource, /const loadTwoFaState = useCallback/);
+  assert.match(execSource, /twoFaState === "error"[\s\S]*onClick=\{loadTwoFaState\}/);
 
   // MIME subtype whitespace trimming.
   assert.equal(matchesAccept({ name: "a.png", type: "image/png" }, "image / *"), true);

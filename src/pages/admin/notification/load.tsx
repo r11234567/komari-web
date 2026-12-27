@@ -249,6 +249,7 @@ const Row = ({ alert }: { alert: LoadAlert }) => {
         <Dialog.Root
           open={editOpen}
           onOpenChange={(open) => {
+            if (editSaving) return;
             if (open) {
               setForm({
                 name: alert.name || "",
@@ -344,7 +345,10 @@ const Row = ({ alert }: { alert: LoadAlert }) => {
                     variant="soft"
                     color="gray"
                     type="button"
-                    onClick={() => setEditOpen(false)}
+                    disabled={editSaving}
+                    onClick={() => {
+                      if (!editSaving) setEditOpen(false);
+                    }}
                   >
                     {t("common.cancel")}
                   </Button>
@@ -357,7 +361,12 @@ const Row = ({ alert }: { alert: LoadAlert }) => {
           </Dialog.Content>
         </Dialog.Root>
         {/* 删除按钮 */}
-        <Dialog.Root open={deleteOpen} onOpenChange={setDeleteOpen}>
+        <Dialog.Root
+          open={deleteOpen}
+          onOpenChange={(open) => {
+            if (!deleteLoading) setDeleteOpen(open);
+          }}
+        >
           <Dialog.Trigger>
             <IconButton
               variant="soft"
@@ -376,7 +385,10 @@ const Row = ({ alert }: { alert: LoadAlert }) => {
                   variant="soft"
                   color="gray"
                   type="button"
-                  onClick={() => setDeleteOpen(false)}
+                  disabled={deleteLoading}
+                  onClick={() => {
+                    if (!deleteLoading) setDeleteOpen(false);
+                  }}
                 >
                   {t("common.cancel")}
                 </Button>

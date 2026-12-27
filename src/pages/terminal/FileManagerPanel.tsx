@@ -55,6 +55,7 @@ import {
   isInvalidMoveDestination,
   joinRemotePath,
   normalizeRemotePath,
+  pruneCutClipboard,
   remoteBasename,
   remoteDirname,
   remotePathsEqual,
@@ -414,8 +415,7 @@ const FileManagerPanel = ({ uuid }: FileManagerPanelProps) => {
         movedSources.push(source);
       }
       if (clipboardSource?.cut) {
-        const remaining = clipboardSource.paths.filter((source) => !movedSources.includes(source));
-        setClipboardSource(remaining.length > 0 ? { ...clipboardSource, paths: remaining } : null);
+        setClipboardSource((prev) => pruneCutClipboard(prev, movedSources));
       }
       await refresh();
       selectedPathsRef.current = new Set();
@@ -423,8 +423,7 @@ const FileManagerPanel = ({ uuid }: FileManagerPanelProps) => {
       toast.success(t("file_manager.action_success", "File operation completed"));
     } catch (error) {
       if (clipboardSource?.cut && movedSources.length > 0) {
-        const remaining = clipboardSource.paths.filter((source) => !movedSources.includes(source));
-        setClipboardSource(remaining.length > 0 ? { ...clipboardSource, paths: remaining } : null);
+        setClipboardSource((prev) => pruneCutClipboard(prev, movedSources));
       }
       toast.error(error instanceof Error ? error.message : t("file_manager.action_failed", "File operation failed"));
       await refresh();
@@ -495,15 +494,13 @@ const FileManagerPanel = ({ uuid }: FileManagerPanelProps) => {
         }
       }
       if (clipboardSource.cut && movedSources.length > 0) {
-        const remaining = clipboardSource.paths.filter((source) => !movedSources.includes(source));
-        setClipboardSource(remaining.length > 0 ? { ...clipboardSource, paths: remaining } : null);
+        setClipboardSource((prev) => pruneCutClipboard(prev, movedSources));
       }
       await refresh();
       toast.success(t("file_manager.action_success", "File operation completed"));
     } catch (error) {
       if (clipboardSource.cut && movedSources.length > 0) {
-        const remaining = clipboardSource.paths.filter((source) => !movedSources.includes(source));
-        setClipboardSource(remaining.length > 0 ? { ...clipboardSource, paths: remaining } : null);
+        setClipboardSource((prev) => pruneCutClipboard(prev, movedSources));
       }
       toast.error(error instanceof Error ? error.message : t("file_manager.action_failed", "File operation failed"));
       await refresh();

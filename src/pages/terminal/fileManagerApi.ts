@@ -129,7 +129,10 @@ export const normalizeRemotePath = (value: string) => {
   if (value.startsWith("\\\\")) {
     return `//${value.slice(2).replace(/\\/g, "/").replace(/\/{2,}/g, "/").replace(/^\/+/, "")}`;
   }
-  if (/^[A-Za-z]:(?:[\\/]|$)/.test(value)) {
+  if (/^\/\/[^/]+\/[^/]+/.test(value)) {
+    return `//${value.slice(2).replace(/\\/g, "/").replace(/\/{2,}/g, "/").replace(/^\/+/, "")}`;
+  }
+  if (/^[A-Za-z]:/.test(value)) {
     return value.replace(/\\/g, "/").replace(/\/{2,}/g, "/");
   }
   return value.replace(/\/{2,}/g, "/");
@@ -167,8 +170,10 @@ export const remoteDirname = (value: string) => {
   return /^[A-Za-z]:$/.test(parent) ? `${parent}/` : parent;
 };
 
-export const isWindowsRemotePath = (value: string) =>
-  /^[A-Za-z]:(?:\/|$)/.test(normalizeRemotePath(value));
+export const isWindowsRemotePath = (value: string) => {
+  const normalized = normalizeRemotePath(value);
+  return /^[A-Za-z]:/.test(normalized) || /^\/\/[^/]+\/[^/]+/.test(normalized);
+};
 
 const normalizePathForCompare = (value: string) => {
   const normalized = normalizeRemotePath(value);
@@ -240,8 +245,26 @@ export const nextReducedTransferChunkSize = (failedSize: number, upperBound: num
 };
 
 /**
- * Clamp the server-returned upload chunk size after adaptive reduction so a
- * gateway/server that ignores a smaller requested chunk_size cannot loop 413s.
+ * Remove only the paths that actually moved from the current cut clipboard,
+ * preserving any newer paths the user cut while an earlier move was in flight.
+ */
+export const pruneCutClipboard = <T extends { paths: string[]; cut: boolean }>(
+  prev: T | null,
+  movedSources: readonly string[],
+): T | null => {
+  if (!prev?.cut || movedSources.length === 0) return prev;
+  const movedSet = new Set(movedSources);
+  const remaining = prev.paths.filter((source) => !movedSet.has(source));
+  if (remaining.length === prev.paths.length) return prev;
+  return remaining.length > 0 ? { ...prev, paths: remaining } : null;
+};
+
+/**
+ * Clamp the server-returned upload chunk size only after adaptive reduction so:
+ * - Before reduction, a smaller cached upper bound never disagrees with server
+ *   chunk_count and silently truncates the file tail.
+ * - After reduction, a gateway/server that ignores a smaller requested
+ *   chunk_size cannot loop 413s.
  */
 export const resolveNegotiatedUploadChunkSize = (
   requestedChunkSize: number,
@@ -255,17 +278,24 @@ export const resolveNegotiatedUploadChunkSize = (
     serverChunkSize >= MIN_TRANSFER_CHUNK_SIZE &&
     serverChunkSize <= MAX_TRANSFER_CHUNK_SIZE
   ) {
-    if (hasAdapted && serverChunkSize > requestedChunkSize) {
+    if (hasAdapted) {
+      if (serverChunkSize > requestedChunkSize || serverChunkSize > adaptiveUpperBound) {
+        return {
+          chunkSize: requestedChunkSize,
+          upperBound: Math.min(adaptiveUpperBound, requestedChunkSize),
+          ignoredReduction: true,
+        };
+      }
+      const clamped = Math.min(serverChunkSize, adaptiveUpperBound);
       return {
-        chunkSize: requestedChunkSize,
-        upperBound: Math.min(adaptiveUpperBound, requestedChunkSize),
-        ignoredReduction: true,
+        chunkSize: clamped,
+        upperBound: clamped,
+        ignoredReduction: false,
       };
     }
-    const clamped = Math.min(serverChunkSize, adaptiveUpperBound);
     return {
-      chunkSize: clamped,
-      upperBound: clamped,
+      chunkSize: serverChunkSize,
+      upperBound: serverChunkSize,
       ignoredReduction: false,
     };
   }
@@ -292,8 +322,9 @@ export const nextAdaptiveUploadChunkSize = (
 
 export const joinRemotePath = (directory: string, name: string) => {
   const base = normalizeRemotePath(directory);
+  const cleanName = name.replace(/^\/+/, "");
   const separator = base.endsWith("/") ? "" : "/";
-  return normalizeRemotePath(`${base}${separator}${name}`);
+  return normalizeRemotePath(`${base}${separator}${cleanName}`);
 };
 
 export const resolveSymlinkTargetPath = (file: RemoteFileInfo) => {
