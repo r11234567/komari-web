@@ -421,3 +421,129 @@ test("DC-07: BillingNodeDialog rejects Infinity price, invalid billingCycle, and
   assert.ok(toastErrors.at(-1)?.includes("HTTP 502"));
   assert.ok(!toastErrors.at(-1)?.includes("SyntaxError"));
 });
+
+test("FI-03: load notification page preserves threshold=0 and empty name on inline client edit and dialog edit", async () => {
+  const fetchBodies: Array<{ url: string; body: any }> = [];
+  const harness = createHookHarness();
+  const code = transpileTSX("../src/pages/admin/notification/load.tsx");
+  const exports: Record<string, any> = {};
+  const passthrough = (name: string) => {
+    const Comp = (props: any) =>
+      harness.React.createElement(name, props, ...(Array.isArray(props?.children) ? props.children : props?.children ? [props.children] : []));
+    (Comp as any).displayName = name;
+    return Comp;
+  };
+  const zeroAlert = {
+    id: 42,
+    name: "ZeroRule",
+    metric: "cpu",
+    threshold: 0,
+    ratio: 0.5,
+    clients: ["c1"],
+    interval: 10,
+  };
+  vm.runInNewContext(code, {
+    exports,
+    JSON,
+    Number,
+    Error,
+    String,
+    Array,
+    Object,
+    parseFloat,
+    parseInt,
+    fetch: async (url: string, init: { body?: string }) => {
+      fetchBodies.push({ url, body: init?.body ? JSON.parse(init.body) : null });
+      return Response.json({ status: "success", data: null }, { status: 200 });
+    },
+    require(name: string) {
+      if (name === "react") return { __esModule: true, default: harness.React, ...harness.React };
+      if (name === "react-i18next") return { useTranslation: () => ({ t: (k: string, d?: string) => d || k }) };
+      if (name === "sonner") return { toast: { error: () => {}, success: () => {} } };
+      if (name === "lucide-react") return { MoreHorizontal: passthrough("MoreHorizontal"), Pencil: passthrough("Pencil"), Trash: passthrough("Trash") };
+      if (name === "@/components/loading") return { __esModule: true, default: passthrough("Loading") };
+      if (name === "@/components/NodeSelectorDialog") return { __esModule: true, default: passthrough("NodeSelectorDialog") };
+      if (name === "@/components/ui/table") {
+        return {
+          Table: passthrough("Table"),
+          TableBody: passthrough("TableBody"),
+          TableCell: passthrough("TableCell"),
+          TableHead: passthrough("TableHead"),
+          TableHeader: passthrough("TableHeader"),
+          TableRow: passthrough("TableRow"),
+        };
+      }
+      if (name === "@/contexts/LoadAlertContext") {
+        return {
+          LoadAlertProvider: passthrough("LoadAlertProvider"),
+          useLoadAlert: () => ({ loadAlerts: [zeroAlert], isLoading: false, error: null, refresh: () => {} }),
+        };
+      }
+      if (name === "@/contexts/NodeDetailsContext") {
+        return {
+          NodeDetailsProvider: passthrough("NodeDetailsProvider"),
+          useNodeDetails: () => ({ nodeDetail: [{ uuid: "c1", name: "C1" }, { uuid: "c2", name: "C2" }], isLoading: false, error: null, refresh: () => {} }),
+        };
+      }
+      if (name === "@radix-ui/themes") {
+        return {
+          Button: passthrough("Button"),
+          Callout: { Root: passthrough("CalloutRoot"), Text: passthrough("CalloutText") },
+          Dialog: {
+            Root: passthrough("DialogRoot"),
+            Trigger: passthrough("DialogTrigger"),
+            Content: passthrough("DialogContent"),
+            Title: passthrough("DialogTitle"),
+            Close: passthrough("DialogClose"),
+          },
+          Flex: passthrough("Flex"),
+          IconButton: passthrough("IconButton"),
+          Select: {
+            Root: passthrough("SelectRoot"),
+            Trigger: passthrough("SelectTrigger"),
+            Content: passthrough("SelectContent"),
+            Item: passthrough("SelectItem"),
+          },
+          TextField: { Root: passthrough("TextField") },
+        };
+      }
+      throw new Error(`Unexpected import ${name}`);
+    },
+  });
+
+  const pageTree = harness.render(exports.default, {});
+  const innerNode = collectNodes(pageTree).find((n) => typeof n.type === "function" && !n.type.displayName);
+  assert.ok(innerNode);
+
+  const innerHarness = createHookHarness();
+  const innerTree = innerHarness.render(innerNode.type, innerNode.props);
+  const rowNode = collectNodes(innerTree).find((n) => typeof n.type === "function" && !n.type.displayName && n.props?.alert?.id === 42);
+  assert.ok(rowNode);
+
+  // 1. Initial row state & inline NodeSelectorDialog change preserves threshold=0
+  const rowHarness = createHookHarness();
+  let rowTree = rowHarness.render(rowNode.type, rowNode.props);
+  const inlineSelector = collectNodes(rowTree).find((n) => n.type?.displayName === "NodeSelectorDialog");
+  assert.ok(inlineSelector);
+  inlineSelector.props.onChange(["c1", "c2"]);
+  await new Promise((r) => setImmediate(r));
+  assert.equal(fetchBodies.length, 1);
+  assert.equal(fetchBodies[0].url, "/api/admin/notification/load/edit");
+  assert.equal(fetchBodies[0].body.notifications[0].threshold, 0);
+  assert.equal(fetchBodies[0].body.notifications[0].ratio, 0.5);
+  assert.equal(fetchBodies[0].body.notifications[0].interval, 10);
+  assert.deepEqual(fetchBodies[0].body.notifications[0].clients, ["c1", "c2"]);
+
+  // 2. Opening edit dialog and submitting preserves threshold=0
+  rowTree = rowHarness.render(rowNode.type, rowNode.props);
+  const editDialog = collectNodes(rowTree).find((n) => n.type?.displayName === "DialogRoot");
+  assert.ok(editDialog);
+  editDialog.props.onOpenChange(true);
+  rowTree = rowHarness.render(rowNode.type, rowNode.props);
+  const editForm = collectNodes(rowTree).find((n) => n.type === "form");
+  assert.ok(editForm);
+  editForm.props.onSubmit({ preventDefault() {} });
+  await new Promise((r) => setImmediate(r));
+  assert.equal(fetchBodies.length, 2);
+  assert.equal(fetchBodies[1].body.notifications[0].threshold, 0);
+});
