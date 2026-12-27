@@ -32,6 +32,7 @@ export const OfflineNotificationProvider: React.FC<{ children: React.ReactNode }
       }
       const data = await response.json();
       setOfflineNotification(data.data || []);
+      setError(null);
     } catch (error) {
       console.error("Error fetching offline notifications:", error);
       setError(error instanceof Error ? error : new Error(String(error)));

@@ -58,6 +58,11 @@ const BindLoginPageContent = () => {
   const issueTicket = React.useCallback(async () => {
     if (issuingRef.current) return;
     issuingRef.current = true;
+    try {
+      sessionStorage.removeItem(BIND_LOGIN_INTENT_KEY);
+    } catch {
+      // ignore storage errors
+    }
     setIssuing(true);
     setTicketError(null);
     try {

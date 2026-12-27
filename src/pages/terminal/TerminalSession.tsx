@@ -245,7 +245,10 @@ export const TerminalSession = ({
           const event = response.event;
           if (event.event.case === "output") {
             if (event.event.value.byteLength > 0) {
-              term.options.disableStdin = false;
+              const currentGrant = workspaceState.grants.get(uuid);
+              if (currentGrant && workspaceState.valid(currentGrant)) {
+                term.options.disableStdin = false;
+              }
               const outputBytes = event.event.value.byteLength;
               setStartupPhase(current => observeTerminalStartup(current, { outputBytes }));
             }

@@ -40,8 +40,13 @@ async function requestTemporaryShare(
     headers,
     body: method === "POST" ? JSON.stringify({ hours }) : undefined,
   });
-  const result = await response.json();
-  if (!response.ok) throw new Error(result.message || `HTTP ${response.status}`);
+  const result = await response.json().catch(() => null);
+  if (!response.ok || !result || typeof result !== "object") {
+    throw new Error(result?.message || `HTTP ${response.status}`);
+  }
+  if (result.data === undefined) {
+    throw new Error(result.message || `HTTP ${response.status}`);
+  }
   return result.data;
 }
 

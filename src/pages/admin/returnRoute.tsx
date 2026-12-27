@@ -789,6 +789,17 @@ function ReturnRouteContent() {
   const hasRenderedTaskData = useRef(Boolean(initialTaskSnapshot));
   const [recordLoading, setRecordLoading] = useState(false);
   const [probingTasks, setProbingTasks] = useState<Set<number>>(new Set());
+  const probeTimersRef = useRef<Map<number, { refresh: number; clear: number }>>(new Map());
+  useEffect(() => {
+    const timers = probeTimersRef.current;
+    return () => {
+      timers.forEach(({ refresh, clear }) => {
+        window.clearTimeout(refresh);
+        window.clearTimeout(clear);
+      });
+      timers.clear();
+    };
+  }, []);
   const [selectedTaskIDs, setSelectedTaskIDs] = useState<Set<number>>(new Set());
   const [pendingDeleteTask, setPendingDeleteTask] = useState<Task | null>(null);
   const [ruleView, setRuleView] = useState<RuleView | null>(null);
@@ -961,14 +972,21 @@ function ReturnRouteContent() {
       await request("/probe", { id });
       setProbingTasks((current) => new Set(current).add(id));
       toast.success(t("return_route.probe_sent"));
-      window.setTimeout(() => loadTasks(true), 1500);
-      window.setTimeout(() => {
+      const previousTimers = probeTimersRef.current.get(id);
+      if (previousTimers) {
+        window.clearTimeout(previousTimers.refresh);
+        window.clearTimeout(previousTimers.clear);
+      }
+      const refresh = window.setTimeout(() => loadTasks(true), 1500);
+      const clear = window.setTimeout(() => {
+        probeTimersRef.current.delete(id);
         setProbingTasks((current) => {
           const next = new Set(current);
           next.delete(id);
           return next;
         });
       }, 45000);
+      probeTimersRef.current.set(id, { refresh, clear });
     } catch (error) {
       toast.error(error instanceof Error ? error.message : t("return_route.probe_failed"));
     }
@@ -1043,7 +1061,7 @@ function ReturnRouteContent() {
     anchor.href = url;
     anchor.download = "return-route-signatures.json";
     anchor.click();
-    URL.revokeObjectURL(url);
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
   if (nodesLoading) return <Loading text="" />;
