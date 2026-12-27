@@ -127,7 +127,7 @@ function loadRemoteWatchSession(options: {
               },
             },
           },
-          connectUnary: async (_opts: unknown, fn: (signal: AbortSignal, timeoutMs: number) => Promise<any>) => {
+          connectUnary: async () => {
             const callIndex = ackCalls.length;
             const err = options.ackErrors[callIndex];
             ackCalls.push(BigInt(callIndex + 1));
