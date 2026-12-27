@@ -776,11 +776,14 @@ const ConfigurationDialog = ({
       return;
     }
     if (
+      !Number.isFinite(form.windowMinutes) ||
       form.windowMinutes < 1 ||
       form.windowMinutes > 1440 ||
-      (type === "loss" && (form.lossThreshold <= 0 || form.lossThreshold > 100)) ||
+      (type === "loss" && (!Number.isFinite(form.lossThreshold) || form.lossThreshold <= 0 || form.lossThreshold > 100)) ||
+      !Number.isFinite(form.minimumSamples) ||
       form.minimumSamples < 1 ||
       form.minimumSamples > 100000 ||
+      !Number.isFinite(form.cooldownMinutes) ||
       form.cooldownMinutes < 1 ||
       form.cooldownMinutes > 10080
     ) {
@@ -789,8 +792,8 @@ const ConfigurationDialog = ({
     }
     const latency = form.latency;
     if (type === "latency" && (latency.mode === "fixed"
-      ? !(latency.lowerMS < latency.fixedBaseline && latency.fixedBaseline < latency.upperMS)
-      : latency.learningHours * 60 < form.windowMinutes)) {
+      ? !(Number.isFinite(latency.lowerMS) && Number.isFinite(latency.fixedBaseline) && Number.isFinite(latency.upperMS) && latency.lowerMS < latency.fixedBaseline && latency.fixedBaseline < latency.upperMS)
+      : !Number.isFinite(latency.learningHours) || latency.learningHours * 60 < form.windowMinutes)) {
       toast.error(t(`${latencyText}.${latency.mode === "fixed" ? "invalid_band" : "invalid_learning_window"}`));
       return;
     }

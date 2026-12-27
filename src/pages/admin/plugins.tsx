@@ -153,7 +153,7 @@ export default function PluginsPage() {
   }, [packageRevision]);
 
   const uploadPlugin = async (file: File) => {
-    if (!file.name.endsWith(".zip")) {
+    if (!file.name.toLowerCase().endsWith(".zip")) {
       toast.error(
         t(
           "plugin.invalid_file_type",

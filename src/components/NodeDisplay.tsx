@@ -51,6 +51,16 @@ const NodeDisplay: React.FC<NodeDisplayProps> = ({ nodes, liveData }) => {
 
   // 判断是否显示分组选择器
   const showGroupSelector = groups.length >= 1;
+  const effectiveSelectedGroup =
+    selectedGroup !== "all" && groups.includes(selectedGroup)
+      ? selectedGroup
+      : "all";
+
+  useEffect(() => {
+    if (nodes.length > 0 && selectedGroup !== "all" && !groups.includes(selectedGroup)) {
+      setSelectedGroup("all");
+    }
+  }, [nodes.length, selectedGroup, groups, setSelectedGroup]);
 
   // 键盘快捷键支持
   useEffect(() => {
@@ -89,8 +99,8 @@ const NodeDisplay: React.FC<NodeDisplayProps> = ({ nodes, liveData }) => {
     let result = nodes;
 
     // 先按分组过滤
-    if (selectedGroup !== "all") {
-      result = result.filter((node) => node.group === selectedGroup);
+    if (effectiveSelectedGroup !== "all") {
+      result = result.filter((node) => node.group === effectiveSelectedGroup);
     }
 
     // 再按搜索条件过滤
@@ -119,7 +129,7 @@ const NodeDisplay: React.FC<NodeDisplayProps> = ({ nodes, liveData }) => {
 
       return basicMatch || regionMatch || priceMatch || statusMatch;
     });
-  }, [nodes, searchTerm, onlineSet, selectedGroup]);
+  }, [nodes, searchTerm, onlineSet, effectiveSelectedGroup]);
 
   return (
     <div className="km-node-display w-full">
@@ -200,7 +210,7 @@ const NodeDisplay: React.FC<NodeDisplayProps> = ({ nodes, liveData }) => {
             {t("common.group")}
           </label>
           <SegmentedControl.Root
-            value={selectedGroup}
+            value={effectiveSelectedGroup}
             onValueChange={setSelectedGroup}
             size="1"
           >

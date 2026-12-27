@@ -565,7 +565,6 @@ export function SettingCardLongTextInput({
       <Flex direction="column" className="w-full mt-1" gap="2" align="start">
         <TextArea
           className="w-full"
-          defaultValue={defaultValue}
           resize="vertical"
           value={value}
           onChange={handleTextAreaChange}
@@ -752,6 +751,7 @@ export function SettingCardCollapse({
   bordless?: boolean;
 }) {
   const [open, setOpen] = React.useState(defaultOpen);
+  const contentId = `collapsible-content-${React.useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
 
   return (
     <SettingCard
@@ -765,7 +765,7 @@ export function SettingCardCollapse({
           variant="soft"
           onClick={() => setOpen(!open)}
           aria-expanded={open}
-          aria-controls="collapsible-content"
+          aria-controls={contentId}
         >
           <motion.div
             initial={{ rotate: 0, scale: 1 }}
@@ -786,7 +786,7 @@ export function SettingCardCollapse({
             exit={{ height: 0, opacity: 0, y: -10 }}
             transition={{ duration: 0.25, ease: [0.4, 0, 0.2, 1] }}
             style={{ overflow: "hidden" }} // Prevents content clipping during animation
-            id="collapsible-content"
+            id={contentId}
           >
             <div className="border-t-1 my-2" />
             {children}
