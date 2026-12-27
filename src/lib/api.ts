@@ -257,29 +257,11 @@ export function useSettings() {
   const updateSetting = async <K extends keyof SettingsResponse>(
     key: K,
     value: SettingsResponse[K]
-  ) => {
-    try {
-      await updateSingleSetting(key, value);
-    } catch (err) {
-      settingsError =
-        err instanceof Error ? err.message : `Failed to update ${String(key)}`;
-      notifySettingsListeners();
-      throw err;
-    }
-  };
+  ) => updateSingleSetting(key, value);
 
   const updateMultipleSettings = async (
     newSettings: Partial<SettingsResponse>
-  ) => {
-    try {
-      await updateSettings(newSettings);
-    } catch (err) {
-      settingsError =
-        err instanceof Error ? err.message : "Failed to update settings";
-      notifySettingsListeners();
-      throw err;
-    }
-  };
+  ) => updateSettings(newSettings);
 
   return {
     settings: cachedSettings,

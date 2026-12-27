@@ -463,7 +463,10 @@ const Row = ({
                   variant="soft"
                   color="gray"
                   type="button"
-                  onClick={() => setDeleteOpen(false)}
+                  disabled={deleteLoading}
+                  onClick={() => {
+                    if (!deleteLoading) setDeleteOpen(false);
+                  }}
                 >
                   {t("common.cancel")}
                 </Button>

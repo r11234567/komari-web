@@ -70,6 +70,11 @@ function SignOnProviderSettings() {
     saveError: providerSaveError,
   } = state;
   const saveInFlightRef = React.useRef(false);
+  const saveRequestIdRef = React.useRef(0);
+  const currentProviderRef = React.useRef(currentProvider);
+  const providerGenerationRef = React.useRef(state.providerGeneration);
+  currentProviderRef.current = currentProvider;
+  providerGenerationRef.current = state.providerGeneration;
   const [catalogReloadKey, setCatalogReloadKey] = React.useState(0);
   const [fieldsReloadKey, setFieldsReloadKey] = React.useState(0);
 
@@ -151,10 +156,16 @@ function SignOnProviderSettings() {
   // 处理保存
   const handleOidcSave = async (values: Record<string, unknown>) => {
     if (saveInFlightRef.current || saving || !currentProvider || fieldsLoading || providerFieldsError) return;
+    const targetProvider = currentProvider;
+    const targetGeneration = state.providerGeneration;
+    const saveId = ++saveRequestIdRef.current;
+    const isCurrentContext = () =>
+      currentProviderRef.current === targetProvider &&
+      providerGenerationRef.current === targetGeneration;
     saveInFlightRef.current = true;
-    dispatch({ type: "saveStart" });
+    dispatch({ type: "saveStart", provider: targetProvider, generation: targetGeneration });
     const body = {
-      name: currentProvider,
+      name: targetProvider,
       addition: JSON.stringify(values),
     };
     try {
@@ -166,18 +177,20 @@ function SignOnProviderSettings() {
       const data = await res.json().catch(() => null);
       if (!res.ok || data?.status !== "success") {
         const message = data?.message || t("settings.sso.provider_save_failed");
-        dispatch({ type: "saveError", message });
-        toast.error(message);
+        dispatch({ type: "saveError", provider: targetProvider, generation: targetGeneration, message });
+        if (isCurrentContext()) toast.error(message);
       } else {
-        dispatch({ type: "saveSuccess", values });
-        toast.success(t("settings.settings_saved"));
+        dispatch({ type: "saveSuccess", provider: targetProvider, generation: targetGeneration, values });
+        if (isCurrentContext()) toast.success(t("settings.settings_saved"));
       }
     } catch {
       const message = t("settings.sso.provider_save_failed");
-      dispatch({ type: "saveError", message });
-      toast.error(message);
+      dispatch({ type: "saveError", provider: targetProvider, generation: targetGeneration, message });
+      if (isCurrentContext()) toast.error(message);
     } finally {
-      saveInFlightRef.current = false;
+      if (saveRequestIdRef.current === saveId) {
+        saveInFlightRef.current = false;
+      }
     }
   };
 
@@ -241,12 +254,11 @@ function SignOnProviderSettings() {
         value={currentProvider}
         OnSave={async (val: string) => {
           if (val === currentProvider) return;
-          try {
-            await updateSettingsWithToast({ o_auth_provider: val }, t);
-            dispatch({ type: "switchProvider", provider: val });
-          } catch {
-            // Keep currentProvider unchanged when persisting the selection fails.
-          }
+          // Let rejections propagate so SettingCardSelect rolls back its UI selection.
+          await updateSettingsWithToast({ o_auth_provider: val }, t);
+          saveRequestIdRef.current += 1;
+          saveInFlightRef.current = false;
+          dispatch({ type: "switchProvider", provider: val });
         }}
       />
       {providerFieldsError && (
