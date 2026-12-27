@@ -135,6 +135,9 @@ export function LoadChartCard({chart, pingStatsMap, metricSeries, definitionMap,
   const chartConfig = toChartConfig(built.series);
   const latestText = getLatestText(chartRows, built.series, trafficUnit);
   const allHidden = built.series.length > 0 && built.series.every((item) => isSeriesHidden(chart.id, item));
+  const plottedMetricKeys = new Set(built.series.map((item) => item.metricKey));
+  const omittedMetricKeys = new Set(built.omittedSeries.map((item) => item.metricKey));
+  const unplottedMetrics = chart.metrics.filter((metricKey) => !plottedMetricKeys.has(metricKey));
 
   return (
     <SortableChartCard
@@ -187,8 +190,9 @@ export function LoadChartCard({chart, pingStatsMap, metricSeries, definitionMap,
             {allHidden ? <Eye className="size-4" /> : <EyeOff className="size-4" />}
           </button>
         )}
-        {built.series.length > 0
-          ? built.series.map((item) => {
+        {built.series.length > 0 && (
+          <>
+            {built.series.map((item) => {
               const hidden = isSeriesHidden(chart.id, item);
               const taskId = pingTaskId(item.tags);
               const stat =
@@ -249,28 +253,62 @@ export function LoadChartCard({chart, pingStatsMap, metricSeries, definitionMap,
                   </button>
                 </div>
               );
-            })
-          : chart.metrics.map((metricKey, index) => (
-              <span
-                key={metricKey}
-                className="inline-flex max-w-full items-center gap-1 rounded-md bg-accent-3 px-2 py-1 text-xs"
-              >
+            })}
+            {unplottedMetrics.map((metricKey) => {
+              const omitted = omittedMetricKeys.has(metricKey);
+              return (
                 <span
-                  className="size-2 shrink-0 rounded-[2px]"
-                  style={{ backgroundColor: metricSeriesColor(index) }}
-                />
-                <span className="truncate">{resolveMetricLabel(metricKey, definitionMap, t)}</span>
-                <button
-                  type="button"
-                  title={t("chart.removeMetric", "Remove metric")}
-                  aria-label={t("chart.removeMetric", "Remove metric")}
-                  onClick={() => removeMetric(chart.id, metricKey)}
-                  className="rounded-sm text-muted-foreground hover:text-accent-12"
+                  key={`unplotted:${metricKey}`}
+                  data-testid={omitted ? "chart-omitted-metric" : undefined}
+                  className={cn(
+                    "inline-flex max-w-full items-center gap-1 rounded-md px-2 py-1 text-xs",
+                    omitted
+                      ? "bg-amber-500/15 text-amber-700 dark:text-amber-300"
+                      : "bg-accent-2 text-muted-foreground",
+                  )}
                 >
-                  <X className="size-3" />
-                </button>
-              </span>
-            ))}
+                  <span className="truncate">{resolveMetricLabel(metricKey, definitionMap, t)}</span>
+                  {omitted && (
+                    <span className="shrink-0 opacity-80">
+                      ({t("chart.axisLimitNotice", "Max 2 units per chart")})
+                    </span>
+                  )}
+                  <button
+                    type="button"
+                    title={t("chart.removeMetric", "Remove metric")}
+                    aria-label={t("chart.removeMetric", "Remove metric")}
+                    onClick={() => removeMetric(chart.id, metricKey)}
+                    className="rounded-sm text-current opacity-70 hover:opacity-100"
+                  >
+                    <X className="size-3" />
+                  </button>
+                </span>
+              );
+            })}
+          </>
+        )}
+        {built.series.length === 0 &&
+          chart.metrics.map((metricKey, index) => (
+            <span
+              key={metricKey}
+              className="inline-flex max-w-full items-center gap-1 rounded-md bg-accent-3 px-2 py-1 text-xs"
+            >
+              <span
+                className="size-2 shrink-0 rounded-[2px]"
+                style={{ backgroundColor: metricSeriesColor(index) }}
+              />
+              <span className="truncate">{resolveMetricLabel(metricKey, definitionMap, t)}</span>
+              <button
+                type="button"
+                title={t("chart.removeMetric", "Remove metric")}
+                aria-label={t("chart.removeMetric", "Remove metric")}
+                onClick={() => removeMetric(chart.id, metricKey)}
+                className="rounded-sm text-muted-foreground hover:text-accent-12"
+              >
+                <X className="size-3" />
+              </button>
+            </span>
+          ))}
         <Select.Root value="" onValueChange={(value) => addMetric(chart.id, value)}>
           <Select.Trigger
             placeholder="+"

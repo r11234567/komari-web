@@ -13,6 +13,7 @@ import type { NodeBasicInfo } from "@/contexts/NodeListContext";
 import type { LiveData } from "../types/LiveData";
 import { NodeGrid } from "./Node";
 const NodeTable = React.lazy(() => import("./NodeTable"));
+import { isEditableKeyboardTarget } from "@/utils/keyboardTarget";
 import { isRegionMatch } from "@/utils/regionHelper";
 import "./NodeDisplay.css";
 
@@ -54,13 +55,26 @@ const NodeDisplay: React.FC<NodeDisplayProps> = ({ nodes, liveData }) => {
   // 键盘快捷键支持
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      // 按 "/" 键聚焦搜索框
-      if (e.key === "/" && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      // 按 "/" 键聚焦搜索框（忽略输入框/可编辑区域内输入）
+      if (
+        e.key === "/"
+        && !e.defaultPrevented
+        && !e.isComposing
+        && !e.ctrlKey
+        && !e.metaKey
+        && !e.altKey
+        && !isEditableKeyboardTarget(e.target)
+      ) {
         e.preventDefault();
         searchRef.current?.focus();
       }
-      // 按 Escape 键清空搜索
-      if (e.key === "Escape" && searchTerm) {
+      // 按 Escape 键清空搜索（避免干扰其他输入框或弹窗的 Escape）
+      if (
+        e.key === "Escape"
+        && !e.defaultPrevented
+        && searchTerm
+        && (document.activeElement === searchRef.current || !isEditableKeyboardTarget(e.target))
+      ) {
         setSearchTerm("");
         searchRef.current?.blur();
       }

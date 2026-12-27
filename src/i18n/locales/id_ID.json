@@ -428,6 +428,7 @@
     "recentDays_other": "{{count}} hari terakhir",
     "recentWeek": "1 minggu terakhir",
     "removeMetric": "Hapus metrik",
+    "axisLimitNotice": "Maks. 2 satuan per grafik",
     "sampling": {
       "first": "Pertama",
       "last": "Terakhir",

@@ -576,7 +576,7 @@ const FileEditorDialog = ({
                   </div>
                 )}
                 {activeDocument && activeDocument.kind === "text" && rangePath === activeDocument.path && (
-                  <FileRangeViewer key={activeDocument.path} uuid={uuid} path={activeDocument.path} />
+                  <FileRangeViewer key={`${uuid}:${activeDocument.path}`} uuid={uuid} path={activeDocument.path} />
                 )}
                 {activeDocument && !activeDocument.loading && activeDocument.kind === "text" && rangePath !== activeDocument.path && (
                   <FileMonacoEditor activeDocument={activeDocument} uuid={uuid}

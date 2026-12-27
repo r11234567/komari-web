@@ -19,6 +19,7 @@ import GeneralConnectivitySettings from "./reverse-proxy";
 export default function GeneralSettings() {
   const { t } = useTranslation();
   const { settings, loading, error } = useSettings();
+  const [geoipTestIp, setGeoipTestIp] = React.useState("");
   const [geoip_testResult, setGeoipTestResult] = React.useState<string | null>(
     null
   );
@@ -60,15 +61,21 @@ export default function GeneralSettings() {
       <SettingCardButton
         title={t("settings.geoip.update_title")}
         onClick={async () => {
-          const result = await fetch("/api/admin/update/mmdb", {
-            method: "POST",
-          });
-          const data = await result.json();
-          if (data.status === "success") {
-            toast.success(t("settings.geoip.update_success"));
-          } else {
+          try {
+            const result = await fetch("/api/admin/update/mmdb", {
+              method: "POST",
+            });
+            const data = await result.json().catch(() => null);
+            if (result.ok && data?.status === "success") {
+              toast.success(t("settings.geoip.update_success"));
+            } else {
+              toast.error(
+                data?.message || (result.ok ? t("settings.geoip.update_error") : `HTTP ${result.status}`)
+              );
+            }
+          } catch (err) {
             toast.error(
-              data.message || t("settings.geoip.update_error")
+              err instanceof Error ? err.message : t("settings.geoip.update_error")
             );
           }
         }}
@@ -81,21 +88,34 @@ export default function GeneralSettings() {
         description={t("settings.geoip.test_description")}
       >
         <Flex className="w-full gap-2" direction="column">
-          <TextField.Root placeholder="1.1.1.1 or 2606:4700:4700::1111"></TextField.Root>
+          <TextField.Root
+            value={geoipTestIp}
+            onChange={(e) => setGeoipTestIp(e.target.value)}
+            placeholder="1.1.1.1 or 2606:4700:4700::1111"
+          />
           <div>
             <Button
               variant="solid"
               onClick={async () => {
-                const ip = (
-                  document.querySelector(
-                    "input[placeholder]"
-                  ) as HTMLInputElement
-                ).value;
-                const result = await fetch(`/api/admin/test/geoip?ip=${ip}`);
-                const data = await result.json();
-                setGeoipTestResult(
-                  JSON.stringify(data.data, null, 2) || t("common.no_results")
-                );
+                try {
+                  const result = await fetch(
+                    `/api/admin/test/geoip?ip=${encodeURIComponent(geoipTestIp.trim())}`
+                  );
+                  const data = await result.json().catch(() => null);
+                  if (!result.ok || data?.status === "error") {
+                    setGeoipTestResult(null);
+                    toast.error(data?.message || `HTTP ${result.status}`);
+                    return;
+                  }
+                  setGeoipTestResult(
+                    data?.data !== undefined
+                      ? JSON.stringify(data.data, null, 2)
+                      : t("common.no_results")
+                  );
+                } catch (err) {
+                  setGeoipTestResult(null);
+                  toast.error(err instanceof Error ? err.message : t("common.error"));
+                }
               }}
             >
               {t("settings.geoip.test_button")}

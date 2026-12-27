@@ -82,6 +82,7 @@ export type ChartAxis = {
 
 export type PreparedChartData = BuiltChartData & {
   axes: ChartAxis[];
+  omittedSeries: RenderSeries[];
 };
 
 export type TimeView = {

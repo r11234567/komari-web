@@ -10,7 +10,6 @@ import {
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { FileEditConflict, useRemoteFileService } from "./useRemoteFileService";
-import { normalizeRemotePath } from "./fileManagerApi";
 import {
     decodeRemoteTextBytes,
     detectRemoteTextEncoding,
@@ -19,14 +18,17 @@ import {
     previewKindForFile, remoteBasename, resolveSymlinkTargetPath, type RemoteFileInfo,
     type RemoteTextEncoding
 } from "./fileManagerApi";
+import {
+  matchesRemovedRemotePath,
+  prunePendingCloseOnRemove,
+  remapPendingCloseOnRename,
+  remapRenamedRemotePath,
+  type EditorPendingClose,
+} from "./fileEditorRenameState";
 import { monaco } from "./monacoSetup";
 
 
-type PendingClose =
-  | { kind: "dialog" }
-  | { kind: "tab"; path: string }
-  | { kind: "tabs"; paths: string[] }
-  | null;
+type PendingClose = EditorPendingClose;
 
 
 export function useFileEditorDocuments({
@@ -53,6 +55,7 @@ export function useFileEditorDocuments({
   const documentsRef = useRef<EditorDocument[]>([]);
   const activePathRef = useRef<string | null>(null);
   const openingPathsRef = useRef<Set<string>>(new Set());
+  const activeSavesRef = useRef<Map<symbol, string>>(new Map());
   const savingPathsRef = useRef<Set<string>>(new Set());
   const openedInitialRef = useRef("");
   const openChangeRef = useRef(onOpenChange);
@@ -219,14 +222,17 @@ export function useFileEditorDocuments({
       }
       const contentToSave = document.content;
       if (!document.sourceBytes || document.conflict) return false;
-      savingPathsRef.current.add(path);
-      setSavingPaths((current) => new Set(current).add(path));
+      const saveToken = Symbol("save");
+      activeSavesRef.current.set(saveToken, path);
+      savingPathsRef.current = new Set(activeSavesRef.current.values());
+      setSavingPaths(new Set(savingPathsRef.current));
       try {
         const encodedBytes = await encodeRemoteTextBytes(contentToSave, targetEncoding);
         await fileService.saveEdit(path, document.sourceBytes, encodedBytes);
+        const currentPath = activeSavesRef.current.get(saveToken) ?? path;
         setDocuments((current) =>
           current.map((item) =>
-            item.path === path
+            item.path === currentPath
               ? {
                   ...item,
                   encoding: targetEncoding,
@@ -241,20 +247,18 @@ export function useFileEditorDocuments({
         toast.success(t("file_manager.editor.saved", "File saved"));
         return true;
       } catch (error) {
+        const currentPath = activeSavesRef.current.get(saveToken) ?? path;
         if (error instanceof FileEditConflict) {
-          setDocuments((current) => current.map((item) => item.path === path ? { ...item, conflict: true } : item));
+          setDocuments((current) => current.map((item) => item.path === currentPath ? { ...item, conflict: true } : item));
           toast.error(t("file_manager.editor.edit_conflict"));
           return false;
         }
         toast.error(error instanceof Error ? error.message : t("file_manager.save_failed", "Failed to save file"));
         return false;
       } finally {
-        savingPathsRef.current.delete(path);
-        setSavingPaths((current) => {
-          const next = new Set(current);
-          next.delete(path);
-          return next;
-        });
+        activeSavesRef.current.delete(saveToken);
+        savingPathsRef.current = new Set(activeSavesRef.current.values());
+        setSavingPaths(new Set(savingPathsRef.current));
       }
     },
     [fileService, onSaved, t],
@@ -324,20 +328,25 @@ export function useFileEditorDocuments({
   );
 
   const handleFileRenamed = useCallback((source: string, destination: string) => {
-    const normalizedSource = normalizeRemotePath(source);
-    const sourcePrefix = normalizedSource.endsWith("/") ? normalizedSource : `${normalizedSource}/`;
     const affectedPaths = documentsRef.current
-      .filter((document) => {
-        const normalizedPath = normalizeRemotePath(document.path);
-        return normalizedPath === normalizedSource || normalizedPath.startsWith(sourcePrefix);
-      })
+      .filter((document) => remapRenamedRemotePath(document.path, source, destination) !== document.path)
       .map((document) => document.path);
+    let savesChanged = false;
+    for (const [token, savingPath] of activeSavesRef.current.entries()) {
+      const nextSavingPath = remapRenamedRemotePath(savingPath, source, destination);
+      if (nextSavingPath !== savingPath) {
+        activeSavesRef.current.set(token, nextSavingPath);
+        savesChanged = true;
+      }
+    }
+    if (savesChanged) {
+      savingPathsRef.current = new Set(activeSavesRef.current.values());
+      setSavingPaths(new Set(savingPathsRef.current));
+    }
     setDocuments((current) =>
       current.map((document) => {
-        const normalizedPath = normalizeRemotePath(document.path);
-        if (normalizedPath === normalizedSource || normalizedPath.startsWith(sourcePrefix)) {
-          const suffix = normalizedPath.slice(normalizedSource.length);
-          const nextPath = normalizeRemotePath(`${destination}${suffix}`);
+        const nextPath = remapRenamedRemotePath(document.path, source, destination);
+        if (nextPath !== document.path) {
           return { ...document, path: nextPath, name: remoteBasename(nextPath) };
         }
         return document;
@@ -345,32 +354,35 @@ export function useFileEditorDocuments({
     );
     const active = activePathRef.current;
     if (active) {
-      const normalizedActive = normalizeRemotePath(active);
-      if (normalizedActive === normalizedSource || normalizedActive.startsWith(sourcePrefix)) {
-        const suffix = normalizedActive.slice(normalizedSource.length);
-        setActivePath(normalizeRemotePath(`${destination}${suffix}`));
+      const nextActive = remapRenamedRemotePath(active, source, destination);
+      if (nextActive !== active) {
+        setActivePath(nextActive);
       }
     }
+    setPendingClose((current) => remapPendingCloseOnRename(current, source, destination));
+    setRangePath((current) => current ? remapRenamedRemotePath(current, source, destination) : current);
+    setReloadEditPath((current) => current ? remapRenamedRemotePath(current, source, destination) : current);
     if (affectedPaths.length > 0) {
       window.setTimeout(() => disposeDocumentModels(affectedPaths), 0);
     }
   }, [disposeDocumentModels]);
 
   const handleFilesRemoved = useCallback((paths: string[]) => {
-    const normalizedPaths = paths.map(normalizeRemotePath);
-    const pathSet = new Set(normalizedPaths);
-    const prefixes = normalizedPaths.map((path) => (path.endsWith("/") ? path : `${path}/`));
     const current = documentsRef.current;
-    const next = current.filter((document) => {
-      const normalizedPath = normalizeRemotePath(document.path);
-      return !pathSet.has(normalizedPath) && !prefixes.some((prefix) => normalizedPath.startsWith(prefix));
-    });
+    const next = current.filter((document) => !matchesRemovedRemotePath(document.path, paths));
     setDocuments(next);
     const active = activePathRef.current;
     if (active && !next.some((document) => document.path === active)) {
       const removedIndex = current.findIndex((document) => document.path === active);
       setActivePath(next[Math.min(Math.max(removedIndex, 0), next.length - 1)]?.path ?? null);
     }
+    setPendingClose((currentPending) => prunePendingCloseOnRemove(currentPending, paths));
+    setRangePath((currentRange) =>
+      currentRange && matchesRemovedRemotePath(currentRange, paths) ? undefined : currentRange,
+    );
+    setReloadEditPath((currentReload) =>
+      currentReload && matchesRemovedRemotePath(currentReload, paths) ? undefined : currentReload,
+    );
     window.setTimeout(() => disposeDocumentModels(paths), 0);
   }, [disposeDocumentModels]);
 

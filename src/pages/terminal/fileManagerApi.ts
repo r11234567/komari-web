@@ -160,6 +160,78 @@ export const remoteDirname = (value: string) => {
   return /^[A-Za-z]:$/.test(parent) ? `${parent}/` : parent;
 };
 
+export const isWindowsRemotePath = (value: string) =>
+  /^[A-Za-z]:(?:\/|$)/.test(normalizeRemotePath(value));
+
+const normalizePathForCompare = (value: string) => {
+  const normalized = normalizeRemotePath(value);
+  return normalized.length > 1 ? normalized.replace(/\/+$/, "") : normalized;
+};
+
+export const remotePathsEqual = (left: string, right: string) => {
+  const a = normalizePathForCompare(left);
+  const b = normalizePathForCompare(right);
+  if (isWindowsRemotePath(a) && isWindowsRemotePath(b)) {
+    return a.toLowerCase() === b.toLowerCase();
+  }
+  return a === b;
+};
+
+export const isWithinRemoteDirectory = (path: string, directory: string) => {
+  const target = normalizePathForCompare(path);
+  const dir = normalizePathForCompare(directory);
+  if (remotePathsEqual(target, dir)) return false;
+  const prefix = dir === "/" ? "/" : `${dir}/`;
+  if (isWindowsRemotePath(target) && isWindowsRemotePath(dir)) {
+    return target.toLowerCase().startsWith(prefix.toLowerCase());
+  }
+  return target.startsWith(prefix);
+};
+
+export const isInvalidMoveDestination = (source: string, destination: string) =>
+  remotePathsEqual(source, destination) || isWithinRemoteDirectory(destination, source);
+
+/**
+ * Determine the effective chunk size that triggered a 413/transport downgrade.
+ * For a single-chunk file above 1 MiB, keep itemSize for a fast single-step
+ * reduction; for a trailing chunk <= 1 MiB on a multi-chunk file, downgrade
+ * from the logical chunk size instead of aborting adaptive resizing.
+ */
+export const resolveFailedTransferChunkSize = (
+  logicalChunkSize: number,
+  itemSize: number,
+  fileSize: number,
+) => {
+  if (itemSize > MIN_TRANSFER_CHUNK_SIZE) {
+    return itemSize;
+  }
+  if (fileSize > MIN_TRANSFER_CHUNK_SIZE) {
+    return logicalChunkSize;
+  }
+  return itemSize;
+};
+
+/** Choose a 1 MiB-aligned midpoint below a rejected request size. */
+export const nextReducedTransferChunkSize = (failedSize: number, upperBound: number) => {
+  if (!Number.isFinite(failedSize) || failedSize <= MIN_TRANSFER_CHUNK_SIZE) {
+    return null;
+  }
+  const high = Math.min(
+    failedSize,
+    Number.isFinite(upperBound) && upperBound > 0 ? upperBound : failedSize,
+  );
+  if (high <= MIN_TRANSFER_CHUNK_SIZE) {
+    return MIN_TRANSFER_CHUNK_SIZE;
+  }
+  let candidate = MIN_TRANSFER_CHUNK_SIZE + Math.floor((high - MIN_TRANSFER_CHUNK_SIZE) / 2);
+  candidate = Math.floor(candidate / MIN_TRANSFER_CHUNK_SIZE) * MIN_TRANSFER_CHUNK_SIZE;
+  candidate = Math.max(MIN_TRANSFER_CHUNK_SIZE, candidate);
+  if (candidate >= failedSize) {
+    candidate = Math.max(MIN_TRANSFER_CHUNK_SIZE, failedSize - 1);
+  }
+  return candidate < failedSize ? candidate : null;
+};
+
 export const joinRemotePath = (directory: string, name: string) => {
   const base = normalizeRemotePath(directory);
   const separator = base.endsWith("/") ? "" : "/";

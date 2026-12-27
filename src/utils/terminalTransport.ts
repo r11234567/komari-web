@@ -105,9 +105,15 @@ export function createTerminalEventAcknowledger(options: {
   signal: AbortSignal;
   acknowledge: (sequence: bigint) => Promise<unknown>;
   onError: (error: unknown) => void;
+  shouldRetry?: (error: unknown) => boolean;
+  maxConsecutiveFailures?: number;
+  retryDelayMs?: (attempt: number) => number;
 }) {
+  const maxFailures = Math.max(1, options.maxConsecutiveFailures ?? 3);
+  const retryDelay = options.retryDelayMs ?? ((attempt: number) => Math.min(2_000, 250 * 2 ** (attempt - 1)));
   let latest = 0n;
   let accepted = 0n;
+  let consecutiveFailures = 0;
   let sending = false;
   let closed = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -117,24 +123,33 @@ export function createTerminalEventAcknowledger(options: {
     timer = undefined;
     options.signal.removeEventListener("abort", dispose);
   };
-  const schedule = () => {
+  const schedule = (delayMs = 50) => {
     if (closed || sending || timer !== undefined || latest <= accepted) return;
-    timer = setTimeout(() => void flush(), 50);
+    timer = setTimeout(() => void flush(), delayMs);
   };
   const flush = async () => {
     timer = undefined;
     if (closed || options.signal.aborted) return;
     sending = true;
     const sequence = latest;
+    let nextDelay = 50;
     try {
       await options.acknowledge(sequence);
       accepted = sequence;
+      consecutiveFailures = 0;
     } catch (error) {
-      dispose();
-      if (!options.signal.aborted) options.onError(error);
+      if (closed || options.signal.aborted) return;
+      if (options.shouldRetry?.(error) && consecutiveFailures + 1 < maxFailures) {
+        consecutiveFailures += 1;
+        nextDelay = retryDelay(consecutiveFailures);
+      } else {
+        dispose();
+        options.onError(error);
+        return;
+      }
     } finally {
       sending = false;
-      schedule();
+      schedule(nextDelay);
     }
   };
   options.signal.addEventListener("abort", dispose, { once: true });

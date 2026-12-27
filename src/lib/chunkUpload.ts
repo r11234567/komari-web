@@ -1,6 +1,50 @@
 export const CHUNK_SIZE = 5 * 1024 * 1024;
+export const CHUNK_RETRY_BASE_DELAY_MS = 500;
+export const CHUNK_RETRY_MAX_DELAY_MS = 4_000;
 const WORKER_COUNT = 2;
 const MAX_ATTEMPTS = 4;
+
+export class ChunkUploadHttpError extends Error {
+  readonly status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = "ChunkUploadHttpError";
+    this.status = status;
+  }
+}
+
+export function isRetryableChunkUploadError(error: unknown): boolean {
+  if (error instanceof DOMException && error.name === "AbortError") {
+    return false;
+  }
+  if (error instanceof ChunkUploadHttpError) {
+    return error.status === 408
+      || error.status === 425
+      || error.status === 429
+      || error.status >= 500;
+  }
+  return true;
+}
+
+function waitForRetry(delayMs: number, signal: AbortSignal): Promise<void> {
+  if (delayMs <= 0) return Promise.resolve();
+  return new Promise((resolve, reject) => {
+    if (signal.aborted) {
+      reject(new DOMException("Upload cancelled", "AbortError"));
+      return;
+    }
+    const timer = setTimeout(() => {
+      signal.removeEventListener("abort", onAbort);
+      resolve();
+    }, delayMs);
+    function onAbort() {
+      clearTimeout(timer);
+      reject(new DOMException("Upload cancelled", "AbortError"));
+    }
+    signal.addEventListener("abort", onAbort, { once: true });
+  });
+}
 
 export type UploadPurpose = "backup" | "plugin" | "theme";
 
@@ -29,7 +73,11 @@ export type ChunkUploadTask = {
   cancel(): void;
 };
 
-export function createChunkUploadTask(basePath: string): ChunkUploadTask {
+export function createChunkUploadTask(
+  basePath: string,
+  options: { retryDelayMs?: number } = {},
+): ChunkUploadTask {
+  const retryBaseMs = options.retryDelayMs ?? CHUNK_RETRY_BASE_DELAY_MS;
   const controller = new AbortController();
   const activeXhrs = new Set<XMLHttpRequest>();
   let uploadID = "";
@@ -116,9 +164,9 @@ export function createChunkUploadTask(basePath: string): ChunkUploadTask {
           body: JSON.stringify({ purpose, size: file.size, filename: file.name }),
           signal: AbortSignal.any([controller.signal, AbortSignal.timeout(120_000)]),
         });
-        const initPayload = (await initResponse.json()) as InitResponse;
-        if (!initResponse.ok || initPayload.status !== "success") {
-          throw new Error(initPayload.message || `HTTP ${initResponse.status}`);
+        const initPayload = (await initResponse.json().catch(() => null)) as InitResponse | null;
+        if (!initResponse.ok || initPayload?.status !== "success") {
+          throw new ChunkUploadHttpError(initPayload?.message || `HTTP ${initResponse.status}`, initResponse.status);
         }
         const id = initPayload.data?.upload_id;
         const chunkSize = initPayload.data?.chunk_size;
@@ -153,7 +201,11 @@ export function createChunkUploadTask(basePath: string): ChunkUploadTask {
               updateProgress();
               return;
             } catch (error) {
-              if (cancelled || attempt === MAX_ATTEMPTS - 1) throw error;
+              if (cancelled || attempt === MAX_ATTEMPTS - 1 || !isRetryableChunkUploadError(error)) {
+                throw error;
+              }
+              const delay = Math.min(CHUNK_RETRY_MAX_DELAY_MS, retryBaseMs * 2 ** attempt);
+              await waitForRetry(delay, controller.signal);
             }
           }
         };
@@ -177,9 +229,9 @@ export function createChunkUploadTask(basePath: string): ChunkUploadTask {
           body: JSON.stringify({ upload_id: uploadID }),
           signal: AbortSignal.any([controller.signal, AbortSignal.timeout(120_000)]),
         });
-        const mergePayload = (await mergeResponse.json()) as MergeResponse<T>;
-        if (!mergeResponse.ok || mergePayload.status !== "success") {
-          throw new Error(mergePayload.message || `HTTP ${mergeResponse.status}`);
+        const mergePayload = (await mergeResponse.json().catch(() => null)) as MergeResponse<T> | null;
+        if (!mergeResponse.ok || mergePayload?.status !== "success") {
+          throw new ChunkUploadHttpError(mergePayload?.message || `HTTP ${mergeResponse.status}`, mergeResponse.status);
         }
         uploadID = "";
         onProgress(100);
@@ -195,9 +247,9 @@ export function createChunkUploadTask(basePath: string): ChunkUploadTask {
 function responseError(body: string, status: number) {
   try {
     const payload = JSON.parse(body) as { message?: unknown };
-    if (typeof payload.message === "string") return new Error(payload.message);
+    if (typeof payload.message === "string") return new ChunkUploadHttpError(payload.message, status);
   } catch {
     // Keep the HTTP status message when the response is not JSON.
   }
-  return new Error(`chunk upload failed: ${status}`);
+  return new ChunkUploadHttpError(`chunk upload failed: ${status}`, status);
 }

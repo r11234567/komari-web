@@ -11,10 +11,22 @@ export default function FileRangeViewer({ uuid, path }: { uuid: string; path: st
   const [reload, setReload] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const targetKey = `${uuid}\0${path}`;
+  const [loadedTarget, setLoadedTarget] = useState(targetKey);
   const version = useRef("");
   const output = useRef<HTMLPreElement>(null);
 
   useEffect(() => {
+    if (loadedTarget !== targetKey) {
+      version.current = "";
+      setPage(undefined);
+      setOffset(0);
+      setFollowing(false);
+      setError("");
+      setLoading(true);
+      setLoadedTarget(targetKey);
+      return;
+    }
     const controller = new AbortController();
     let timer: number | undefined;
     setLoading(true);
@@ -46,7 +58,7 @@ export default function FileRangeViewer({ uuid, path }: { uuid: string; path: st
       controller.abort();
       window.clearTimeout(timer);
     };
-  }, [uuid, path, offset, following, reload, t]);
+  }, [uuid, path, targetKey, loadedTarget, offset, following, reload, t]);
 
   useEffect(() => {
     if (following && output.current) output.current.scrollTop = output.current.scrollHeight;

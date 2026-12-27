@@ -34,19 +34,24 @@ export const LoadAlertProvider: React.FC<{ children: React.ReactNode }> = ({
   children,
 }) => {
   const [loadAlerts, setLoadAlerts] = React.useState<LoadAlert[] | null>(null);
-  const [isLoading, setIsLoading] = React.useState<boolean>(false);
+  const [isLoading, setIsLoading] = React.useState<boolean>(true);
   const [error, setError] = React.useState<string | null>(null);
+  const mountedRef = React.useRef(true);
+  const requestIdRef = React.useRef(0);
 
-  const refresh = () => {
+  const refresh = React.useCallback(() => {
+    const requestId = ++requestIdRef.current;
     setError(null);
     fetch("/api/admin/notification/load")
-      .then((response) => {
+      .then(async (response) => {
+        const resp = (await response.json().catch(() => null)) as Response | null;
         if (!response.ok) {
-          throw new Error("Failed to fetch notification tasks");
+          throw new Error(resp?.message || "Failed to fetch notification tasks");
         }
-        return response.json();
+        return resp;
       })
-      .then((resp: Response) => {
+      .then((resp) => {
+        if (!mountedRef.current || requestIdRef.current !== requestId) return;
         if (resp && Array.isArray(resp.data)) {
           setLoadAlerts(resp.data);
         } else {
@@ -54,19 +59,25 @@ export const LoadAlertProvider: React.FC<{ children: React.ReactNode }> = ({
         }
       })
       .catch((err) => {
-        setError(err.message || "An error occurred while fetching load alerts");
+        if (mountedRef.current && requestIdRef.current === requestId) {
+          setError(err.message || "An error occurred while fetching load alerts");
+        }
       })
       .finally(() => {
-        setIsLoading(false);
+        if (mountedRef.current && requestIdRef.current === requestId) {
+          setIsLoading(false);
+        }
       });
-  };
+  }, []);
 
   React.useEffect(() => {
+    mountedRef.current = true;
     setIsLoading(true);
-
     refresh();
-    setIsLoading(false);
-  }, []);
+    return () => {
+      mountedRef.current = false;
+    };
+  }, [refresh]);
 
   return (
     <LoadAlertContext.Provider value={{ loadAlerts, isLoading, error, refresh }}>

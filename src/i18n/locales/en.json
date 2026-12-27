@@ -596,6 +596,7 @@
     "recentDays_other": "Last {{count}} days",
     "recentWeek": "Last 1 week",
     "removeMetric": "Remove metric",
+    "axisLimitNotice": "Max 2 units per chart",
     "sampling": {
       "first": "First",
       "last": "Last",
