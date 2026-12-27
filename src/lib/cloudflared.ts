@@ -17,11 +17,16 @@ export interface CloudflaredStatus {
 export const CLOUDFLARED_STOP_CONFIRM_TEXT = "STOP CLOUDFLARED";
 
 async function parseResponse<T>(response: Response): Promise<T> {
-  const data = await response.json();
-  if (!response.ok || data.status === "error") {
-    throw new Error(data.message || `HTTP ${response.status}`);
+  const data = await response.json().catch(() => null);
+  if (!data || typeof data !== "object" || Array.isArray(data)) {
+    throw new Error(`HTTP ${response.status}`);
   }
-  return data.data as T;
+  const envelope = data as { status?: unknown; message?: unknown; data?: unknown };
+  if (!response.ok || envelope.status === "error" || envelope.data === undefined) {
+    const message = typeof envelope.message === "string" && envelope.message ? envelope.message : `HTTP ${response.status}`;
+    throw new Error(message);
+  }
+  return envelope.data as T;
 }
 
 export async function getCloudflaredStatus(): Promise<CloudflaredStatus> {

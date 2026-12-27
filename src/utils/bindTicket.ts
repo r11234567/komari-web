@@ -6,8 +6,11 @@ export async function getBindAuthorizationExpiry(signal: AbortSignal): Promise<n
   });
   if (response.status === 401) return null;
   if (!response.ok) throw new Error("Failed to read bind authorization");
-  const { data } = await response.json();
-  const remaining = data?.expires_in;
+  const payload = await response.json().catch(() => null);
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+    throw new Error("Failed to read bind authorization");
+  }
+  const remaining = (payload as { data?: { expires_in?: unknown } }).data?.expires_in;
   if (typeof remaining !== "number" || !Number.isFinite(remaining) || remaining <= 0) {
     return null;
   }
@@ -15,7 +18,11 @@ export async function getBindAuthorizationExpiry(signal: AbortSignal): Promise<n
 }
 
 export function formatTicketTime(seconds: number): string {
-  const mins = Math.floor(seconds / 60);
-  const secs = seconds % 60;
-  return `${mins.toString().padStart(2, "0")}:${secs.toString().padStart(2, "0")}`;
+  if (!Number.isFinite(seconds) || seconds <= 0) {
+    return "00:00";
+  }
+  const total = Math.floor(seconds);
+  const mins = Math.floor(total / 60);
+  const secs = total % 60;
+  return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
 }

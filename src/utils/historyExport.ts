@@ -34,7 +34,8 @@ export function phaseProgress(job: ExportJob): number | undefined {
   return Math.min(100, Math.max(0, job.phase_completed / job.phase_total * 100));
 }
 export function exportPollDelay(visible: boolean, failures: number): number {
-  return Math.min(60_000, (visible ? 5_000 : 30_000) * Math.pow(2, Math.min(3, Math.max(0, failures))));
+  const safeFailures = Number.isFinite(failures) ? Math.min(3, Math.max(0, failures)) : 0;
+  return Math.min(60_000, (visible ? 5_000 : 30_000) * Math.pow(2, safeFailures));
 }
 export function exportActions(job: ExportJob): string[] {
   if (job.status === "failed") return ["retry", "cancel"];

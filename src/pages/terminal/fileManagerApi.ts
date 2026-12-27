@@ -317,9 +317,10 @@ export const resolveNegotiatedUploadChunkSize = (
       ignoredReduction: false,
     };
   }
+  const bound = Math.min(adaptiveUpperBound, requestedChunkSize);
   return {
-    chunkSize: requestedChunkSize,
-    upperBound: Math.min(adaptiveUpperBound, requestedChunkSize),
+    chunkSize: hasAdapted ? bound : requestedChunkSize,
+    upperBound: bound,
     ignoredReduction: false,
   };
 };
