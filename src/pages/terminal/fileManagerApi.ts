@@ -152,12 +152,30 @@ export const remoteBasename = (value: string) => {
 };
 
 export const remoteDirname = (value: string) => {
-  const normalized = normalizeRemotePath(value).replace(/\/$/, "");
+  const raw = normalizeRemotePath(value);
+  if (/^[A-Za-z]:\/+$/.test(raw)) {
+    return `${raw.slice(0, 2)}/`;
+  }
+  const normalized = raw.replace(/\/$/, "");
   if (normalized === "" || normalized === "/") {
     return "/";
   }
   if (/^[A-Za-z]:$/.test(normalized)) {
-    return `${normalized}/`;
+    return normalized;
+  }
+  const uncMatch = normalized.match(/^(\/\/[^/]+\/[^/]+)(?:\/(.*))?$/);
+  if (uncMatch) {
+    const shareRoot = uncMatch[1];
+    const rest = uncMatch[2];
+    if (!rest) return shareRoot;
+    const lastSlash = rest.lastIndexOf("/");
+    return lastSlash < 0 ? shareRoot : `${shareRoot}/${rest.slice(0, lastSlash)}`;
+  }
+  if (/^[A-Za-z]:(?!\/)/.test(normalized)) {
+    const drive = normalized.slice(0, 2);
+    const rest = normalized.slice(2);
+    const lastSlash = rest.lastIndexOf("/");
+    return lastSlash < 0 ? drive : `${drive}${rest.slice(0, lastSlash)}`;
   }
   const index = normalized.lastIndexOf("/");
   if (index < 0) {
@@ -279,17 +297,17 @@ export const resolveNegotiatedUploadChunkSize = (
     serverChunkSize <= MAX_TRANSFER_CHUNK_SIZE
   ) {
     if (hasAdapted) {
-      if (serverChunkSize > requestedChunkSize || serverChunkSize > adaptiveUpperBound) {
+      const bound = Math.min(adaptiveUpperBound, requestedChunkSize);
+      if (serverChunkSize > bound) {
         return {
-          chunkSize: requestedChunkSize,
-          upperBound: Math.min(adaptiveUpperBound, requestedChunkSize),
+          chunkSize: bound,
+          upperBound: bound,
           ignoredReduction: true,
         };
       }
-      const clamped = Math.min(serverChunkSize, adaptiveUpperBound);
       return {
-        chunkSize: clamped,
-        upperBound: clamped,
+        chunkSize: serverChunkSize,
+        upperBound: Math.min(bound, serverChunkSize),
         ignoredReduction: false,
       };
     }

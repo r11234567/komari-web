@@ -137,3 +137,25 @@ test("control and login RPCs bypass a busy history transport queue", async () =>
   release();
   await history;
 });
+
+test("Retry-After header is clamped to 60s and jobs that cannot run before expiry fail fast", async () => {
+  const queue = new MetricReadQueue({ maximumConcurrent: 1, maximumWaitMs: 5000 });
+  let attempts = 0;
+  const started = Date.now();
+  await assert.rejects(
+    queue.run(new AbortController().signal, async () => {
+      attempts++;
+      const error = new ConnectError("overloaded", Code.ResourceExhausted);
+      error.metadata.set("Retry-After", "86400");
+      throw error;
+    }),
+    (error) => ConnectError.from(error).code === Code.ResourceExhausted,
+  );
+  const elapsed = Date.now() - started;
+  assert.equal(attempts, 1, "must fail fast when clamped Retry-After exceeds job expiry");
+  assert.ok(elapsed < 1000, `expected fast fail, took ${elapsed}ms`);
+
+  const cooldownUntil = (queue as unknown as { cooldownUntil: number }).cooldownUntil;
+  const remainingMs = cooldownUntil - Date.now();
+  assert.ok(remainingMs > 0 && remainingMs <= 60_600, `cooldown remaining ${remainingMs}ms exceeds 60s cap`);
+});

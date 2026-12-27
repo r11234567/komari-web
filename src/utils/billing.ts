@@ -199,25 +199,29 @@ export async function billingRequest<T>(
 ): Promise<T> {
   const generation = billingCacheGeneration;
   const response = await fetch(path, { cache: "no-store", ...init });
-  let payload: APIEnvelope<T> | undefined;
+  let payload: unknown;
   try {
-    payload = (await response.json()) as APIEnvelope<T>;
+    payload = await response.json();
   } catch {
     throw new Error(`HTTP ${response.status}`);
   }
-  if (!response.ok || payload.status !== "success" || payload.data === undefined) {
-    throw new Error(payload.message || `HTTP ${response.status}`);
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+    throw new Error(`Invalid response payload (HTTP ${response.status})`);
+  }
+  const envelope = payload as APIEnvelope<T>;
+  if (!response.ok || envelope.status !== "success" || envelope.data === undefined) {
+    throw new Error(envelope.message || `HTTP ${response.status}`);
   }
   const method = String(init?.method || "GET").toUpperCase();
   if (method === "GET" && generation === billingCacheGeneration) {
     billingSnapshots.delete(path);
-    billingSnapshots.set(path, payload.data);
+    billingSnapshots.set(path, envelope.data);
     if (billingSnapshots.size > billingSnapshotLimit) {
       const oldest = billingSnapshots.keys().next().value;
       if (oldest !== undefined) billingSnapshots.delete(oldest);
     }
   }
-  return payload.data;
+  return envelope.data;
 }
 
 export async function requestBillingCached<T>(url: string): Promise<T> {
@@ -271,11 +275,20 @@ export function billingMonthKeys(year: string, month: string): string[] {
 }
 
 export function billingPeriodRange(period: string): { from: string; to: string } {
-  if (period.length === 4) return { from: `${period}-01-01`, to: `${period}-12-31` };
-  const [year, month] = period.split("-").map(Number);
-  const end = new Date(0);
-  end.setUTCFullYear(year, month, 0);
-  return { from: `${period}-01`, to: `${period}-${end.getUTCDate()}` };
+  if (/^\d{4}$/.test(period)) {
+    return { from: `${period}-01-01`, to: `${period}-12-31` };
+  }
+  const match = period.match(/^(\d{4})-(0[1-9]|1[0-2])$/);
+  if (!match) {
+    throw new RangeError(`Invalid billing period: ${period}`);
+  }
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const end = new Date(Date.UTC(year, month, 0));
+  return {
+    from: `${match[1]}-${match[2]}-01`,
+    to: `${match[1]}-${match[2]}-${String(end.getUTCDate()).padStart(2, "0")}`,
+  };
 }
 
 export function formatBillingMoney(

@@ -24,6 +24,10 @@ export const DEFAULT_STRICT_FRESH_POLICY: StrictFreshPolicy = {
   ],
   resources: [
     "rest:POST:/api/admin/2fa/disable",
+    "rest:POST:/api/admin/2fa/enable",
+    "rest:POST:/api/admin/2fa/generate",
+    "rest:POST:/api/admin/oauth2/bind",
+    "rest:POST:/api/admin/oauth2/unbind",
     "rest:POST:/api/admin/upload/backup",
     "rest:POST:/api/admin/upload/init",
     "rest:POST:/api/admin/agent-credentials/policy",

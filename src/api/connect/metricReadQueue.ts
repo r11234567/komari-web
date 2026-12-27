@@ -1,5 +1,7 @@
 import { Code, ConnectError, type Transport } from "@connectrpc/connect";
 
+const MAX_RETRY_AFTER_MS = 60_000;
+
 type ReadJob = {
   signal: AbortSignal;
   expiresAt: number;
@@ -111,11 +113,15 @@ export class MetricReadQueue {
         const header = failure.metadata.get("Retry-After");
         const seconds = header ? Number(header) : NaN;
         const indicated = Number.isFinite(seconds) ? seconds * 1000 : header ? Date.parse(header) - Date.now() : 0;
-        const minimumDelay = Math.max(2000, Number.isFinite(indicated) ? indicated : 0);
-        // Retry-After is a floor. Add independent jitter across browser tabs.
+        const clampedIndicated = Number.isFinite(indicated)
+          ? Math.min(Math.max(indicated, 0), MAX_RETRY_AFTER_MS)
+          : 0;
+        const minimumDelay = Math.max(2000, clampedIndicated);
+        // Retry-After is a floor (capped to protect the queue). Add independent jitter across browser tabs.
         const delay = minimumDelay + Math.floor(Math.random() * 500);
-        this.cooldownUntil = Math.max(this.cooldownUntil, Date.now() + delay);
-        retry = job.attempts < 2;
+        const nextAvailableAt = Math.max(this.cooldownUntil, Date.now() + delay);
+        this.cooldownUntil = nextAvailableAt;
+        retry = job.attempts < 2 && nextAvailableAt < job.expiresAt;
       }
       if (!retry) job.reject(error);
     } finally {

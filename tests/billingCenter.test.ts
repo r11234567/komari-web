@@ -5,6 +5,7 @@ import {
   billingMonthKeys,
   billingPeriodRange,
   billingQuery,
+  billingRequest,
   getBillingSnapshot,
   requestBillingCached,
   resetBillingCache,
@@ -54,4 +55,19 @@ test("a read started before a fee or void refresh cannot repopulate the cache", 
   responses[0](result(1));
   assert.deepEqual(await Promise.all([older, joined]), [1, 1]);
   assert.equal(getBillingSnapshot(url), 2);
+});
+
+test("billingRequest rejects JSON null payloads cleanly without TypeError", async (t) => {
+  t.mock.method(globalThis, "fetch", async () => Response.json(null));
+  await assert.rejects(
+    billingRequest("/api/admin/billing/overview"),
+    (error: unknown) => error instanceof Error && !(error instanceof TypeError) && /Invalid response payload/.test(error.message),
+  );
+});
+
+test("billingPeriodRange rejects malformed years and months", () => {
+  for (const invalid of ["2026-13", "2026-00", "2026-1", "26", "bad", ""]) {
+    assert.throws(() => billingPeriodRange(invalid), RangeError, `expected RangeError for ${invalid}`);
+  }
+  assert.deepEqual(billingPeriodRange("2026-09"), { from: "2026-09-01", to: "2026-09-30" });
 });
