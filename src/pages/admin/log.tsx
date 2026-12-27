@@ -7,7 +7,7 @@ import {
   TableHead,
   TableCell,
 } from "@/components/ui/table";
-import { Button, Dialog, Flex } from "@radix-ui/themes";
+import { Button, Callout, Dialog, Flex } from "@radix-ui/themes";
 import { Activity } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -23,23 +23,33 @@ const LogPage = () => {
   const [page, setPage] = React.useState<number>(1);
   const [total, setTotal] = React.useState<number>(1);
   const [limit, setLimit] = React.useState<number>(10);
+  const [reloadNonce, setReloadNonce] = React.useState<number>(0);
   const [t] = useTranslation();
   const navigate = useNavigate();
   React.useEffect(() => {
+    const controller = new AbortController();
     const fetchLogs = async () => {
       setLoading(true);
+      setError(null);
       try {
-        const data = await listAuditLogs(limit, page);
-        setLogs(data.logs);
-        setTotal(data.total);
+        const data = await listAuditLogs(limit, page, "", controller.signal);
+        if (!controller.signal.aborted) {
+          setLogs(data.logs);
+          setTotal(data.total);
+        }
       } catch (err) {
-        setError(err instanceof Error ? err.message : "Unknown error");
+        if (!controller.signal.aborted) {
+          setError(err instanceof Error ? err.message : "Unknown error");
+        }
       } finally {
-        setLoading(false);
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
       }
     };
-    fetchLogs();
-  }, [page]);
+    void fetchLogs();
+    return () => controller.abort();
+  }, [page, limit, reloadNonce]);
 
   const totalPages = Math.ceil(total / limit);
   // 计算分页页码，显示当前页及前后1页，两端省略号
@@ -74,7 +84,16 @@ const LogPage = () => {
     return <Loading />;
   }
   if (error) {
-    return <div>Error: {error}</div>;
+    return (
+      <div className="km-page-admin-log p-4 space-y-3">
+        <Callout.Root color="red" role="alert">
+          <Callout.Text>Error: {error}</Callout.Text>
+        </Callout.Root>
+        <Button variant="soft" onClick={() => setReloadNonce((n) => n + 1)}>
+          {t("common.refresh", "Refresh")}
+        </Button>
+      </div>
+    );
   }
 
   return (
@@ -89,7 +108,10 @@ const LogPage = () => {
           Limit
           <NumberPicker
             defaultValue={limit}
-            onChange={setLimit}
+            onChange={(value) => {
+              setLimit(value);
+              setPage(1);
+            }}
             min={1}
             max={100}
           />

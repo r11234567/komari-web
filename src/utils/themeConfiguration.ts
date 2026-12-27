@@ -72,6 +72,15 @@ export const canActivateTheme = (
   isSplitPanelMode(settings) ||
   settings?.shared_origin_themes_enabled === true;
 
+export const resolveActiveThemeShort = (
+  configuredTheme: string | undefined,
+  settings?: Parameters<typeof isSplitPanelMode>[0],
+): string => {
+  const candidate = (configuredTheme ?? "").trim();
+  if (!candidate) return "default";
+  return canActivateTheme(candidate, settings) ? candidate : "default";
+};
+
 export const resolvePublicSiteOrigin = (
   settings?: {
     public_origin?: unknown;

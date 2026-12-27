@@ -1,4 +1,5 @@
 import { startForegroundPolling } from "@/utils/foregroundPolling";
+import { runReturnRouteBatchCreate } from "@/utils/returnRouteBatch";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import AdminPageTitle from "@/components/admin/AdminPageTitle";
 import AdminActiveFilter from "@/components/admin/AdminActiveFilter";
@@ -483,21 +484,30 @@ function RouteTaskDialog({
         await request("/edit", toTaskPayload(form));
         toast.success(t("return_route.task_updated"));
       } else {
-        let dispatched = 0;
-        for (const client of clients) {
-          const result = await request(
-            "/add",
-            toTaskPayload({ ...form, client }),
+        const batch = await runReturnRouteBatchCreate(clients, (client) =>
+          request("/add", toTaskPayload({ ...form, client })),
+        );
+        if (batch.failed.length > 0) {
+          if (batch.succeeded.length > 0) {
+            onSaved();
+          }
+          setSelectedClients(batch.failed.map((item) => item.client));
+          const firstError = batch.failed[0].error;
+          const message = firstError instanceof Error ? firstError.message : "";
+          toast.error(
+            message.includes("name, client, target and expected_line are required")
+              ? t("return_route.task_required")
+              : message || t("return_route.save_failed"),
           );
-          if (result?.dispatched) dispatched += 1;
+          return;
         }
-        if (dispatched === clients.length) {
+        if (batch.dispatched === clients.length) {
           toast.success(
             t("return_route.created_dispatched", { count: clients.length }),
           );
-        } else if (dispatched > 0) {
+        } else if (batch.dispatched > 0) {
           toast.success(
-            t("return_route.created_partial", { count: clients.length, dispatched }),
+            t("return_route.created_partial", { count: clients.length, dispatched: batch.dispatched }),
           );
         } else {
           toast.success(

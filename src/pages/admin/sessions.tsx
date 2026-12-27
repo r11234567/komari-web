@@ -9,7 +9,7 @@ import {
   TableCell,
 } from "@/components/ui/table";
 import { useTranslation } from "react-i18next";
-import { Dialog, Flex, Button } from "@radix-ui/themes";
+import { Dialog, Flex, Button, Callout } from "@radix-ui/themes";
 import { UserAgentHelper } from "@/utils/UserAgentHelper";
 import Loading from "@/components/loading";
 import SensitiveActionDialog, { type SensitiveAction } from "@/components/SensitiveActionDialog";
@@ -23,17 +23,43 @@ type Resp = AdminSessionList;
 export default function Sessions() {
   const [t] = useTranslation();
   const [sessions, setSessions] = React.useState<Resp | null>(null);
+  const [loading, setLoading] = React.useState(true);
+  const [error, setError] = React.useState<string | null>(null);
   const [sensitiveAction, setSensitiveAction] = React.useState<SensitiveAction | null>(null);
-  React.useEffect(() => {
-    listAdminSessions()
+  const fetchAbortRef = React.useRef<AbortController | null>(null);
+
+  const fetchSessions = React.useCallback(() => {
+    fetchAbortRef.current?.abort();
+    const controller = new AbortController();
+    fetchAbortRef.current = controller;
+    setLoading(true);
+    setError(null);
+    listAdminSessions(controller.signal)
       .then((data) => {
-        setSessions(data);
+        if (!controller.signal.aborted) {
+          setSessions(data);
+        }
       })
-      .catch((error) => {
-        console.error("Error fetching sessions:", error);
-        toast.error(error.message);
+      .catch((err) => {
+        if (controller.signal.aborted) return;
+        console.error("Error fetching sessions:", err);
+        const message = err instanceof Error ? err.message : String(err);
+        setError(message);
+        toast.error(message);
+      })
+      .finally(() => {
+        if (fetchAbortRef.current === controller) {
+          setLoading(false);
+        }
       });
   }, []);
+
+  React.useEffect(() => {
+    fetchSessions();
+    return () => {
+      fetchAbortRef.current?.abort();
+    };
+  }, [fetchSessions]);
 
   function deleteSession(sessionId: string) {
     const isCurrent = sessionId === sessions?.current;
@@ -66,8 +92,21 @@ export default function Sessions() {
     });
   }
 
-  if (!sessions) {
+  if (loading && !sessions) {
     return <Loading />;
+  }
+  if (!sessions) {
+    return (
+      <div className="km-page-admin-sessions p-4 space-y-3">
+        <h1 className="text-2xl font-semibold">{t("sessions.title")}</h1>
+        <Callout.Root color="red" role="alert">
+          <Callout.Text>{error || t("common.unknownError")}</Callout.Text>
+        </Callout.Root>
+        <Button variant="soft" onClick={fetchSessions}>
+          {t("common.refresh", "Refresh")}
+        </Button>
+      </div>
+    );
   }
 
   return (

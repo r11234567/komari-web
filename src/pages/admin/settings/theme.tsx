@@ -41,10 +41,10 @@ import { createChunkUploadTask, type ChunkUploadTask } from "@/lib/chunkUpload";
 import {
   adminThemeManifestPath,
   adminThemePreviewPath,
-  canActivateTheme,
   getThemeConfigurationType,
   isSplitPanelMode,
   normalizeThemeManifest,
+  resolveActiveThemeShort,
   THEME_CONFIGURATION_MANAGED,
 } from "@/utils/themeConfiguration";
 
@@ -102,6 +102,7 @@ const ThemePage = () => {
   const [updating, setUpdating] = useState(false);
   const [importDialogOpen, setImportDialogOpen] = useState(false);
   const [importUrl, setImportUrl] = useState("");
+  const [importPreviewUrl, setImportPreviewUrl] = useState("");
   const [importChecking, setImportChecking] = useState(false);
   const [importInstalling, setImportInstalling] = useState(false);
   const [importPreview, setImportPreview] = useState<{
@@ -121,8 +122,7 @@ const ThemePage = () => {
     loading: settingsLoading,
     refetch: refetchSettings,
   } = useSettings();
-  const configuredTheme = settings?.theme;
-  const currentTheme = configuredTheme && (canActivateTheme(configuredTheme, settings) ? configuredTheme : "default");
+  const currentTheme = resolveActiveThemeShort(settings?.theme, settings);
   const navigate = useNavigate();
   const { publicInfo, refresh: refreshPublicInfo } = usePublicInfo();
   const { refreshNavigation } = useAdminNavigation();
@@ -173,16 +173,16 @@ const ThemePage = () => {
     };
   }, [currentTheme, publicInfo?.theme]);
 
-  const loading = themesLoading || settingsLoading || !currentTheme;
+  const loading = themesLoading || settingsLoading;
   // 获取主题列表
   const fetchThemes = async () => {
     try {
       const response = await fetch("/api/admin/theme/list");
-      if (!response.ok) {
-        throw new Error(`HTTP error! status: ${response.status}`);
+      const data = await response.json().catch(() => null);
+      if (!response.ok || data?.status === "error") {
+        throw new Error(data?.message || `HTTP error! status: ${response.status}`);
       }
-      const data = await response.json();
-      const themeList = data.data || [];
+      const themeList = data?.data || [];
 
       // 根据 settings 中的 theme 设置活跃状态
       const updatedThemes = themeList.map((theme: Theme) => ({
@@ -191,6 +191,7 @@ const ThemePage = () => {
       }));
 
       setThemes(updatedThemes);
+      setError(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to fetch themes");
     } finally {
@@ -224,8 +225,9 @@ const ThemePage = () => {
         method: "POST",
         credentials: "same-origin",
       });
-      if (!response.ok) {
-        throw new Error(`HTTP error! status: ${response.status}`);
+      const data = await response.json().catch(() => null);
+      if (!response.ok || data?.status === "error") {
+        throw new Error(data?.message || `HTTP error! status: ${response.status}`);
       }
 
       // 刷新 settings 以获取最新的主题设置
@@ -285,7 +287,7 @@ const ThemePage = () => {
   };
 
   // 更新主题
-  const updateTheme = async (themeShort: string) => {
+  const updateTheme = async (themeShort: string): Promise<boolean> => {
     try {
       setUpdating(true);
 
@@ -298,10 +300,9 @@ const ThemePage = () => {
         },
         body: JSON.stringify(requestBody),
       });
-
-      if (!response.ok) {
-        const errorData = await response.json().catch(() => null);
-        throw new Error(errorData?.message || `HTTP ${response.status}`);
+      const data = await response.json().catch(() => null);
+      if (!response.ok || data?.status === "error") {
+        throw new Error(data?.message || `HTTP ${response.status}`);
       }
 
       // 重新获取主题列表
@@ -312,14 +313,17 @@ const ThemePage = () => {
       }
 
       setUpdateDialogOpen(false);
+      setThemeToUpdate(null);
       setPreviewDialogOpen(false);
       toast.success(t("theme.update_success"));
+      return true;
     } catch (err) {
       toast.error(
         t("theme.update_failed") +
           ": " +
           (err instanceof Error ? err.message : "Unknown error"),
       );
+      return false;
     } finally {
       setUpdating(false);
     }
@@ -343,10 +347,9 @@ const ThemePage = () => {
         },
         body: JSON.stringify({ short: themeShort }),
       });
-
-      if (!response.ok) {
-        const errorData = await response.json().catch(() => null);
-        throw new Error(errorData?.message || `HTTP ${response.status}`);
+      const data = await response.json().catch(() => null);
+      if (!response.ok || data?.status === "error") {
+        throw new Error(data?.message || `HTTP ${response.status}`);
       }
 
       // 重新获取主题列表
@@ -371,22 +374,25 @@ const ThemePage = () => {
 
   // 预览导入主题
   const previewImportTheme = async () => {
-    if (!importUrl.trim()) return;
+    const trimmedUrl = importUrl.trim();
+    if (!trimmedUrl) return;
     setImportChecking(true);
     setImportPreview(null);
+    setImportPreviewUrl("");
     setImportError(null);
     try {
       const response = await fetch("/api/admin/theme/import?preview=true", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url: importUrl.trim() }),
+        body: JSON.stringify({ url: trimmedUrl }),
       });
-      const data = await response.json();
-      if (!response.ok || data.status === "error") {
-        setImportError(data.message || t("theme.import_failed"));
+      const data = await response.json().catch(() => null);
+      if (!response.ok || data?.status === "error" || !data?.data) {
+        setImportError(data?.message || t("theme.import_failed"));
         return;
       }
       setImportPreview(data.data);
+      setImportPreviewUrl(trimmedUrl);
     } catch (err) {
       setImportError(
         err instanceof Error ? err.message : t("theme.import_failed"),
@@ -398,22 +404,24 @@ const ThemePage = () => {
 
   // 确认导入主题
   const confirmImportTheme = async () => {
-    if (!importUrl.trim()) return;
+    const trimmedUrl = importUrl.trim();
+    if (!trimmedUrl || !importPreview || trimmedUrl !== importPreviewUrl) return;
     setImportInstalling(true);
     try {
       const response = await fetch("/api/admin/theme/import", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url: importUrl.trim() }),
+        body: JSON.stringify({ url: trimmedUrl }),
       });
-      const data = await response.json();
-      if (!response.ok || data.status === "error") {
-        toast.error(data.message || t("theme.import_failed"));
+      const data = await response.json().catch(() => null);
+      if (!response.ok || data?.status === "error") {
+        toast.error(data?.message || t("theme.import_failed"));
         return;
       }
-      toast.success(data.message || t("theme.import_success"));
+      toast.success(data?.message || t("theme.import_success"));
       setImportDialogOpen(false);
       setImportUrl("");
+      setImportPreviewUrl("");
       setImportPreview(null);
       setImportError(null);
       await fetchThemes();
@@ -476,6 +484,7 @@ const ThemePage = () => {
             onClick={() => {
               setImportDialogOpen(true);
               setImportUrl("");
+              setImportPreviewUrl("");
               setImportPreview(null);
               setImportError(null);
             }}
@@ -679,9 +688,9 @@ const ThemePage = () => {
             {selectedTheme && !selectedTheme.active && (
               <Button
                 disabled={settingTheme !== null}
-                onClick={() => {
-                  void setActiveTheme(selectedTheme.short);
-                  setPreviewDialogOpen(false);
+                onClick={async () => {
+                  const switched = await setActiveTheme(selectedTheme.short);
+                  if (switched) setPreviewDialogOpen(false);
                 }}
               >
                 {t("theme.set_active")}
@@ -751,7 +760,12 @@ const ThemePage = () => {
       </Dialog.Root>
 
       {/* 更新主题对话框 */}
-      <Dialog.Root open={updateDialogOpen} onOpenChange={setUpdateDialogOpen}>
+      <Dialog.Root
+        open={updateDialogOpen}
+        onOpenChange={(open) => {
+          if (!updating) setUpdateDialogOpen(open);
+        }}
+      >
         <Dialog.Content maxWidth="500px">
           <Dialog.Title>{t("theme.update")}</Dialog.Title>
           <Dialog.Description>
@@ -769,7 +783,7 @@ const ThemePage = () => {
 
           <Flex gap="3" mt="4" justify="end">
             <Dialog.Close>
-              <Button variant="soft" color="gray">
+              <Button variant="soft" color="gray" disabled={updating}>
                 {t("common.cancel")}
               </Button>
             </Dialog.Close>
@@ -779,8 +793,6 @@ const ThemePage = () => {
               onClick={async () => {
                 if (themeToUpdate) {
                   await updateTheme(themeToUpdate.short);
-                  setUpdateDialogOpen(false);
-                  setThemeToUpdate(null);
                 }
               }}
             >
@@ -799,9 +811,11 @@ const ThemePage = () => {
       <Dialog.Root
         open={importDialogOpen}
         onOpenChange={(open) => {
+          if (importChecking || importInstalling) return;
           setImportDialogOpen(open);
           if (!open) {
             setImportUrl("");
+            setImportPreviewUrl("");
             setImportPreview(null);
             setImportError(null);
           }
@@ -819,7 +833,12 @@ const ThemePage = () => {
                 <TextField.Root
                   placeholder="https://github.com/owner/repo"
                   value={importUrl}
-                  onChange={(e) => setImportUrl(e.target.value)}
+                  onChange={(e) => {
+                    setImportUrl(e.target.value);
+                    setImportPreview(null);
+                    setImportPreviewUrl("");
+                    setImportError(null);
+                  }}
                   onKeyDown={(e) => {
                     if (e.key === "Enter" && !importChecking) {
                       previewImportTheme();
@@ -912,14 +931,14 @@ const ThemePage = () => {
 
           <Flex gap="3" mt="4" justify="end">
             <Dialog.Close>
-              <Button variant="soft" color="gray">
+              <Button variant="soft" color="gray" disabled={importChecking || importInstalling}>
                 {t("common.cancel")}
               </Button>
             </Dialog.Close>
             {importPreview && (
               <Button
                 onClick={confirmImportTheme}
-                disabled={importInstalling}
+                disabled={importInstalling || importUrl.trim() !== importPreviewUrl}
                 className="gap-2"
               >
                 {importInstalling && (

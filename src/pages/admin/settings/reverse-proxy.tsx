@@ -142,11 +142,11 @@ function TrustedProxySetting() {
               <TextField.Root className="w-full min-w-0 sm:flex-1" aria-label="受信任的代理地址" placeholder="127.0.0.1,::1,172.20.0.3" value={value}
                 disabled={loading} onChange={(event) => setPeers(event.target.value)} />
               <Button disabled={loading || !!action.request || value.trim() === saved}
-                onClick={() => action.save("trusted_proxy_peers", value.trim(), "修改受信任的代理")}>保存</Button>
+                onClick={() => action.save("trusted_proxy_peers", value.trim(), "修改受信任的代理", () => setPeers(undefined))}>保存</Button>
             </Flex>
           )}
         </div>
-        <SensitiveActionDialog request={action.request} onClose={() => { action.close(); setPeers(undefined); }} />
+        <SensitiveActionDialog request={action.request} onClose={action.close} />
       </SettingCard>
     </div>
   );
@@ -174,11 +174,11 @@ function OriginSetting({ setting, label, detail, locked }: {
           <TextField.Root className="w-full min-w-0 sm:flex-1" type="url" aria-label={label} placeholder="https://panel.example.com" value={value}
             disabled={disabled} onChange={(event) => setOrigin(event.target.value)} />
           <Button disabled={disabled || !value.trim() || value.trim() === saved}
-            onClick={() => action.save(setting, value.trim(), label)}>保存</Button>
-          <Button variant="soft" disabled={disabled || !saved} onClick={() => action.save(setting, "", "恢复自动检测")}>恢复自动检测</Button>
+            onClick={() => action.save(setting, value.trim(), label, () => setOrigin(undefined))}>保存</Button>
+          <Button variant="soft" disabled={disabled || !saved} onClick={() => action.save(setting, "", "恢复自动检测", () => setOrigin(undefined))}>恢复自动检测</Button>
         </Flex>
       )}
-      <SensitiveActionDialog request={action.request} onClose={() => { action.close(); setOrigin(undefined); }} />
+      <SensitiveActionDialog request={action.request} onClose={action.close} />
     </div>
   );
 }
@@ -471,7 +471,7 @@ function HTTPSPanel() {
     } catch (error) {
       if (!token && isSudoFallbackAuthError(error)) throw error;
       console.error(error);
-      toast.error(localizedError(error));
+      throw new Error(localizedError(error));
     } finally {
       setSaving(false);
     }
@@ -498,7 +498,7 @@ function HTTPSPanel() {
     } catch (error) {
       if (!token && isSudoFallbackAuthError(error)) throw error;
       console.error(error);
-      toast.error(localizedError(error));
+      throw new Error(localizedError(error));
     } finally {
       setReloading(false);
     }

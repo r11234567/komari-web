@@ -353,8 +353,12 @@ function MetricRetentionTable({
   }, [fetchMetrics]);
 
   const saveRetentionChanges = React.useCallback(
-    async (changes: MetricRetentionChange[]) => {
-      if (changes.length === 0) return true;
+    async (
+      changes: MetricRetentionChange[],
+    ): Promise<{ ok: boolean; succeededNames: Set<string>; failedNames: Set<string> }> => {
+      if (changes.length === 0) {
+        return { ok: true, succeededNames: new Set(), failedNames: new Set() };
+      }
       setSaving(true);
       try {
         const results = await Promise.allSettled(
@@ -367,6 +371,7 @@ function MetricRetentionTable({
           ),
         );
         const successful = new Map<string, MetricDefinition>();
+        const failedNames = new Set<string>();
         const errors: string[] = [];
         results.forEach((result, index) => {
           const change = changes[index];
@@ -379,6 +384,7 @@ function MetricRetentionTable({
               ),
             });
           } else {
+            failedNames.add(change.name);
             errors.push(
               result.reason instanceof Error
                 ? result.reason.message
@@ -403,14 +409,15 @@ function MetricRetentionTable({
           });
         }
 
+        const succeededNames = new Set(successful.keys());
         if (errors.length > 0) {
           toast.error(
             `${t("settings.metrics.retention_save_failed")}: ${errors[0]}`,
           );
-          return false;
+          return { ok: false, succeededNames, failedNames };
         }
         toast.success(t("settings.metrics.retention_saved"));
-        return true;
+        return { ok: true, succeededNames, failedNames };
       } finally {
         setSaving(false);
       }
@@ -448,14 +455,14 @@ function MetricRetentionTable({
       return;
     }
 
-    setDrafts((previous) => ({
-      ...previous,
-      ...Object.fromEntries(batchMetricNames.map((name) => [name, String(days)])),
-    }));
-    const saved = await saveRetentionChanges(
+    const result = await saveRetentionChanges(
       batchMetricNames.map((name) => ({ name, retention_days: days })),
     );
-    if (saved) setBatchDialogOpen(false);
+    if (result.ok) {
+      setBatchDialogOpen(false);
+    } else if (result.failedNames.size > 0) {
+      setBatchMetricNames(Array.from(result.failedNames));
+    }
   };
 
   const hasDraftChanges = metrics.some(

@@ -5,6 +5,7 @@ export type ExecTaskStatusKind =
   | "cancelling"
   | "cancelled"
   | "timeout"
+  | "disconnected"
   | "success"
   | "failed";
 
@@ -24,6 +25,7 @@ export function resolveExecTaskStatus(
   state: OperationState | undefined,
   finishedAt: string | null,
   exitCode: number | null,
+  streamError?: string | null,
 ): ExecTaskStatusResult {
   if (state === OperationState.CANCELLED) {
     return { status: "cancelled", color: "gray" };
@@ -36,6 +38,9 @@ export function resolveExecTaskStatus(
   }
   if (state === OperationState.SUCCEEDED) {
     return { status: "success", color: "green" };
+  }
+  if (streamError && streamError.trim().length > 0) {
+    return { status: "disconnected", color: "orange" };
   }
   if (state === OperationState.CANCEL_REQUESTED) {
     return { status: "cancelling", color: "orange" };

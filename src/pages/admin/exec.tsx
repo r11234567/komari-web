@@ -1,9 +1,10 @@
-import { useState, useRef, useEffect, useLayoutEffect, useMemo, type CSSProperties, type KeyboardEvent } from "react";
+import { useState, useRef, useEffect, useLayoutEffect, useMemo, useCallback, type CSSProperties, type KeyboardEvent } from "react";
 import Loading from "@/components/loading";
 import { NodeDetailsProvider, useNodeDetails } from "@/contexts/NodeDetailsContext";
 import { useTranslation } from "react-i18next";
 import {
     Button,
+    Callout,
     Card,
     Flex,
     Text,
@@ -11,7 +12,7 @@ import {
     Badge,
     Checkbox,
 } from "@radix-ui/themes";
-import { Play, AlertCircle, CheckCircle2, Copy, Clock, Square } from "lucide-react";
+import { Play, AlertCircle, CheckCircle2, Copy, Clock, Square, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import NodeSelector from "@/components/NodeSelector";
 import { SettingCardCollapse } from "@/components/admin/SettingCard";
@@ -35,6 +36,7 @@ interface TaskResult {
     finished_at: string | null;
     created_at: string;
     state?: OperationState;
+    streamError?: string | null;
 }
 
 const COMMAND_EDITOR_ID = "remote-exec-command-editor";
@@ -89,7 +91,9 @@ const ExecContent = () => {
     const [twoFaEnabled, setTwoFaEnabled] = useState(false);
     const [credentialAction, setCredentialAction] = useState<SensitiveAction | null>(null);
     const [executionCapableNodes, setExecutionCapableNodes] = useState<Set<string>>(new Set());
-    const [capabilitiesResolved, setCapabilitiesResolved] = useState(false);
+    const [capabilitiesState, setCapabilitiesState] = useState<"loading" | "ready" | "error">("loading");
+    const [capabilitiesError, setCapabilitiesError] = useState<string | null>(null);
+    const capabilitiesAbortRef = useRef<AbortController | null>(null);
 
     const executionControllersRef = useRef(new Map<string, AbortController>());
     const commandTextareaRef = useRef<HTMLTextAreaElement | null>(null);
@@ -140,10 +144,15 @@ const ExecContent = () => {
         };
     }, []);
 
-    useEffect(() => {
+    const loadCapabilities = useCallback(() => {
+        capabilitiesAbortRef.current?.abort();
         const controller = new AbortController();
+        capabilitiesAbortRef.current = controller;
+        setCapabilitiesState("loading");
+        setCapabilitiesError(null);
         void listRemoteAgentCapabilities(controller.signal)
             .then((agents) => {
+                if (controller.signal.aborted) return;
                 const supported = new Set(
                     agents
                         .filter((agent) => agent.capabilities?.execution?.available === true)
@@ -156,15 +165,26 @@ const ExecContent = () => {
                         .map((agent) => agent.agentId),
                 ));
                 setSelectedNodes((current) => current.filter((agentId) => supported.has(agentId)));
-                setCapabilitiesResolved(true);
+                setCapabilitiesState("ready");
             })
             .catch((error) => {
-                if (!controller.signal.aborted) {
-                    toast.error(error instanceof Error ? error.message : t("common.unknownError"));
-                }
+                if (controller.signal.aborted) return;
+                const message = error instanceof Error ? error.message : t("common.unknownError");
+                setExecutionCapableNodes(new Set());
+                setRootCapableNodes(new Set());
+                setSelectedNodes([]);
+                setCapabilitiesError(message);
+                setCapabilitiesState("error");
+                toast.error(message);
             });
-        return () => controller.abort();
     }, [t]);
+
+    useEffect(() => {
+        loadCapabilities();
+        return () => {
+            capabilitiesAbortRef.current?.abort();
+        };
+    }, [loadCapabilities]);
 
     useEffect(() => {
         fetch("/api/me")
@@ -201,6 +221,63 @@ const ExecContent = () => {
         textarea.style.height = "100%";
     }, [command, commandFocused]);
 
+    const startWatchExecution = useCallback((executionId: string, initialOutput = "") => {
+        executionControllersRef.current.get(executionId)?.abort();
+        const controller = new AbortController();
+        executionControllersRef.current.set(executionId, controller);
+        setResults((current) => current.map((result) => result.task_id === executionId
+            ? { ...result, streamError: null }
+            : result));
+        void (async () => {
+            const decoder = createStreamOutputDecoder();
+            let output = initialOutput;
+            let reachedTerminal = false;
+            try {
+                for await (const update of watchRemoteExecution({ executionId, signal: controller.signal })) {
+                    const event = update.event;
+                    if (!event) continue;
+                    output += decoder.decode(event.stream, event.output);
+                    const finished = [OperationState.CANCELLED, OperationState.DEADLINE_EXCEEDED, OperationState.FAILED, OperationState.SUCCEEDED].includes(event.state);
+                    if (finished) {
+                        reachedTerminal = true;
+                        output += decoder.finish();
+                    }
+                    setResults((current) => current.map((result) => result.task_id === executionId ? {
+                        ...result,
+                        result: output,
+                        state: event.state,
+                        exit_code: event.exitCode ?? result.exit_code,
+                        finished_at: finished ? new Date().toISOString() : result.finished_at,
+                        streamError: null,
+                    } : result));
+                }
+                if (!controller.signal.aborted && !reachedTerminal) {
+                    const message = t("exec.status.streamDisconnected", "连接中断");
+                    setResults((current) => current.map((result) => result.task_id === executionId
+                        ? { ...result, streamError: message }
+                        : result));
+                }
+            } catch (error) {
+                if (!controller.signal.aborted) {
+                    const message = error instanceof Error ? error.message : t("common.unknownError");
+                    setResults((current) => current.map((result) => result.task_id === executionId
+                        ? { ...result, streamError: message }
+                        : result));
+                    toast.error(message);
+                }
+            } finally {
+                const tail = decoder.finish();
+                if (tail && !controller.signal.aborted) {
+                    setResults((current) => current.map((result) => result.task_id === executionId
+                        ? { ...result, result: result.result + tail } : result));
+                }
+                if (executionControllersRef.current.get(executionId) === controller) {
+                    executionControllersRef.current.delete(executionId);
+                }
+            }
+        })();
+    }, [t]);
+
     if (isLoading) {
         return <Loading />;
     }
@@ -214,6 +291,10 @@ const ExecContent = () => {
 			toast.error(t("exec.errors.twoFactorRequired", "请先配置双重验证"));
 			return;
 		}
+        if (capabilitiesState !== "ready") {
+            toast.error(capabilitiesError || t("common.unknownError"));
+            return;
+        }
         if (!command.trim()) {
             toast.error(t("exec.errors.emptyCommand"));
             return;
@@ -230,12 +311,20 @@ const ExecContent = () => {
             toast.error(t("exec.rootNotAllowed"));
             return;
         }
-        const resolvedExecution = resolveExecutionDefaults({
-            command,
-            runAsRoot: asRoot,
-        });
-        const proofTargets = await executionCredentialTargets(targets, resolvedExecution.credentialSpec);
-        const idempotencyKey = crypto.randomUUID();
+        let resolvedExecution: ReturnType<typeof resolveExecutionDefaults>;
+        let proofTargets: string[];
+        let idempotencyKey: string;
+        try {
+            resolvedExecution = resolveExecutionDefaults({
+                command,
+                runAsRoot: asRoot,
+            });
+            proofTargets = await executionCredentialTargets(targets, resolvedExecution.credentialSpec);
+            idempotencyKey = crypto.randomUUID();
+        } catch (err) {
+            toast.error(err instanceof Error ? err.message : t("common.unknownError"));
+            return;
+        }
         setCredentialAction({ action: "execution:create", targets: proofTargets, title: asRoot ? t("exec.executeAsRoot") : t("exec.execute"), execute: async (authorizationToken, verificationSignal) => {
             for (const controller of executionControllersRef.current.values()) {
                 controller.abort();
@@ -271,41 +360,10 @@ const ExecContent = () => {
                     finished_at: execution.finishedAt ? execution.finishedAt.toString() : null,
                     created_at: execution.createdAt?.toString() ?? new Date().toISOString(),
                     state: execution.state,
+                    streamError: null,
                 })));
                 for (const execution of executions) {
-                    const controller = new AbortController();
-                    executionControllersRef.current.set(execution.executionId, controller);
-                    void (async () => {
-                        const decoder = createStreamOutputDecoder();
-                        let output = "";
-                        try {
-                            for await (const update of watchRemoteExecution({ executionId: execution.executionId, signal: controller.signal })) {
-                                const event = update.event;
-                                if (!event) continue;
-                                output += decoder.decode(event.stream, event.output);
-                                const finished = [OperationState.CANCELLED, OperationState.DEADLINE_EXCEEDED, OperationState.FAILED, OperationState.SUCCEEDED].includes(event.state);
-                                if (finished) output += decoder.finish();
-                                setResults((current) => current.map((result) => result.task_id === execution.executionId ? {
-                                    ...result,
-                                    result: output,
-                                    state: event.state,
-                                    exit_code: event.exitCode ?? result.exit_code,
-                                    finished_at: finished ? new Date().toISOString() : result.finished_at,
-                                } : result));
-                            }
-                        } catch (error) {
-                            if (!controller.signal.aborted) {
-                                toast.error(error instanceof Error ? error.message : t("common.unknownError"));
-                            }
-                        } finally {
-                            const tail = decoder.finish();
-                            if (tail && !controller.signal.aborted) {
-                                setResults((current) => current.map((result) => result.task_id === execution.executionId
-                                    ? { ...result, result: result.result + tail } : result));
-                            }
-                            executionControllersRef.current.delete(execution.executionId);
-                        }
-                    })();
+                    startWatchExecution(execution.executionId);
                 }
                 toast.success(t("exec.taskStarted"));
             } catch (err) {
@@ -344,12 +402,14 @@ const ExecContent = () => {
     const displayResultText = (result: TaskResult) => result.result;
 
     const getTaskStatus = (result: TaskResult) => {
-        const resolved = resolveExecTaskStatus(result.state, result.finished_at, result.exit_code);
+        const resolved = resolveExecTaskStatus(result.state, result.finished_at, result.exit_code, result.streamError);
         switch (resolved.status) {
             case "cancelled":
                 return { ...resolved, text: t("exec.status.cancelled", "已取消") };
             case "timeout":
                 return { ...resolved, text: t("exec.status.timeout", "超时") };
+            case "disconnected":
+                return { ...resolved, text: t("exec.status.streamDisconnected", "连接中断") };
             case "cancelling":
                 return { ...resolved, text: t("exec.status.cancelRequested", "正在取消") };
             case "running":
@@ -441,14 +501,30 @@ const ExecContent = () => {
 
 
                     <div>
+                        {capabilitiesState === "error" && (
+                            <Callout.Root color="red" size="1" className="mb-3" role="alert">
+                                <Callout.Icon>
+                                    <AlertCircle size={14} />
+                                </Callout.Icon>
+                                <Callout.Text>
+                                    <Flex align="center" gap="2" wrap="wrap">
+                                        <span>{capabilitiesError || t("common.unknownError")}</span>
+                                        <Button size="1" variant="soft" onClick={loadCapabilities}>
+                                            <RefreshCw size={12} />
+                                            {t("common.refresh", "Refresh")}
+                                        </Button>
+                                    </Flex>
+                                </Callout.Text>
+                            </Callout.Root>
+                        )}
                         <SettingCardCollapse title={t("exec.selectNodes")} defaultOpen>
-                <NodeSelector
+                            <NodeSelector
                                 value={selectedNodes}
-                    onChange={(nodes) => {
-                        setSelectedNodes(nodes);
-                        setRunAsRoot(false);
-                    }}
-                    includeNode={capabilitiesResolved ? (node) => executionCapableNodes.has(node.uuid) : undefined}
+                                onChange={(nodes) => {
+                                    setSelectedNodes(nodes);
+                                    setRunAsRoot(false);
+                                }}
+                                includeNode={(node) => capabilitiesState === "ready" && executionCapableNodes.has(node.uuid)}
                                 className="min-h-[200px]"
                             />
                         </SettingCardCollapse>
@@ -472,7 +548,7 @@ const ExecContent = () => {
                         </Flex>
                         <Button
                             onClick={executeCommand}
-                            disabled={executing || !twoFaEnabled || !command.trim() || selectedNodes.length === 0}
+                            disabled={executing || !twoFaEnabled || capabilitiesState !== "ready" || !command.trim() || selectedNodes.length === 0}
                         >
                             {executing ? (
                                 <>
@@ -557,6 +633,17 @@ const ExecContent = () => {
                                                 </Flex>
 
                                                 <Flex gap="2">
+                                                {status.status === "disconnected" && (
+                                                    <Button
+                                                        variant="soft"
+                                                        size="1"
+                                                        onClick={() => startWatchExecution(result.task_id, result.result)}
+                                                        title={t("common.refresh", "Reconnect")}
+                                                        aria-label={t("common.refresh", "Reconnect")}
+                                                    >
+                                                        <RefreshCw size={14} />
+                                                    </Button>
+                                                )}
                                                 {result.finished_at === null && (
                                                     <Button
                                                         variant="soft"
@@ -582,6 +669,15 @@ const ExecContent = () => {
                                                 )}
                                                 </Flex>
                                             </Flex>
+
+                                            {result.streamError && status.status === "disconnected" && (
+                                                <Callout.Root color="orange" size="1" role="alert">
+                                                    <Callout.Icon>
+                                                        <AlertCircle size={14} />
+                                                    </Callout.Icon>
+                                                    <Callout.Text>{result.streamError}</Callout.Text>
+                                                </Callout.Root>
+                                            )}
 
                                             {/* 时间信息 */}
                                             {/* <Flex gap="4" className="text-sm text-gray-500">
