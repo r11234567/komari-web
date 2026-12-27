@@ -50,9 +50,10 @@ const Inner = () => {
         description={t("admin.notification.expire_time_description")}
         defaultValue={settings.expire_notification_lead_days}
         OnSave={async (value) => {
-          const numValue = Number(value);
-          if (isNaN(numValue) || numValue < 0) {
-            toast.error("Please enter a valid non-negative number");
+          const trimmed = value.trim();
+          const numValue = trimmed === "" ? Number.NaN : Number(trimmed);
+          if (!Number.isSafeInteger(numValue) || numValue < 0) {
+            toast.error("Please enter a valid non-negative integer");
             return;
           }
           await updateSettingsWithToast(
@@ -80,8 +81,14 @@ const Inner = () => {
         defaultValue={settings.traffic_limit_percentage}
         type="number"
         OnSave={async (value) => {
+          const trimmed = value.trim();
+          const numValue = trimmed === "" ? Number.NaN : Number(trimmed);
+          if (!Number.isFinite(numValue) || numValue < 0 || numValue > 100) {
+            toast.error("Please enter a valid percentage between 0 and 100");
+            return;
+          }
           await updateSettingsWithToast(
-            { traffic_limit_percentage: Number(value) },
+            { traffic_limit_percentage: numValue },
             t
           );
         }}
