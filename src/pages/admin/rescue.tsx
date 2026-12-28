@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router-dom";
 import { Flex, Text, Tabs } from "@radix-ui/themes";
 import { Activity, ShieldAlert } from "lucide-react";
+import AdminPageTitle from "@/components/admin/AdminPageTitle";
 import NodeSelector from "@/components/NodeSelector";
 import { NodeDetailsProvider } from "@/contexts/NodeDetailsContext";
 import { RescueConsole } from "@/components/admin/RescueConsole";
@@ -31,13 +32,10 @@ function RescuePageInner() {
   }, [params, selectedAgent]);
 
   return (
-    <div className="max-w-3xl mx-auto p-6 flex flex-col gap-6">
-      <Flex align="center" gap="2">
-        <ShieldAlert size={20} />
-        <Text size="5" weight="bold">{t("rescue.page_title")}</Text>
-      </Flex>
+    <div className="mx-auto flex max-w-4xl flex-col gap-4 p-1 md:p-4">
+      <AdminPageTitle>{t("rescue.page_title")}</AdminPageTitle>
 
-      <div className="rounded-md border p-4">
+      <div className="rounded-lg border border-[var(--gray-a5)] bg-transparent p-4">
         <NodeSelector
           value={selectedAgent ? [selectedAgent] : []}
           onChange={handleAgentChange}

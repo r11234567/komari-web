@@ -187,12 +187,124 @@ body, * {
 }
 
 .admin-responsive-table-wrap {
-  background: var(--color-panel-solid);
+  background: transparent;
+  border-color: var(--km-admin-border, var(--gray-a5));
 }
 
 .admin-table-header {
-  background: var(--gray-2);
-  color: var(--gray-11);
+  background: var(--accent-4);
+  color: var(--accent-12);
+}
+
+/* Unified admin shell tokens (scoped so public themes are unaffected).
+   Transparent-interior wireframe cards on the native Radix accent canvas
+   so light/dark modes and every accent color stay cohesive, while ui/table
+   keeps its original accent-4 header bar and seamless accent-1 body. */
+.km-admin-layout {
+  --km-admin-canvas: var(--accent-1);
+  --km-admin-sidebar: var(--accent-1);
+  --km-admin-surface: transparent;
+  --km-admin-surface-solid: var(--accent-1);
+  --km-admin-surface-subtle: transparent;
+  --km-admin-surface-hover: var(--accent-a2);
+  --km-admin-border: var(--gray-a5);
+  --km-admin-divider: var(--gray-a4);
+  --km-admin-text: var(--gray-12);
+  --km-admin-text-muted: var(--gray-11);
+
+  --background: var(--accent-1);
+  --foreground: var(--gray-12);
+  --card: transparent;
+  --card-foreground: var(--gray-12);
+  --popover: var(--accent-1);
+  --popover-foreground: var(--gray-12);
+  --muted: var(--gray-a3);
+  --muted-foreground: var(--gray-11);
+  --border: var(--gray-a5);
+  --input: var(--gray-a6);
+  --color-panel-solid: transparent;
+  --color-panel: transparent;
+
+  color: var(--gray-12);
+  background-color: var(--accent-1);
+}
+
+.km-admin-layout .rt-Card {
+  --card-background-color: transparent;
+  --card-border-color: var(--km-admin-border);
+  background-color: transparent;
+  box-shadow: inset 0 0 0 1px var(--km-admin-border);
+}
+
+.km-admin-layout .rt-Card::after {
+  box-shadow: none;
+}
+
+.km-admin-layout .km-setting-card {
+  background-color: transparent;
+  border-color: var(--km-admin-border);
+}
+
+.km-admin-layout .rt-BaseTabList {
+  box-shadow: inset 0 -1px 0 0 var(--km-admin-border);
+}
+
+/* Admin-scoped Radix portal surfaces (dialogs, popovers, selects, menus).
+   Uses :has(.km-admin-layout) so public storefront themes remain unaffected. */
+.radix-themes:has(.km-admin-layout) .rt-DialogOverlay,
+.radix-themes:has(.km-admin-layout) .rt-AlertDialogOverlay {
+  background-color: rgba(15, 23, 42, 0.34);
+}
+
+.dark .radix-themes:has(.km-admin-layout) .rt-DialogOverlay,
+.radix-themes.dark:has(.km-admin-layout) .rt-DialogOverlay,
+.dark .radix-themes:has(.km-admin-layout) .rt-AlertDialogOverlay,
+.radix-themes.dark:has(.km-admin-layout) .rt-AlertDialogOverlay {
+  background-color: rgba(0, 0, 0, 0.56);
+}
+
+.radix-themes:has(.km-admin-layout) .rt-DialogContent,
+.radix-themes:has(.km-admin-layout) .rt-AlertDialogContent {
+  --color-panel-solid: var(--accent-1);
+  background-color: var(--accent-1);
+  border-radius: 12px;
+  box-shadow: inset 0 0 0 1px var(--gray-a5), 0 14px 36px rgba(15, 23, 42, 0.14);
+}
+
+.dark .radix-themes:has(.km-admin-layout) .rt-DialogContent,
+.radix-themes.dark:has(.km-admin-layout) .rt-DialogContent,
+.dark .radix-themes:has(.km-admin-layout) .rt-AlertDialogContent,
+.radix-themes.dark:has(.km-admin-layout) .rt-AlertDialogContent {
+  box-shadow: inset 0 0 0 1px var(--gray-a5), 0 20px 52px rgba(0, 0, 0, 0.52);
+}
+
+.radix-themes:has(.km-admin-layout) .rt-SelectContent,
+.radix-themes:has(.km-admin-layout) .rt-BaseMenuContent,
+.radix-themes:has(.km-admin-layout) .rt-PopoverContent {
+  --color-panel-solid: var(--accent-1);
+  background-color: var(--accent-1);
+  box-shadow: inset 0 0 0 1px var(--gray-a5), 0 10px 28px rgba(15, 23, 42, 0.12);
+}
+
+.dark .radix-themes:has(.km-admin-layout) .rt-SelectContent,
+.radix-themes.dark:has(.km-admin-layout) .rt-SelectContent,
+.dark .radix-themes:has(.km-admin-layout) .rt-BaseMenuContent,
+.radix-themes.dark:has(.km-admin-layout) .rt-BaseMenuContent,
+.dark .radix-themes:has(.km-admin-layout) .rt-PopoverContent,
+.radix-themes.dark:has(.km-admin-layout) .rt-PopoverContent {
+  box-shadow: inset 0 0 0 1px var(--gray-a5), 0 14px 36px rgba(0, 0, 0, 0.45);
+}
+
+.radix-themes:has(.km-admin-layout) .rt-DialogContent .rt-Card,
+.radix-themes:has(.km-admin-layout) .rt-AlertDialogContent .rt-Card {
+  --card-background-color: transparent;
+  background-color: transparent;
+  box-shadow: inset 0 0 0 1px var(--gray-a5);
+}
+
+.radix-themes:has(.km-admin-layout) .rt-DialogContent .rt-Card::after,
+.radix-themes:has(.km-admin-layout) .rt-AlertDialogContent .rt-Card::after {
+  box-shadow: none;
 }
 
 .dashboard-alert-grid {

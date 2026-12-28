@@ -1116,8 +1116,8 @@ function ReturnRouteContent() {
                   </Field>
                 </div>
                 <div className="flex w-full shrink-0 flex-wrap items-center justify-end gap-2 sm:w-auto">
-                  <Button variant="soft" disabled={!taskQuery.keyword && !taskQuery.carrier && (!taskQuery.state || Boolean(routeState || routeTask))} onClick={() => setTaskQuery((current) => ({ ...current, page: 1, keyword: "", carrier: "", state: routeTask ? "" : routeState }))}>{t("common.reset")}</Button>
-                  <Button type="button" variant="soft" disabled={visibleTaskIDs.length === 0} onClick={toggleVisibleTaskSelection}>
+                  <Button variant="surface" color="gray" disabled={!taskQuery.keyword && !taskQuery.carrier && (!taskQuery.state || Boolean(routeState || routeTask))} onClick={() => setTaskQuery((current) => ({ ...current, page: 1, keyword: "", carrier: "", state: routeTask ? "" : routeState }))}>{t("common.reset")}</Button>
+                  <Button type="button" variant="surface" color="gray" disabled={visibleTaskIDs.length === 0} onClick={toggleVisibleTaskSelection}>
                     {allVisibleTasksSelected ? t("common.deselect_all") : t("common.select_all")}
                   </Button>
                   <RouteTaskBatchDialog
@@ -1126,7 +1126,7 @@ function ReturnRouteContent() {
                     onSaved={refreshTasksAfterChange}
                     lineOptions={allLineOptions}
                   >
-                    <Button type="button" variant="soft" disabled={selectedTasks.length === 0}>
+                    <Button type="button" variant="surface" color="gray" disabled={selectedTasks.length === 0}>
                       <Pencil size={16} />{t("common.batch_edit")}
                       {selectedTasks.length > 0 ? <Badge color="blue">{selectedTasks.length}</Badge> : null}
                     </Button>
@@ -1136,26 +1136,29 @@ function ReturnRouteContent() {
               </div>
 
               {taskLoading ? <Loading text="" /> : taskData.tasks.length === 0 ? (
-                <Callout.Root color="gray"><Callout.Icon><Activity size={16} /></Callout.Icon><Callout.Text>{taskData.total === 0 && !taskQuery.keyword && !taskQuery.carrier && !taskQuery.state ? t("return_route.no_tasks") : t("return_route.no_matching_tasks")}</Callout.Text></Callout.Root>
+                <div className="flex items-center gap-2.5 rounded-lg border border-[var(--gray-a5)] bg-transparent px-4 py-3 text-sm text-muted-foreground">
+                  <Activity size={16} className="shrink-0" />
+                  <span>{taskData.total === 0 && !taskQuery.keyword && !taskQuery.carrier && !taskQuery.state ? t("return_route.no_tasks") : t("return_route.no_matching_tasks")}</span>
+                </div>
               ) : (
                 <section className="admin-responsive-table-wrap overflow-hidden rounded-md border border-[var(--gray-a5)]">
                   <div className="admin-responsive-table-scroll overflow-x-auto">
                     <table className="admin-responsive-table w-full min-w-[1120px] text-left text-sm">
                       <thead className="admin-table-header text-sm"><tr><th className="w-11 p-3"><span className="sr-only">{t("common.select")}</span></th><th className="p-3">{t("return_route.task_node")}</th><th className="p-3">{t("return_route.carrier_region")}</th><th className="p-3">{t("return_route.route")}</th><th className="p-3">{t("common.status")}</th><th className="p-3">{t("return_route.key_asns")}</th><th className="p-3">{t("return_route.last_probe")}</th><th className="py-3 pl-6 pr-3">{t("common.action")}</th></tr></thead>
-                      <tbody className="divide-y divide-gray-200 dark:divide-gray-800">
+                      <tbody className="divide-y divide-[var(--gray-a4)]">
                         {taskData.tasks.map((task) => {
                           const status = statuses.get(task.id || 0);
                           const needed = status?.candidate_line === task.expected_line ? task.recovery_confirm : task.switch_confirm;
                           const probing = probingTasks.has(task.id || 0);
                           const selected = Boolean(task.id && selectedTaskIDs.has(task.id));
-                          return <tr key={task.id} className={`align-top hover:bg-gray-50/60 dark:hover:bg-gray-900/50 ${selected ? "bg-[var(--accent-a2)]" : ""}`}>
+                          return <tr key={task.id} className={`align-top transition-colors hover:bg-[var(--km-admin-surface-hover)] ${selected ? "bg-[var(--accent-a2)]" : ""}`}>
                             <td data-label={t("common.select")} className="p-3 align-middle"><Checkbox aria-label={t("return_route.select_task", { name: task.name })} checked={selected} onCheckedChange={() => task.id && toggleTaskSelection(task.id)} /></td>
-                            <td data-label={t("return_route.task_node")} className="p-3"><div className="return-route-cell-pair"><div className="font-medium">{task.name}</div><div className="mt-1 text-xs text-gray-500">{task.client_info?.name || task.client}</div></div></td>
-                            <td data-label={t("return_route.carrier_region")} className="p-3"><div className="return-route-cell-pair"><div>{t("return_route.carrier_" + task.carrier, { defaultValue: task.carrier })}</div><div className="mt-1 text-xs text-gray-500">{task.region ? routeLabel(t, task.region, regions) : t("return_route.untagged")} · IPv{task.ip_version}</div></div></td>
-                            <td data-label={t("return_route.route")} className="p-3"><div className="return-route-cell-pair"><div><span className="text-gray-500">{t("return_route.current_route")} </span><strong>{status?.current_line ? routeLabel(t, status.current_line, builtInLineLabels) : "-"}</strong></div><div className="mt-1 text-xs text-gray-500">{t("return_route.expected")} {routeLabel(t, task.expected_line, builtInLineLabels)}</div></div></td>
-                            <td data-label={t("common.status")} className="p-3"><div className="return-route-cell-content">{!task.enabled ? <Badge color="gray">{t("return_route.paused")}</Badge> : probing ? <Badge color="blue"><RefreshCw size={12} className="mr-1 animate-spin" />{t("return_route.probing")}</Badge> : <RouteStateBadge status={status} />}{status?.candidate_line && <div className="mt-1 text-xs text-amber-600">{routeLabel(t, status.candidate_line, builtInLineLabels)}{status.candidate_line === "CN2 待确认" ? null : <> {status.candidate_count}/{needed}</>}</div>}{(status?.confidence ?? 0) > 0 && <div className="mt-1 text-xs text-gray-500">{t("return_route.confidence", { percent: ((status?.confidence ?? 0) * 100).toFixed(0) })}</div>}</div></td>
-                            <td data-label={t("return_route.key_asns")} className="max-w-[320px] p-3"><div className="return-route-cell-content"><div className="flex flex-wrap gap-1">{status?.asn_path?.length ? status.asn_path.map((asn) => <Badge key={asn} color="gray" variant="soft">{asn}</Badge>) : <span className="text-gray-400">-</span>}</div>{status?.route_path?.length ? <details className="mt-2 text-xs text-gray-500"><summary className="cursor-pointer">{t("return_route.full_path")}</summary><div className="mt-2 max-h-48 overflow-auto whitespace-pre font-mono leading-5">{status.route_path.join("\n")}</div></details> : null}{status?.last_error && <div className="mt-2 max-w-xs text-xs text-red-600">{status.last_error}</div>}</div></td>
-                            <td data-label={t("return_route.last_probe")} className="p-3 text-gray-600"><div className="return-route-cell-pair"><span>{formatTime(status?.last_checked_at, locale)}</span><div className="mt-1 text-xs text-gray-400">{t("return_route.every_minutes", { minutes: Math.round(task.interval / 60) })}</div></div></td>
+                            <td data-label={t("return_route.task_node")} className="p-3"><div className="return-route-cell-pair"><div className="font-medium text-foreground">{task.name}</div><div className="mt-1 text-xs text-muted-foreground">{task.client_info?.name || task.client}</div></div></td>
+                            <td data-label={t("return_route.carrier_region")} className="p-3"><div className="return-route-cell-pair"><div>{t("return_route.carrier_" + task.carrier, { defaultValue: task.carrier })}</div><div className="mt-1 text-xs text-muted-foreground">{task.region ? routeLabel(t, task.region, regions) : t("return_route.untagged")} · IPv{task.ip_version}</div></div></td>
+                            <td data-label={t("return_route.route")} className="p-3"><div className="return-route-cell-pair"><div><span className="text-muted-foreground">{t("return_route.current_route")} </span><strong>{status?.current_line ? routeLabel(t, status.current_line, builtInLineLabels) : "-"}</strong></div><div className="mt-1 text-xs text-muted-foreground">{t("return_route.expected")} {routeLabel(t, task.expected_line, builtInLineLabels)}</div></div></td>
+                            <td data-label={t("common.status")} className="p-3"><div className="return-route-cell-content">{!task.enabled ? <Badge color="gray">{t("return_route.paused")}</Badge> : probing ? <Badge color="blue"><RefreshCw size={12} className="mr-1 animate-spin" />{t("return_route.probing")}</Badge> : <RouteStateBadge status={status} />}{status?.candidate_line && <div className="mt-1 text-xs text-[var(--amber-11)]">{routeLabel(t, status.candidate_line, builtInLineLabels)}{status.candidate_line === "CN2 待确认" ? null : <> {status.candidate_count}/{needed}</>}</div>}{(status?.confidence ?? 0) > 0 && <div className="mt-1 text-xs text-muted-foreground">{t("return_route.confidence", { percent: ((status?.confidence ?? 0) * 100).toFixed(0) })}</div>}</div></td>
+                            <td data-label={t("return_route.key_asns")} className="max-w-[320px] p-3"><div className="return-route-cell-content"><div className="flex flex-wrap gap-1">{status?.asn_path?.length ? status.asn_path.map((asn) => <Badge key={asn} color="gray" variant="soft">{asn}</Badge>) : <span className="text-muted-foreground">-</span>}</div>{status?.route_path?.length ? <details className="mt-2 text-xs text-muted-foreground"><summary className="cursor-pointer">{t("return_route.full_path")}</summary><div className="mt-2 max-h-48 overflow-auto whitespace-pre font-mono leading-5 text-foreground">{status.route_path.join("\n")}</div></details> : null}{status?.last_error && <div className="mt-2 max-w-xs text-xs text-[var(--red-11)]">{status.last_error}</div>}</div></td>
+                            <td data-label={t("return_route.last_probe")} className="p-3 text-muted-foreground tabular-nums"><div className="return-route-cell-pair"><span>{formatTime(status?.last_checked_at, locale)}</span><div className="mt-1 text-xs text-muted-foreground">{t("return_route.every_minutes", { minutes: Math.round(task.interval / 60) })}</div></div></td>
                             <td data-label={t("common.action")} className="p-3"><Flex justify="start" gap="1" className="admin-card-actions"><IconButton variant="ghost" title={probing ? t("return_route.probing") : t("return_route.probe_now")} disabled={probing || !task.enabled} onClick={() => runNow(task.id)}>{probing ? <RefreshCw size={16} className="animate-spin" /> : <Play size={16} />}</IconButton><RouteTaskDialog task={task} nodes={nodes} onSaved={refreshTasksAfterChange} lineOptions={allLineOptions}><IconButton variant="ghost" title={t("common.edit")}><Pencil size={16} /></IconButton></RouteTaskDialog><IconButton variant="ghost" color="red" title={t("common.delete")} onClick={() => remove(task)}><Trash2 size={16} /></IconButton></Flex></td>
                           </tr>;
                         })}
@@ -1202,21 +1205,21 @@ function ReturnRouteContent() {
                 <div className="flex items-end"><Button variant="soft" disabled={!recordQuery.keyword && recordQuery.range === "24h" && !recordQuery.kind && !recordQuery.carrier && !recordQuery.region && !recordQuery.expected_line && !recordQuery.actual_line} onClick={() => setRecordQuery((current) => ({ ...current, page: 1, keyword: "", range: "24h", kind: "", carrier: "", region: "", expected_line: "", actual_line: "" }))}>{t("return_route.reset_filters")}</Button></div>
               </div>
 
-              {recordLoading ? <Loading text="" /> : recordData.events.length === 0 ? <div className="rounded-md border border-[var(--gray-a5)] bg-[var(--color-panel-solid)] p-10 text-center text-sm text-gray-500">{t("return_route.no_records")}</div> : (
+              {recordLoading ? <Loading text="" /> : recordData.events.length === 0 ? <div className="rounded-md border border-[var(--gray-a5)] bg-[var(--color-panel-solid)] p-10 text-center text-sm text-muted-foreground">{t("return_route.no_records")}</div> : (
                 <section className="admin-responsive-table-wrap overflow-hidden rounded-md border border-[var(--gray-a5)]">
                   <div className="admin-responsive-table-scroll overflow-x-auto">
                     <table className="admin-responsive-table w-full min-w-[1120px] text-left text-sm">
                       <thead className="admin-table-header text-sm"><tr><th className="p-3">{t("return_route.occurred_at")}</th><th className="p-3">{t("common.type")}</th><th className="p-3">{t("return_route.task_node")}</th><th className="p-3">{t("return_route.target")}</th><th className="p-3">{t("return_route.expected_route")}</th><th className="p-3">{t("return_route.route_change")}</th><th className="p-3">{t("return_route.key_asns")}</th><th className="p-3">{t("return_route.path")}</th></tr></thead>
-                      <tbody className="divide-y divide-gray-200 dark:divide-gray-800">
-                        {recordData.events.map((event) => <tr key={event.id} className="align-top hover:bg-gray-50/60 dark:hover:bg-gray-900/50">
-                          <td data-label={t("return_route.occurred_at")} className="p-3 whitespace-nowrap">{formatTime(event.occurred_at, locale)}</td>
+                      <tbody className="divide-y divide-[var(--gray-a4)]">
+                        {recordData.events.map((event) => <tr key={event.id} className="align-top transition-colors hover:bg-[var(--km-admin-surface-hover)]">
+                          <td data-label={t("return_route.occurred_at")} className="p-3 whitespace-nowrap text-muted-foreground tabular-nums">{formatTime(event.occurred_at, locale)}</td>
                           <td data-label={t("common.type")} className="p-3"><Badge color={event.kind === "recovery" ? "green" : "red"}>{event.kind === "recovery" ? t("return_route.recovery") : t("return_route.switch")}</Badge></td>
-                          <td data-label={t("return_route.task_node")} className="p-3"><div className="font-medium">{event.task_name || `#${event.task_id}`}</div><div className="mt-1 text-xs text-gray-500">{event.node_name || event.client}</div></td>
-                          <td data-label={t("return_route.target")} className="p-3"><div>{event.target || "-"}</div><div className="mt-1 text-xs text-gray-500">{event.carrier ? t("return_route.carrier_" + event.carrier, { defaultValue: event.carrier }) : "-"} · {event.region ? routeLabel(t, event.region, regions) : t("return_route.untagged")} · IPv{event.ip_version || 4}</div></td>
+                          <td data-label={t("return_route.task_node")} className="p-3"><div className="font-medium text-foreground">{event.task_name || `#${event.task_id}`}</div><div className="mt-1 text-xs text-muted-foreground">{event.node_name || event.client}</div></td>
+                          <td data-label={t("return_route.target")} className="p-3"><div>{event.target || "-"}</div><div className="mt-1 text-xs text-muted-foreground">{event.carrier ? t("return_route.carrier_" + event.carrier, { defaultValue: event.carrier }) : "-"} · {event.region ? routeLabel(t, event.region, regions) : t("return_route.untagged")} · IPv{event.ip_version || 4}</div></td>
                           <td data-label={t("return_route.expected_route")} className="p-3 font-medium">{event.expected_line ? routeLabel(t, event.expected_line, builtInLineLabels) : "-"}</td>
-                          <td data-label={t("return_route.route_change")} className="p-3 whitespace-nowrap"><span>{event.from_line ? routeLabel(t, event.from_line, builtInLineLabels) : "-"}</span><span className="px-2 text-gray-400">→</span><strong>{routeLabel(t, event.to_line, builtInLineLabels)}</strong></td>
-                          <td data-label={t("return_route.key_asns")} className="max-w-[260px] p-3"><div className="flex flex-wrap gap-1">{event.asn_path?.length ? event.asn_path.map((asn) => <Badge key={asn} color="gray" variant="soft">{asn}</Badge>) : <span className="text-gray-400">-</span>}</div></td>
-                          <td data-label={t("return_route.path")} className="p-3">{event.route_path?.length ? <details className="text-xs text-gray-500"><summary className="cursor-pointer">{t("return_route.full_path")}</summary><div className="mt-2 max-h-48 overflow-auto whitespace-pre font-mono leading-5">{event.route_path.join("\n")}</div></details> : <span className="text-gray-400">-</span>}</td>
+                          <td data-label={t("return_route.route_change")} className="p-3 whitespace-nowrap"><span>{event.from_line ? routeLabel(t, event.from_line, builtInLineLabels) : "-"}</span><span className="px-2 text-muted-foreground">→</span><strong>{routeLabel(t, event.to_line, builtInLineLabels)}</strong></td>
+                          <td data-label={t("return_route.key_asns")} className="max-w-[260px] p-3"><div className="flex flex-wrap gap-1">{event.asn_path?.length ? event.asn_path.map((asn) => <Badge key={asn} color="gray" variant="soft">{asn}</Badge>) : <span className="text-muted-foreground">-</span>}</div></td>
+                          <td data-label={t("return_route.path")} className="p-3">{event.route_path?.length ? <details className="text-xs text-muted-foreground"><summary className="cursor-pointer">{t("return_route.full_path")}</summary><div className="mt-2 max-h-48 overflow-auto whitespace-pre font-mono leading-5 text-foreground">{event.route_path.join("\n")}</div></details> : <span className="text-muted-foreground">-</span>}</td>
                         </tr>)}
                       </tbody>
                     </table>
@@ -1251,7 +1254,7 @@ function ReturnRouteContent() {
                   </Flex>
                 </div>
 
-                <section className="border-y border-gray-200 py-4 dark:border-gray-800">
+                <section className="border-y border-[var(--gray-a4)] py-4">
                   <div className="grid grid-cols-2 gap-x-6 gap-y-4 md:grid-cols-4">
                     <RuleStat label={t("return_route.version")} value={ruleView.status.rule_version || "-"} />
                     <RuleStat label={t("return_route.rule_source")} value={ruleView.status.source === "external" ? t("return_route.external_rules") : t("return_route.builtin_rules")} />
@@ -1275,18 +1278,22 @@ function ReturnRouteContent() {
                   <div className="admin-responsive-table-scroll overflow-x-auto">
                     <table className="admin-responsive-table w-full min-w-[760px] text-left text-sm">
                       <thead className="admin-table-header text-sm"><tr><th className="p-3">{t("return_route.route")}</th><th className="p-3">ASN</th><th className="p-3">{t("return_route.manual_prefix_signatures")}</th></tr></thead>
-                      <tbody className="divide-y divide-gray-200 dark:divide-gray-800">
-                        {ruleGroupOrder.map((group) => <tr key={group} className="align-top">
+                      <tbody className="divide-y divide-[var(--gray-a4)]">
+                        {ruleGroupOrder.map((group) => <tr key={group} className="align-top transition-colors hover:bg-[var(--km-admin-surface-hover)]">
                           <td data-label={t("return_route.route")} className="p-3 font-medium">{routeLabel(t, group, ruleGroupLabels, ruleGroupNames[group] || group)}</td>
-                          <td data-label="ASN" className="p-3"><div className="flex flex-wrap gap-1">{ruleView.rules.asn_groups[group]?.length ? ruleView.rules.asn_groups[group].map((asn) => <Badge key={asn} color="gray" variant="soft">AS{asn}</Badge>) : <span className="text-gray-400">-</span>}</div></td>
-                          <td data-label={t("return_route.manual_prefix_signatures")} className="p-3"><div className="flex flex-wrap gap-1">{ruleView.rules.prefix_groups[group]?.length ? ruleView.rules.prefix_groups[group].map((prefix) => <Badge key={prefix} color="blue" variant="soft">{prefix}</Badge>) : <span className="text-gray-400">-</span>}</div></td>
+                          <td data-label="ASN" className="p-3"><div className="flex flex-wrap gap-1">{ruleView.rules.asn_groups[group]?.length ? ruleView.rules.asn_groups[group].map((asn) => <Badge key={asn} color="gray" variant="soft">AS{asn}</Badge>) : <span className="text-muted-foreground">-</span>}</div></td>
+                          <td data-label={t("return_route.manual_prefix_signatures")} className="p-3"><div className="flex flex-wrap gap-1">{ruleView.rules.prefix_groups[group]?.length ? ruleView.rules.prefix_groups[group].map((prefix) => <Badge key={prefix} color="blue" variant="soft">{prefix}</Badge>) : <span className="text-muted-foreground">-</span>}</div></td>
                         </tr>)}
                       </tbody>
                     </table>
                   </div>
                 </section>
               </div>
-            ) : <Callout.Root color="gray"><Callout.Text>{t("return_route.rules_unavailable")}</Callout.Text></Callout.Root>}
+            ) : (
+              <div className="rounded-lg border border-[var(--gray-a5)] bg-transparent px-4 py-3 text-sm text-muted-foreground">
+                {t("return_route.rules_unavailable")}
+              </div>
+            )}
           </Tabs.Content>
         </Box>
       </Tabs.Root>
@@ -1316,12 +1323,20 @@ function recordRangeStart(range: string) {
 }
 
 function Summary({ label, value, icon, tone = "gray" }: { label: string; value: number; icon: React.ReactNode; tone?: "gray" | "green" | "red" }) {
-  const color = tone === "green" ? "text-green-600" : tone === "red" ? "text-red-600" : "text-gray-500";
-  return <div className="flex min-h-24 items-center justify-between rounded-md border border-[var(--gray-a5)] bg-[var(--color-panel-solid)] px-5 py-4"><div><div className="text-sm text-gray-500">{label}</div><div className="mt-1 text-2xl font-semibold">{value}</div></div><span className={color}>{icon}</span></div>;
+  const color = tone === "green" ? "text-[var(--green-11)]" : tone === "red" ? "text-[var(--red-11)]" : "text-[var(--accent-11)]";
+  return (
+    <section className="min-h-[112px] rounded-lg border border-[var(--gray-a5)] bg-transparent p-4">
+      <div className="flex items-center justify-between gap-3">
+        <span className="text-sm font-medium text-muted-foreground">{label}</span>
+        <span className={`flex size-7 items-center justify-center ${color}`}>{icon}</span>
+      </div>
+      <div className="mt-2 text-2xl font-bold tabular-nums text-foreground">{value}</div>
+    </section>
+  );
 }
 
 function RuleStat({ label, value, mono = false }: { label: string; value: string; mono?: boolean }) {
-  return <div className="min-w-0"><div className="text-xs text-gray-500">{label}</div><div className={`mt-1 break-words text-sm ${mono ? "font-mono" : "font-medium"}`}>{value}</div></div>;
+  return <div className="min-w-0"><div className="text-xs text-muted-foreground">{label}</div><div className={`mt-1 break-words text-sm text-foreground ${mono ? "font-mono" : "font-medium"}`}>{value}</div></div>;
 }
 
 export default function ReturnRoutePage() {

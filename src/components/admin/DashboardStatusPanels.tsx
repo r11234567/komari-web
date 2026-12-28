@@ -96,7 +96,7 @@ export function AlertOverviewPanel({
 
   return (
     <section
-      className="flex h-full min-w-0 flex-col rounded-md border bg-[var(--color-panel-solid)] p-3"
+      className="flex h-full min-w-0 flex-col rounded-lg border border-[var(--gray-a5)] bg-transparent p-4"
       style={{ containerType: "inline-size" }}
     >
       <PanelHeader
@@ -220,7 +220,7 @@ export function LatencyPanel({
     [points],
   );
   return (
-    <section className="min-h-[148px] rounded-md border bg-[var(--color-panel-solid)] p-3">
+    <section className="min-h-[148px] rounded-lg border border-[var(--gray-a5)] bg-transparent p-4">
       <PanelHeader
         title={t("admin_dashboard.latency_overview")}
         description={t("admin_dashboard.latency_overview_hint")}
@@ -234,7 +234,7 @@ export function LatencyPanel({
         )}
       />
       <div className="grid min-h-[78px] grid-cols-1 items-center gap-3 md:grid-cols-[17rem_minmax(0,1fr)]">
-        <div className="grid grid-cols-3 divide-x">
+        <div className="grid grid-cols-3 divide-x divide-[var(--gray-a4)]">
           {[
             [charts ? `${charts.latency.average.toFixed(0)} ms` : "-", t("admin_dashboard.average_latency"), "text-foreground"],
             [charts?.latency.targets ?? "-", t("admin_dashboard.monitor_targets"), "text-[var(--accent-11)]"],
@@ -256,7 +256,7 @@ export function LatencyPanel({
             className="h-[78px] w-full aspect-auto"
           >
             <LineChart data={points} margin={{ top: 3, right: 3, left: 0, bottom: 0 }}>
-              <CartesianGrid vertical={false} strokeDasharray="3 3" />
+              <CartesianGrid vertical={false} strokeDasharray="3 3" stroke="var(--km-admin-divider, var(--gray-a4))" />
               <XAxis
                 dataKey="timestamp"
                 type="number"
@@ -269,7 +269,7 @@ export function LatencyPanel({
               <YAxis hide domain={["auto", "auto"]} />
               <Tooltip
                 content={({ active, payload }) => active && payload?.length ? (
-                  <div className="rounded-md border bg-background px-3 py-2 text-xs shadow-sm">
+                  <div className="rounded-md border border-[var(--gray-a5)] bg-[var(--km-admin-surface-solid,var(--background))] px-3 py-2 text-xs shadow-sm">
                     <div className="text-muted-foreground">{String(payload[0]?.payload?.label ?? "-")}</div>
                     <div className="mt-1 font-medium">{Number(payload[0]?.value ?? 0).toFixed(1)} ms</div>
                   </div>
@@ -309,7 +309,7 @@ export function ReturnRouteStatusPanel({ data, locale }: { data: DashboardData; 
       to="/admin/return-route"
       className="group block h-full rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-8)]"
     >
-      <section className="h-full min-h-[286px] rounded-md border bg-[var(--color-panel-solid)] p-3 transition-colors group-hover:border-[var(--accent-a7)]">
+      <section className="h-full min-h-[286px] rounded-lg border border-[var(--gray-a5)] bg-transparent p-4 transition-colors group-hover:border-[var(--accent-a7)]">
         <PanelHeader
           title={t("admin_dashboard.return_route_status")}
           description={t("admin_dashboard.return_route_status_hint")}
@@ -335,7 +335,7 @@ export function ReturnRouteStatusPanel({ data, locale }: { data: DashboardData; 
                     background: `conic-gradient(var(--green-9) 0 ${healthyEnd}deg, var(--orange-9) ${healthyEnd}deg ${switchedEnd}deg, var(--red-9) ${switchedEnd}deg ${abnormalEnd}deg, var(--gray-a5) ${abnormalEnd}deg 360deg)`,
                   }}
                 >
-                  <div className="absolute inset-[10px] flex flex-col items-center justify-center rounded-full bg-[var(--color-panel-solid)]">
+                  <div className="absolute inset-[10px] flex flex-col items-center justify-center rounded-full bg-[var(--km-admin-canvas,var(--accent-1))]">
                     <span className="text-xl font-semibold tabular-nums">{healthy} / {total}</span>
                     <span className="mt-0.5 text-xs text-muted-foreground">{t("admin_dashboard.return_route_healthy")}</span>
                   </div>
@@ -408,7 +408,7 @@ export function StoragePanel({ data, locale }: { data: DashboardData; locale: st
   ];
 
   return (
-    <section className="h-full rounded-md border bg-[var(--color-panel-solid)] p-3">
+    <section className="h-full rounded-lg border border-[var(--gray-a5)] bg-transparent p-4">
       <PanelHeader
         title={t("admin_dashboard.database_usage")}
         trailing={<span className="text-sm font-semibold tabular-nums text-foreground">{formatBytes(storageTotal)}</span>}
@@ -492,7 +492,7 @@ export function ResourceRankingPanel({ data, limit }: { data: DashboardData; lim
   ];
 
   return (
-    <section className="rounded-md border bg-[var(--color-panel-solid)] p-3">
+    <section className="rounded-lg border border-[var(--gray-a5)] bg-transparent p-4">
       <PanelHeader
         title={t("admin_dashboard.resource_ranking")}
         description={t("admin_dashboard.resource_ranking_hint")}

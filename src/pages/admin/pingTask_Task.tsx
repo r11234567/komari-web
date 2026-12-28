@@ -388,7 +388,7 @@ const Row = ({
                   value={form.clients}
                   onChange={(v) => setForm((f) => ({ ...f, clients: v }))}
                 />
-                <label className="text-sm font-normal text-gray-500">
+                <label className="text-sm font-normal text-muted-foreground">
                   {t("common.selected", { count: form.clients.length })}
                 </label>
                 <label className="flex min-h-10 items-center gap-2 text-sm font-normal">
@@ -400,7 +400,7 @@ const Row = ({
                   />
                   <span>{t("ping.default_on")}</span>
                 </label>
-                <label className="text-sm font-normal text-gray-500">
+                <label className="text-sm font-normal text-muted-foreground">
                   {t("ping.default_on_description")}
                 </label>
               </Flex>

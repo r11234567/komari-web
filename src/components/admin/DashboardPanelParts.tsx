@@ -13,7 +13,7 @@ export function OverviewSkeleton() {
   return (
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
       {[0, 1, 2, 3].map((item) => (
-        <div key={item} className="h-[112px] rounded-md border bg-[var(--color-panel-solid)] p-3">
+        <div key={item} className="h-[112px] rounded-lg border border-[var(--gray-a5)] bg-transparent p-4">
           <Skeleton width="7rem" height="1rem" />
           <Skeleton className="mt-4" width="9rem" height="1.9rem" />
           <Skeleton className="mt-3" width="72%" height="0.85rem" />
@@ -42,7 +42,7 @@ export function SummaryPanel({
     orange: "text-[var(--orange-11)]",
   }[tone];
   return (
-    <section className="min-h-[112px] rounded-md border bg-[var(--color-panel-solid)] p-3">
+    <section className="min-h-[112px] rounded-lg border border-[var(--gray-a5)] bg-transparent p-4">
       <div className="flex items-center justify-between gap-3">
         <span className="text-sm font-medium text-muted-foreground">{label}</span>
         <span className={`flex size-7 items-center justify-center ${toneClass}`}>{icon}</span>

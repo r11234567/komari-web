@@ -235,7 +235,7 @@ const Header = ({
               </Flex>
               {command && (
                 <details>
-                  <summary className="cursor-pointer text-sm text-gray-500">{t("admin.nodeTable.addDialog.viewCommand")}</summary>
+                  <summary className="cursor-pointer text-sm text-muted-foreground">{t("admin.nodeTable.addDialog.viewCommand")}</summary>
                   <pre className="mt-2 rounded bg-[var(--gray-a3)] p-3 text-xs whitespace-pre-wrap break-all">{command}</pre>
                 </details>
               )}

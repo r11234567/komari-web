@@ -89,7 +89,7 @@ export default function PluginLogsDialog({ short, onClose }: { short: string; on
         </Flex>
         {error && <Text as="p" role="alert" size="2" color="red" mb="2">{error}</Text>}
         <pre ref={viewport} tabIndex={0} onWheel={(event) => { if (event.deltaY < 0) setFollow(false); }}
-          className="h-[min(55vh,34rem)] overflow-auto whitespace-pre-wrap wrap-anywhere rounded-md bg-gray-1 p-3 text-xs">
+          className="h-[min(55vh,34rem)] overflow-auto whitespace-pre-wrap wrap-anywhere rounded-md border border-[var(--gray-a5)] bg-[var(--gray-a2)] p-3 text-xs">
           {logs ? logs.split("\n").map((line, index) => (
             <span key={index} className={errorLine.test(line) ? "text-[var(--red-11)]" : undefined}>{line}{"\n"}</span>
           )) : logs === undefined && !error ? t("common.loading", "Loading…") : t("plugin.no_logs", "No logs")}
