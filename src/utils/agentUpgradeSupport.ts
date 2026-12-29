@@ -41,7 +41,7 @@ export type UpgradeTargetWarningReason =
   | "invalid_target";
 
 export type UpgradeTargetCheck =
-  | { ok: true; note?: "snapshot_to_snapshot" }
+  | { ok: true; note?: "snapshot_to_snapshot" | "stable_to_snapshot" | "stable_to_snapshot_legacy_host" }
   | { ok: false; reason: UpgradeTargetWarningReason };
 
 type ParsedSemver = {
@@ -91,6 +91,60 @@ function parseSnapshotTimestamp(version: string): bigint | null {
   return BigInt(match[1]);
 }
 
+function parseSnapshotDate(version: string): Date | null {
+  const match = version.trim().match(SNAPSHOT_RE);
+  if (!match) return null;
+  const digits = match[1];
+  let year: number, month: number, day: number, hour: number, minute: number, second = 0;
+  if (digits.length === 10) {
+    year = 2000 + Number(digits.slice(0, 2));
+    month = Number(digits.slice(2, 4));
+    day = Number(digits.slice(4, 6));
+    hour = Number(digits.slice(6, 8));
+    minute = Number(digits.slice(8, 10));
+  } else if (digits.length === 12) {
+    year = Number(digits.slice(0, 4));
+    month = Number(digits.slice(4, 6));
+    day = Number(digits.slice(6, 8));
+    hour = Number(digits.slice(8, 10));
+    minute = Number(digits.slice(10, 12));
+  } else if (digits.length === 14) {
+    year = Number(digits.slice(0, 4));
+    month = Number(digits.slice(4, 6));
+    day = Number(digits.slice(6, 8));
+    hour = Number(digits.slice(8, 10));
+    minute = Number(digits.slice(10, 12));
+    second = Number(digits.slice(12, 14));
+  } else {
+    return null;
+  }
+  const ms = Date.UTC(year, month - 1, day, hour, minute, second);
+  const dt = new Date(ms);
+  if (
+    dt.getUTCFullYear() !== year ||
+    dt.getUTCMonth() !== month - 1 ||
+    dt.getUTCDate() !== day ||
+    dt.getUTCHours() !== hour ||
+    dt.getUTCMinutes() !== minute ||
+    dt.getUTCSeconds() !== second
+  ) {
+    return null;
+  }
+  return dt;
+}
+
+export function isLegacyStableHostVersion(version: string | undefined): boolean {
+  const parsed = parseSemver(version ?? "");
+  if (!parsed) return false;
+  if (parsed.major !== 1) return parsed.major < 1;
+  if (parsed.minor !== 3) return parsed.minor < 3;
+  return parsed.patch <= 0;
+}
+
+export function isSnapshotVersion(version: string | undefined): boolean {
+  return parseSnapshotTimestamp(version ?? "") !== null;
+}
+
 function normalizeVersion(version: string): string {
   return version.trim().replace(/^v/, "");
 }
@@ -108,6 +162,7 @@ function isLegacySemver(version: string): boolean {
 export function classifyAgentUpgradeTarget(
   currentVersion: string | undefined,
   targetVersion: string,
+  releaseTimes?: Record<string, string>,
 ): UpgradeTargetCheck {
   const target = targetVersion.trim();
   if (!target) return { ok: true };
@@ -143,6 +198,18 @@ export function classifyAgentUpgradeTarget(
     return { ok: true, note: "snapshot_to_snapshot" };
   }
   if (curSemver && targetSnap !== null) {
+    const publishedRaw = releaseTimes?.[normalizeVersion(current)];
+    const publishedMs = publishedRaw ? Date.parse(publishedRaw) : NaN;
+    const snapDate = parseSnapshotDate(target);
+    if (Number.isFinite(publishedMs) && snapDate) {
+      if (snapDate.getTime() > publishedMs) {
+        return {
+          ok: true,
+          note: isLegacyStableHostVersion(current) ? "stable_to_snapshot_legacy_host" : "stable_to_snapshot",
+        };
+      }
+      return { ok: false, reason: "downgrade" };
+    }
     return { ok: false, reason: "stable_to_snapshot" };
   }
   if (!curSemver && targetSemver) {
@@ -277,7 +344,7 @@ export function recommendedBatchTargetVersion(
 }
 
 export function buildManualUpgradeCommand(
-  kind: "sync" | "enable_timer",
+  kind: "sync" | "sync_allow_downgrade" | "enable_timer",
   manifest?: string,
   serviceName?: string,
 ): string {
@@ -288,6 +355,9 @@ export function buildManualUpgradeCommand(
       : "/etc/komari/services/komari-agent.json");
   if (kind === "enable_timer") {
     return `sudo komari-host renew-panel-trust --manifest ${resolvedManifest} --enable-timer`;
+  }
+  if (kind === "sync_allow_downgrade") {
+    return `sudo komari-host sync-panel-upgrade --manifest ${resolvedManifest} --allow-downgrade`;
   }
   return `sudo komari-host sync-panel-upgrade --manifest ${resolvedManifest}`;
 }

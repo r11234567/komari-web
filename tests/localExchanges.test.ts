@@ -3,7 +3,8 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { formatWorkloadDisplayName } from "../src/utils/localExchanges.ts";
+import { canonicalWorkloadKey, formatWorkloadDisplayName } from "../src/utils/localExchanges.ts";
+import { socketProgramTotals } from "../src/utils/socketPrograms.ts";
 
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -22,6 +23,28 @@ test("formatWorkloadDisplayName maps unknown and legacy cgroup labels cleanly", 
     formatWorkloadDisplayName(scope, unknown, new Map([[containerId, "nginx"]])),
     "docker:nginx",
   );
+});
+
+test("canonicalWorkloadKey and socketProgramTotals collapse duplicate unknown cgroups", () => {
+  assert.equal(canonicalWorkloadKey("cgroup-unknown"), "cgroup-unknown");
+  assert.equal(canonicalWorkloadKey("cgroup-12345"), "cgroup-unknown");
+  assert.equal(canonicalWorkloadKey("cgroup-98765"), "cgroup-unknown");
+  assert.equal(canonicalWorkloadKey("cgroup-12345:custom-pool"), "cgroup-custom-pool");
+  assert.equal(canonicalWorkloadKey("komari-agent.service"), "komari-agent.service");
+
+  const totals = socketProgramTotals([
+    {
+      socketProgramState: "healthy",
+      socketPrograms: [
+        { workload: "cgroup-12345", comm: "komari-host", bytes: { rxBytes: 100n, txBytes: 200n } },
+        { workload: "cgroup-67890", comm: "komari-host", bytes: { rxBytes: 50n, txBytes: 25n } },
+        { workload: "cgroup-unknown", comm: "komari-host", bytes: { rxBytes: 10n, txBytes: 5n } },
+        { workload: "komari-agent.service", comm: "komari-agent", bytes: { rxBytes: 1n, txBytes: 2n } },
+      ],
+    } as never,
+  ]);
+  assert.deepEqual([...totals.groups.keys()].sort(), ["cgroup-unknown", "komari-agent.service"]);
+  assert.deepEqual(totals.groups.get("cgroup-unknown")?.get("komari-host"), { rx: 160n, tx: 230n });
 });
 
 test("storage_update and common.cancel i18n keys exist without mojibake", () => {

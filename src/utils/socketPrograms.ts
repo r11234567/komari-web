@@ -1,4 +1,5 @@
 import type { TrafficEvidenceHour } from "@komari/proto/komari/metrics/v1/metrics_pb";
+import { canonicalWorkloadKey } from "./localExchanges.ts";
 
 export function socketProgramTotals(hours: TrafficEvidenceHour[]) {
   const groups = new Map<string, Map<string, { rx: bigint; tx: bigint }>>();
@@ -19,8 +20,9 @@ export function socketProgramTotals(hours: TrafficEvidenceHour[]) {
     }
     for (const r of h.socketPrograms ?? []) {
       if (!r.bytes) continue;
-      const group = groups.get(r.workload) ?? new Map<string, { rx: bigint; tx: bigint }>();
-      groups.set(r.workload, group);
+      const workload = canonicalWorkloadKey(r.workload);
+      const group = groups.get(workload) ?? new Map<string, { rx: bigint; tx: bigint }>();
+      groups.set(workload, group);
       const prev = group.get(r.comm) ?? { rx: 0n, tx: 0n };
       group.set(r.comm, { rx: prev.rx + r.bytes.rxBytes, tx: prev.tx + r.bytes.txBytes });
     }

@@ -44,6 +44,26 @@ test("classifyAgentUpgradeTarget validates semver, snapshot, and invalid targets
   assert.deepEqual(classifyAgentUpgradeTarget("1.2.102-rc.1", "1.2.102"), { ok: true });
   assert.deepEqual(classifyAgentUpgradeTarget("1.2.102", "1.2.102-rc.1"), { ok: false, reason: "downgrade" });
   assert.deepEqual(classifyAgentUpgradeTarget("1.2.101", "Snapshot-2612231230"), { ok: false, reason: "stable_to_snapshot" });
+  const releaseTimes = {
+    "1.3.0": "2026-12-28T12:00:00Z",
+    "1.3.1": "2026-12-28T12:00:00Z",
+  };
+  assert.deepEqual(classifyAgentUpgradeTarget("1.3.0", "Snapshot-2612290514", releaseTimes), {
+    ok: true,
+    note: "stable_to_snapshot_legacy_host",
+  });
+  assert.deepEqual(classifyAgentUpgradeTarget("1.3.1", "Snapshot-2612290514", releaseTimes), {
+    ok: true,
+    note: "stable_to_snapshot",
+  });
+  assert.deepEqual(classifyAgentUpgradeTarget("1.3.0", "Snapshot-2612270514", releaseTimes), {
+    ok: false,
+    reason: "downgrade",
+  });
+  assert.equal(
+    buildManualUpgradeCommand("sync_allow_downgrade", "/etc/komari/services/custom.json"),
+    "sudo komari-host sync-panel-upgrade --manifest /etc/komari/services/custom.json --allow-downgrade",
+  );
   assert.deepEqual(classifyAgentUpgradeTarget("Snapshot-2612230953", "1.2.101"), { ok: true });
   assert.deepEqual(classifyAgentUpgradeTarget("Snapshot-2612230953", "Snapshot-2612231230"), {
     ok: true,

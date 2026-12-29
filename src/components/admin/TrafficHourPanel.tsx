@@ -1,5 +1,5 @@
 import { useId, useState } from "react";
-import { formatWorkloadDisplayName } from "@/utils/localExchanges";
+import { canonicalWorkloadKey, formatWorkloadDisplayName } from "@/utils/localExchanges";
 import { socketProgramTotals } from "@/utils/socketPrograms";
 import {TrafficLocalExchanges} from "./TrafficLocalExchanges";
 import {TrafficContainerPaths} from "./TrafficContainerPaths";
@@ -58,9 +58,10 @@ export function TrafficHourPanel({ rows, now, count, node }: { rows: TrafficEvid
   const workloadCounts = new Map<string, { rx: bigint; tx: bigint; total: bigint }>();
   for (const row of available) {
     for (const [name, counts] of Object.entries(row.workloads)) {
-      const old = workloadCounts.get(name) ?? { rx: 0n, tx: 0n, total: 0n };
+      const key = canonicalWorkloadKey(name);
+      const old = workloadCounts.get(key) ?? { rx: 0n, tx: 0n, total: 0n };
       const rx = old.rx + counts.rxBytes, tx = old.tx + counts.txBytes;
-      workloadCounts.set(name, { rx, tx, total: rx + tx });
+      workloadCounts.set(key, { rx, tx, total: rx + tx });
     }
   }
   const workloadRows = [...workloadCounts].sort(([a, x], [b, y]) =>
@@ -203,7 +204,13 @@ export function TrafficHourPanel({ rows, now, count, node }: { rows: TrafficEvid
             const elapsed = start === current ? Math.max(0, Math.min(HOUR, Number(row.through?.seconds ?? 0n) - start)) : HOUR;
             const gap = coverage ? Math.max(0, elapsed - coverage.coveredSeconds) : undefined;
             const sources = Object.entries(row.attributedServices);
-            const services = Object.entries(row.workloads).sort(([, a], [, b]) => {
+            const hourServices = new Map<string, { rxBytes: bigint; txBytes: bigint }>();
+            for (const [name, n] of Object.entries(row.workloads)) {
+              const key = canonicalWorkloadKey(name);
+              const prev = hourServices.get(key) ?? { rxBytes: 0n, txBytes: 0n };
+              hourServices.set(key, { rxBytes: prev.rxBytes + n.rxBytes, txBytes: prev.txBytes + n.txBytes });
+            }
+            const services = [...hourServices.entries()].sort(([, a], [, b]) => {
               const x = a.rxBytes + a.txBytes, y = b.rxBytes + b.txBytes;
               return x === y ? 0 : x > y ? -1 : 1;
             });
