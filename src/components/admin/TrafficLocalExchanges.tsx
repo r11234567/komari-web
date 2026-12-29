@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
 import type { TrafficEvidenceHour } from "@komari/proto/komari/metrics/v1/metrics_pb";
-import { isSystemWorkload, systemExchangeTotals } from "@/utils/localExchanges";
+import { formatWorkloadDisplayName, isSystemWorkload, systemExchangeTotals } from "@/utils/localExchanges";
 
 type Directions = [bigint | undefined, bigint | undefined];
 type Pair = { left: string; right: string; via: string; totals: Directions; hourly: Map<number, Directions> };
@@ -36,7 +36,7 @@ export function TrafficLocalExchanges({count,hours,label}:{count:number;hours:Tr
   const system = (r: Pair) => isSystemWorkload(r.left) || isSystemWorkload(r.right);
   const systemRows = sorted.filter(system);
   const format = (n: bigint | undefined) => n === undefined ? "—" : label(n);
-  const name = (value: string) => /^cgroup-\d+$/.test(value) ? t("trafficEvidence.unknownWorkload") : value.replace(/^cgroup-\d+:/, "");
+  const name = (value: string) => formatWorkloadDisplayName(value, t("trafficEvidence.unknownWorkload"));
   const full = systemTotals.complete && systemTotals.measured === count;
   const time = new Intl.DateTimeFormat(i18n.resolvedLanguage, { month:"short", day:"numeric", hour:"2-digit", minute:"2-digit", timeZoneName:"short" });
   const row = (r: Pair) => <details key={JSON.stringify([r.left,r.right,r.via])} className="border-t border-[var(--gray-a4)] py-2 text-sm">
