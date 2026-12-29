@@ -11,7 +11,7 @@ import {
   SettingCardSwitch,
 } from "@/components/admin/SettingCard";
 import { toast } from "sonner";
-import Loading from "@/components/loading";
+import { AdminPageLoading } from "@/components/admin/AdminLoading";
 import { DownloadIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -125,7 +125,7 @@ export default function SiteSettings() {
     });
   };
   if (loading) {
-    return <Loading />;
+    return <AdminPageLoading variant="form" />;
   }
 
   if (error) {

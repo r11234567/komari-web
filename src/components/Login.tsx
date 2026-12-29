@@ -31,6 +31,7 @@ type LoginFormProps = {
   nativePasskey?: boolean;
   onOAuthLoginStart?: () => void;
   onPasskeyLoginStart?: () => void;
+  skipRefreshOnSuccess?: boolean;
 };
 
 function oauthLoginURL(returnTo: string = "/admin/dashboard"): string {
@@ -44,6 +45,7 @@ export const LoginForm = ({
   nativePasskey: nativePasskeyProp,
   onOAuthLoginStart,
   onPasskeyLoginStart,
+  skipRefreshOnSuccess = false,
 }: LoginFormProps) => {
   const { refresh } = useAccount();
   const { publicInfo } = usePublicInfo();
@@ -52,7 +54,9 @@ export const LoginForm = ({
   const [password, setPassword] = React.useState("");
   const [errorMsg, setErrorMsg] = React.useState("");
   const onAuthenticated = async () => {
-    await refresh();
+    if (!skipRefreshOnSuccess) {
+      await refresh();
+    }
     if (onLoginSuccess) onLoginSuccess();
     else window.location.assign("/admin/dashboard");
   };

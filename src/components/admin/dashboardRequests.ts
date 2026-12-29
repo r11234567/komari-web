@@ -1,16 +1,18 @@
-
 import {
     requestDashboardChartSeries,
-    requestDashboardSummary
+    requestDashboardSummary,
+    requestTrafficTrend,
 } from "@/api/connect/dashboard";
 import {
     type DashboardChartsData,
-    type DashboardData
+    type DashboardData,
+    type DashboardTrafficTrend,
 } from "@/utils/dashboard";
 import { readDashboardSession, writeDashboardSession } from "@/utils/dashboardSession";
 
 let dashboardSnapshot: { accountKey: string; key: string; data: DashboardData } | null = null;
 let dashboardChartsSnapshot: { accountKey: string; key: string; data: DashboardChartsData } | null = null;
+let dashboardTrafficTrendSnapshot: { accountKey: string; data: DashboardTrafficTrend } | null = null;
 
 export async function requestDashboard(
   sections: string[],
@@ -40,6 +42,17 @@ export async function requestDashboardCharts(
   return data;
 }
 
+export async function requestDashboardTrafficTrend(
+  accountKey: string,
+  signal: AbortSignal,
+): Promise<DashboardTrafficTrend> {
+  const data = await requestTrafficTrend(signal);
+  signal.throwIfAborted();
+  dashboardTrafficTrendSnapshot = { accountKey, data };
+  writeDashboardSession("traffic_trend", accountKey, "active", data);
+  return data;
+}
+
 export function getDashboardSnapshot(key: string, accountKey = "authenticated"): DashboardData | null {
   if (dashboardSnapshot?.accountKey === accountKey && dashboardSnapshot.key === key) {
     return dashboardSnapshot.data;
@@ -55,5 +68,14 @@ export function getDashboardChartsSnapshot(key: string, accountKey = "authentica
   }
   const data = readDashboardSession<DashboardChartsData>("charts", accountKey, key);
   if (data) dashboardChartsSnapshot = { accountKey, key, data };
+  return data;
+}
+
+export function getDashboardTrafficTrendSnapshot(accountKey = "authenticated"): DashboardTrafficTrend | null {
+  if (dashboardTrafficTrendSnapshot?.accountKey === accountKey) {
+    return dashboardTrafficTrendSnapshot.data;
+  }
+  const data = readDashboardSession<DashboardTrafficTrend>("traffic_trend", accountKey, "active");
+  if (data) dashboardTrafficTrendSnapshot = { accountKey, data };
   return data;
 }

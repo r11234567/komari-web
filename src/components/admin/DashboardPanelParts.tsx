@@ -1,4 +1,4 @@
-import { Callout, Skeleton } from "@radix-ui/themes";
+import { Callout } from "@radix-ui/themes";
 import {
     AlertCircle
 } from "lucide-react";
@@ -14,9 +14,9 @@ export function OverviewSkeleton() {
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
       {[0, 1, 2, 3].map((item) => (
         <div key={item} className="h-[112px] rounded-lg border border-[var(--gray-a5)] bg-transparent p-4">
-          <Skeleton width="7rem" height="1rem" />
-          <Skeleton className="mt-4" width="9rem" height="1.9rem" />
-          <Skeleton className="mt-3" width="72%" height="0.85rem" />
+          <div className="km-shimmer-bar h-3.5 w-28" />
+          <div className="km-shimmer-bar mt-4 h-7 w-32" />
+          <div className="km-shimmer-bar mt-3 h-3 w-[72%]" />
         </div>
       ))}
     </div>

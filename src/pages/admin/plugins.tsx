@@ -28,7 +28,8 @@ import {
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import Loading from "@/components/loading";
+import { AdminPageLoading } from "@/components/admin/AdminLoading";
+import { getAdminCache, setAdminCache } from "@/utils/adminCache";
 import PluginConfigDialog from "@/components/admin/PluginConfigDialog";
 import PluginPackageManager, { PluginPackageApprovalDialog } from "@/components/admin/PluginPackageManager";
 import { PluginJobTargets } from "@/components/admin/PluginJobTargets";
@@ -64,7 +65,9 @@ export default function PluginsPage() {
     [language],
   );
 
-  const [plugins, setPlugins] = useState<PluginInfo[]>([]);
+  const pluginsCacheKey = "admin:plugins";
+  const initialPlugins = getAdminCache<PluginInfo[]>(pluginsCacheKey);
+  const [plugins, setPlugins] = useState<PluginInfo[]>(() => initialPlugins ?? []);
   const [packageRevision, setPackageRevision] = useState(0);
   const [installedPackages, setInstalledPackages] = useState<Map<string, PluginPackage>>();
   const [search, setSearch] = useState("");
@@ -80,7 +83,7 @@ export default function PluginsPage() {
     setSlideDirection(order.indexOf(value) > order.indexOf(statusFilter) ? 1 : -1);
     setStatusFilter(value);
   };
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(initialPlugins === undefined);
   const [sandbox, setSandbox] = useState<{ ready: boolean; detail: string; diagnostic?: string; docker?: boolean; checkedAt?: string }>();
   const [uploading, setUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
@@ -98,7 +101,9 @@ export default function PluginsPage() {
 
   const loadList = useCallback(async (signal = AbortSignal.timeout(15_000)) => {
     try {
-      setPlugins(await listAdminPlugins(signal));
+      const next = await listAdminPlugins(signal);
+      setAdminCache(pluginsCacheKey, next);
+      setPlugins(next);
       setPackageRevision(value => value + 1);
     } catch (error) {
       if (signal.aborted) return;
@@ -268,7 +273,7 @@ export default function PluginsPage() {
     }
   };
 
-  if (loading) return <Loading />;
+  if (loading) return <AdminPageLoading variant="cards" />;
 
   return (
     <Box className="km-page-admin-plugins p-4 space-y-4">

@@ -178,3 +178,19 @@ test('AccountTwoFactorGate re-checks automatically when /api/me delivers active 
   assert.equal(verified,1,'late sudo hydration should unlock /admin/account without re-prompting');
  }finally{clearSudo();await act(async()=>root.unmount());host.remove();}
 });
+
+test('AccountTwoFactorGate hides the 2FA prompt card while verifying active sudo',async()=>{
+ let resolveFetch!: (value: Response) => void;
+ let verified=0;
+ globalThis.fetch=()=>new Promise<Response>((resolve)=>{resolveFetch=resolve;});
+ grantOptimisticSudo(60_000);
+ const host=document.createElement('div');document.body.appendChild(host);const root=createRoot(host);
+ try{
+  await act(async()=>root.render(createElement(AccountTwoFactorGate,{onVerified:()=>{verified++;}})));
+  assert.equal(host.querySelector('.km-account-2fa-gate'),null,'checking mode should not flash the 2FA card');
+  assert.equal(host.querySelector('[data-proof-resource]'),null,'checking mode should not render credential prompt');
+  assert.equal(verified,0);
+  await act(async()=>{resolveFetch(Response.json({status:'success',data:'2FA verified successfully'}));});
+  assert.equal(verified,1);
+ }finally{clearSudo();await act(async()=>root.unmount());host.remove();}
+});

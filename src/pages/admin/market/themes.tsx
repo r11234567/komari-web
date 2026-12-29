@@ -1,4 +1,4 @@
-import Loading from "@/components/loading";
+import { AdminPageLoading } from "@/components/admin/AdminLoading";
 import SensitiveActionDialog, { type SensitiveAction } from "@/components/SensitiveActionDialog";
 import ThemeOriginNotice from "@/components/admin/ThemeOriginNotice";
 import { useAdminNavigation } from "@/contexts/AdminNavigationContext";
@@ -347,7 +347,7 @@ export default function ThemeMarketPage() {
     }
   };
 
-  if (loading) return <Loading />;
+  if (loading) return <AdminPageLoading variant="cards" />;
 
   return (
     <Box className="km-page-admin-market-themes p-4 md:p-6 space-y-5">

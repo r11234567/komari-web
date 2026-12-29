@@ -3,7 +3,7 @@ import { Button, Callout, Flex } from "@radix-ui/themes";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { AlertTriangle } from "lucide-react";
-import Loading from "@/components/loading";
+import { AdminPageLoading } from "@/components/admin/AdminLoading";
 import SensitiveActionDialog, { type SensitiveAction } from "@/components/SensitiveActionDialog";
 import {
   SettingCardButton,
@@ -150,7 +150,7 @@ export default function XtermjsSettingsPage() {
     !isTransparentBackground(settings.terminalOptions.theme.background);
 
   if (loading) {
-    return <Loading />;
+    return <AdminPageLoading variant="form" />;
   }
 
   if (error) {

@@ -13,7 +13,8 @@ import {
 
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
-import Loading from "@/components/loading";
+import { AdminPageLoading } from "@/components/admin/AdminLoading";
+import { getAdminCache, setAdminCache } from "@/utils/adminCache";
 import PluginIcon from "@/components/admin/PluginIcon";
 import ConfigFormTabs from "@/components/admin/ConfigFormTabs";
 import {
@@ -31,8 +32,10 @@ export default function PluginConfigPage() {
   const language = i18n.resolvedLanguage || i18n.language || "";
 
   const [searchParams] = useSearchParams();
-  const [plugins, setPlugins] = useState<PluginInfo[]>([]);
-  const [loading, setLoading] = useState(true);
+  const pluginsCacheKey = "admin:plugins";
+  const initialPlugins = getAdminCache<PluginInfo[]>(pluginsCacheKey);
+  const [plugins, setPlugins] = useState<PluginInfo[]>(() => initialPlugins ?? []);
+  const [loading, setLoading] = useState(initialPlugins === undefined);
   const [selected, setSelected] = useState<PluginInfo | null>(null);
   const [autoSelectDone, setAutoSelectDone] = useState(false);
   const [configuration, setConfiguration] = useState<PluginConfiguration | null>(null);
@@ -62,7 +65,9 @@ export default function PluginConfigPage() {
 
   const loadList = useCallback(async (signal = AbortSignal.timeout(15_000)) => {
     try {
-      setPlugins(await listAdminPlugins(signal));
+      const next = await listAdminPlugins(signal);
+      setAdminCache(pluginsCacheKey, next);
+      setPlugins(next);
     } catch (e) {
       if (signal.aborted) return;
       toast.error(e instanceof Error ? e.message : String(e));
@@ -179,7 +184,7 @@ export default function PluginConfigPage() {
     }
   };
 
-  if (loading) return <Loading />;
+  if (loading) return <AdminPageLoading variant="form" />;
 
   const isSavingSelected = Boolean(selected && savingShorts[selected.short]);
   const items: PluginConfigItem[] = Array.isArray(configuration?.data)
@@ -223,7 +228,7 @@ export default function PluginConfigPage() {
                   <Callout.Text>{t("plugin.config_select_hint", "Select a plugin to configure")}</Callout.Text>
                 </Callout.Root>
               ) : loadingConfig ? (
-                <Loading />
+                <AdminPageLoading variant="form" className="p-0 md:p-0" />
               ) : error ? (
                 <Callout.Root color="red">
                   <Callout.Text>{error}</Callout.Text>

@@ -3,7 +3,7 @@ import { Flex, Heading, Callout, Button } from "@radix-ui/themes";
 import { usePublicInfo } from "@/contexts/PublicInfoContext";
 import ConfigFormTabs from "@/components/admin/ConfigFormTabs";
 import { toast } from "sonner";
-import Loading from "@/components/loading";
+import { AdminPageLoading } from "@/components/admin/AdminLoading";
 import { useTranslation } from "react-i18next";
 import { resolveI18nText, type I18nText } from "@/utils/i18nText";
 import {
@@ -182,7 +182,7 @@ const ThemeManaged: React.FC = () => {
           <Callout.Text>{error}</Callout.Text>
         </Callout.Root>
       )}
-      {loading && firstLoading && <Loading />}
+      {loading && firstLoading && <AdminPageLoading variant="form" className="p-0 md:p-0" />}
       {!loading && !error && fields.length === 0 && theme !== "default" && (
         <Callout.Root>
           <Callout.Text>{t("theme.no_config")}</Callout.Text>

@@ -1,5 +1,5 @@
 import React from "react";
-import { Button, Callout, Skeleton } from "@radix-ui/themes";
+import { Button, Callout } from "@radix-ui/themes";
 import {
   AlertCircle,
   ArrowDownToLine,
@@ -21,6 +21,7 @@ import {
   DailyTrafficRankingPanel,
   getDashboardChartsSnapshot,
   getDashboardSnapshot,
+  getDashboardTrafficTrendSnapshot,
   LatencyPanel,
   LatencyJitterRankingPanel,
   LatencyRankingPanel,
@@ -28,14 +29,15 @@ import {
   PacketLossRankingPanel,
   requestDashboard,
   requestDashboardCharts,
+  requestDashboardTrafficTrend,
   ResourceRankingPanel,
   ReturnRouteStatusPanel,
   StoragePanel,
   SummaryPanel,
   TrafficTrendPanel,
 } from "@/components/admin/DashboardPanels";
+import { AdminCardPlaceholder } from "@/components/admin/AdminLoading";
 import { useDashboardSettings } from "@/hooks/useDashboardSettings";
-import { requestTrafficTrend } from "@/api/connect/dashboard";
 import { isAbortError } from "@/api/connect/client";
 import {
   dashboardLocalStorageTotal,
@@ -120,8 +122,9 @@ export default function AdminDashboard() {
 
   const [data, setData] = React.useState<DashboardData | null>(() => getDashboardSnapshot(summaryKey, accountKey));
   const [charts, setCharts] = React.useState<DashboardChartsData | null>(() => getDashboardChartsSnapshot(chartKey, accountKey));
-  const [trafficTrend, setTrafficTrend] = React.useState<DashboardTrafficBucket[] | null>(null);
-  const [trafficTrendStatus, setTrafficTrendStatus] = React.useState<DashboardTrafficTrend | null>(null);
+  const initialTrafficTrend = getDashboardTrafficTrendSnapshot(accountKey);
+  const [trafficTrend, setTrafficTrend] = React.useState<DashboardTrafficBucket[] | null>(() => initialTrafficTrend?.buckets ?? null);
+  const [trafficTrendStatus, setTrafficTrendStatus] = React.useState<DashboardTrafficTrend | null>(() => initialTrafficTrend);
   const [billing, setBilling] = React.useState<BillingOverview | null>(() => getBillingSnapshot<BillingOverview>(billingURL));
   const [loading, setLoading] = React.useState(() => getDashboardSnapshot(summaryKey, accountKey) === null);
   const [error, setError] = React.useState<string | null>(null);
@@ -174,7 +177,7 @@ export default function AdminDashboard() {
       return;
     }
     try {
-      const next = await requestTrafficTrend(signal);
+      const next = await requestDashboardTrafficTrend(accountKey, signal);
       if (signal.aborted) return;
       setTrafficTrend(next.buckets);
       setTrafficTrendStatus(next);
@@ -184,7 +187,7 @@ export default function AdminDashboard() {
         setTrafficTrendError(reason instanceof Error ? reason.message : String(reason));
       }
     }
-  }, [chartSections]);
+  }, [accountKey, chartSections]);
 
   const loadBilling = React.useCallback(async (signal: AbortSignal) => {
     if (!costCenterVisible) {
@@ -203,35 +206,38 @@ export default function AdminDashboard() {
   const refreshAll = React.useCallback(() => setRefreshRevision((value) => value + 1), []);
 
   React.useEffect(() => {
-    if (accountLoading || settingsLoading) return;
+    if (accountLoading) return;
     const summary = getDashboardSnapshot(summaryKey, accountKey);
+    const trendSnapshot = getDashboardTrafficTrendSnapshot(accountKey);
     setData(summary);
     setCharts(getDashboardChartsSnapshot(chartKey, accountKey));
+    setTrafficTrend(trendSnapshot?.buckets ?? null);
+    setTrafficTrendStatus(trendSnapshot);
     setLoading(!summary);
-  }, [accountKey, accountLoading, chartKey, settingsLoading, summaryKey]);
+  }, [accountKey, accountLoading, chartKey, summaryKey]);
 
   React.useEffect(() => {
-    if (accountLoading || settingsLoading) return;
+    if (accountLoading) return;
     return startForegroundPolling(loadSummary, settings.refresh_seconds * 1000);
-  }, [accountLoading, loadSummary, refreshRevision, settings.refresh_seconds, settingsLoading]);
+  }, [accountLoading, loadSummary, refreshRevision, settings.refresh_seconds]);
 
   React.useEffect(() => {
-    if (accountLoading || settingsLoading) return;
+    if (accountLoading) return;
     return startForegroundPolling(async (signal) => {
       await Promise.all([loadCharts(signal), loadTrafficTrend(signal)]);
     }, settings.chart_refresh_seconds * 1000);
-  }, [accountLoading, loadCharts, loadTrafficTrend, refreshRevision, settings.chart_refresh_seconds, settingsLoading]);
+  }, [accountLoading, loadCharts, loadTrafficTrend, refreshRevision, settings.chart_refresh_seconds]);
 
   React.useEffect(() => {
-    if (accountLoading || settingsLoading || !costCenterVisible) return;
+    if (accountLoading || !costCenterVisible) return;
     const snapshot = getBillingSnapshot<BillingOverview>(billingURL);
     if (snapshot) setBilling(snapshot);
-  }, [accountLoading, billingURL, costCenterVisible, settingsLoading]);
+  }, [accountLoading, billingURL, costCenterVisible]);
 
   React.useEffect(() => {
-    if (accountLoading || settingsLoading || !costCenterVisible) return;
+    if (accountLoading || !costCenterVisible) return;
     return startForegroundPolling(loadBilling, settings.refresh_seconds * 1000);
-  }, [accountLoading, costCenterVisible, loadBilling, refreshRevision, settings.refresh_seconds, settingsLoading]);
+  }, [accountLoading, costCenterVisible, loadBilling, refreshRevision, settings.refresh_seconds]);
 
   const saveDashboardView = React.useCallback((anchor = navigationAnchorRef.current) => {
     const root = dashboardRootRef.current;
@@ -333,21 +339,23 @@ export default function AdminDashboard() {
   const renderModule = (module: DashboardModuleId): React.ReactNode => {
     switch (module) {
       case "server_status":
-        return data ? (
+        return (
           <SummaryPanel
             icon={<Server size={18} />}
             label={t("admin_dashboard.servers")}
-            value={`${data.servers.online} / ${data.servers.total}`}
-            tone={data.servers.offline > 0 ? "orange" : "green"}
+            value={data ? `${data.servers.online} / ${data.servers.total}` : "—"}
+            tone={data && data.servers.offline > 0 ? "orange" : "green"}
           >
-            <div className="flex items-center justify-between gap-3">
-              <span>{t("admin_dashboard.online_count", { count: data.servers.online })}</span>
-              <span className={data.servers.offline > 0 ? "text-[var(--orange-11)]" : "text-[var(--green-11)]"}>
-                {t("admin_dashboard.offline_count", { count: data.servers.offline })}
-              </span>
-            </div>
+            {data ? (
+              <div className="flex items-center justify-between gap-3">
+                <span>{t("admin_dashboard.online_count", { count: data.servers.online })}</span>
+                <span className={data.servers.offline > 0 ? "text-[var(--orange-11)]" : "text-[var(--green-11)]"}>
+                  {t("admin_dashboard.offline_count", { count: data.servers.offline })}
+                </span>
+              </div>
+            ) : <span>{t("admin_dashboard.chart_loading")}</span>}
           </SummaryPanel>
-        ) : <Skeleton className="h-[112px] w-full" />;
+        );
       case "traffic_summary":
         return (
           <SummaryPanel
@@ -372,20 +380,24 @@ export default function AdminDashboard() {
           </SummaryPanel>
         );
       case "storage_summary":
-        return data ? (
+        return (
           <SummaryPanel
             icon={<Database size={18} />}
             label={t("admin_dashboard.database_usage")}
-            value={dashboardLocalStorageTotal(data) === null
-              ? t("admin_dashboard.external_storage")
-              : formatBytes(dashboardLocalStorageTotal(data) ?? 0)}
+            value={data
+              ? dashboardLocalStorageTotal(data) === null
+                ? t("admin_dashboard.external_storage")
+                : formatBytes(dashboardLocalStorageTotal(data) ?? 0)
+              : "—"}
           >
-            <div className="flex items-center justify-between gap-3">
-              <span>{t("admin_dashboard.database_files")} {formatBytes(data.storage.database_files)}</span>
-              <span>WAL + SHM {formatBytes(dashboardRuntimeStorageTotal(data))}</span>
-            </div>
+            {data ? (
+              <div className="flex items-center justify-between gap-3">
+                <span>{t("admin_dashboard.database_files")} {formatBytes(data.storage.database_files)}</span>
+                <span>WAL + SHM {formatBytes(dashboardRuntimeStorageTotal(data))}</span>
+              </div>
+            ) : <span>{t("admin_dashboard.chart_loading")}</span>}
           </SummaryPanel>
-        ) : <Skeleton className="h-[112px] w-full" />;
+        );
       case "cost_center":
         return (
           <Link to="/admin/billing" className="block h-full min-w-0 text-inherit no-underline">
@@ -407,7 +419,7 @@ export default function AdminDashboard() {
       case "resource_ranking":
         return data
           ? <ResourceRankingPanel data={data} limit={settings.ranking_limit} />
-          : <Skeleton className="h-[260px] w-full" />;
+          : <AdminCardPlaceholder minHeight="min-h-[260px]" rows={4} />;
       case "daily_traffic_ranking":
         return (
           <DailyTrafficRankingPanel
@@ -463,15 +475,15 @@ export default function AdminDashboard() {
       case "return_route":
         return data
           ? <ReturnRouteStatusPanel data={data} locale={locale} />
-          : <Skeleton className="h-[286px] w-full" />;
+          : <AdminCardPlaceholder minHeight="min-h-[286px]" rows={4} />;
       case "alerts":
         return data
           ? <AlertOverviewPanel data={data} locale={locale} accountKey={accountKey} />
-          : <Skeleton className="h-[210px] w-full" />;
+          : <AdminCardPlaceholder minHeight="min-h-[210px]" rows={3} />;
       case "storage_detail":
         return data
           ? <StoragePanel data={data} locale={locale} />
-          : <Skeleton className="h-[190px] w-full" />;
+          : <AdminCardPlaceholder minHeight="min-h-[190px]" rows={3} />;
       default:
         return null;
     }

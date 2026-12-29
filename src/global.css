@@ -421,3 +421,65 @@ body, * {
 .rt-DialogOverlay:has(.km-workspace-unlock) {
   z-index: 200000;
 }
+
+/* Unified admin loading primitives: gentle low-opacity shimmer and 2px top progress bar */
+.km-shimmer-bar {
+  background-color: var(--gray-a3);
+  border-radius: 4px;
+  animation: km-shimmer-pulse 1.5s ease-in-out infinite;
+}
+
+@keyframes km-shimmer-pulse {
+  0%, 100% {
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 0.85;
+  }
+}
+
+.km-admin-progress-bar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  overflow: hidden;
+  z-index: 20;
+  pointer-events: none;
+  background-color: transparent;
+}
+
+.km-admin-progress-bar::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 38%;
+  border-radius: 9999px;
+  background-color: var(--accent-9);
+  animation: km-admin-progress-sweep 1.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+@keyframes km-admin-progress-sweep {
+  0% {
+    transform: translateX(-110%);
+  }
+  100% {
+    transform: translateX(300%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .km-shimmer-bar {
+    animation: none;
+    opacity: 0.6;
+  }
+
+  .km-admin-progress-bar::after {
+    animation: none;
+    width: 100%;
+    opacity: 0.5;
+  }
+}

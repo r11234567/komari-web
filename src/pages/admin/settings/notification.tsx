@@ -4,19 +4,32 @@ import { Text, Button, Callout, Switch } from "@radix-ui/themes";
 import { updateSettings, updateSettingsWithToast, useSettings } from "@/lib/api";
 import { SettingCardButton, SettingCardLabel, SettingCardLongTextInput, SettingCardSelect, SettingCardSwitch } from "@/components/admin/SettingCard";
 import { toast } from "sonner";
-import Loading from "@/components/loading";
+import { AdminPageLoading } from "@/components/admin/AdminLoading";
+import { getAdminCache, setAdminCache } from "@/utils/adminCache";
 import { renderProviderInputs } from "@/utils/renderProviders";
 import { SquareArrowOutUpRight } from "lucide-react";
 import { Link } from "react-router-dom";
 import { alertKinds, digestSecondsInput, normalizeRouteDraft, notificationRequest, toggleRoute, type NotificationRoutes } from "@/utils/notificationRouting";
 
+const MESSAGE_DEFS_CACHE_KEY = "admin:message-sender:defs";
+const messageValuesCacheKey = (provider: string) => `admin:message-sender:values:${provider}`;
+
 const NotificationSettings = () => {
  const { t } = useTranslation();
  const { settings, loading, error } = useSettings();
- const [messageDefs, setMessageDefs] = React.useState<Record<string, any[]>>({});
- const [messageList, setMessageList] = React.useState<string[]>([]);
- const [currentMessageSender, setCurrentMessageSender] = React.useState("");
- const [messageValues, setMessageValues] = React.useState<any>({});
+ const cachedDefs = getAdminCache<Record<string, any[]>>(MESSAGE_DEFS_CACHE_KEY);
+ const initialNames = cachedDefs
+  ? Object.keys(cachedDefs).filter((name) => name !== "none" && name !== "empty").sort()
+  : [];
+ const initialSender = initialNames.includes(settings.notification_method)
+  ? settings.notification_method
+  : initialNames[0] || "";
+ const [messageDefs, setMessageDefs] = React.useState<Record<string, any[]>>(() => cachedDefs ?? {});
+ const [messageList, setMessageList] = React.useState<string[]>(() => initialNames);
+ const [currentMessageSender, setCurrentMessageSender] = React.useState(() => initialSender);
+ const [messageValues, setMessageValues] = React.useState<any>(() =>
+  initialSender ? getAdminCache<any>(messageValuesCacheKey(initialSender)) ?? {} : {},
+ );
  const [messageLoading, setMessageLoading] = React.useState(false);
  const [messageError, setMessageError] = React.useState("");
  const [listError, setListError] = React.useState("");
@@ -34,9 +47,10 @@ const NotificationSettings = () => {
   setListError("");
   void notificationRequest<Record<string, any[]>>("/api/admin/settings/message-sender", {signal:controller.signal}).then((defs) => {
    if (controller.signal.aborted) return;
+   setAdminCache(MESSAGE_DEFS_CACHE_KEY, defs);
    const names = Object.keys(defs).filter((name) => name !== "none" && name !== "empty").sort();
    setMessageDefs(defs); setMessageList(names);
-   setCurrentMessageSender((previous) => names.includes(previous) ? previous : names.includes(settings.notification_method) ? settings.notification_method : names[0] || "");
+   setCurrentMessageSender((previous: string) => names.includes(previous) ? previous : names.includes(settings.notification_method) ? settings.notification_method : names[0] || "");
   }).catch((reason) => { if (!controller.signal.aborted) setListError(String(reason)); });
   return () => controller.abort();
  }, [loading, settings.notification_method]);
@@ -44,9 +58,19 @@ const NotificationSettings = () => {
  React.useEffect(() => {
   if (!currentMessageSender) return;
   const controller = new AbortController();
-  setMessageLoading(true); setMessageError(""); setMessageValues({});
+  const cachedValues = getAdminCache<any>(messageValuesCacheKey(currentMessageSender));
+  if (cachedValues !== undefined) {
+   setMessageValues(cachedValues);
+   setMessageLoading(false);
+  } else {
+   setMessageLoading(true);
+   setMessageValues({});
+  }
+  setMessageError("");
   void notificationRequest<{addition?:string}>(`/api/admin/settings/message-sender?provider=${encodeURIComponent(currentMessageSender)}`, {signal:controller.signal}).then((value) => {
-   if (!controller.signal.aborted) setMessageValues(JSON.parse(value.addition || "{}"));
+   const parsed = JSON.parse(value.addition || "{}");
+   setAdminCache(messageValuesCacheKey(currentMessageSender), parsed);
+   if (!controller.signal.aborted) setMessageValues(parsed);
   }).catch((reason) => { if (!controller.signal.aborted) setMessageError(String(reason)); }).finally(() => { if (!controller.signal.aborted) setMessageLoading(false); });
   return () => controller.abort();
  }, [currentMessageSender]);
@@ -55,6 +79,7 @@ const NotificationSettings = () => {
   setMessageLoading(true);
   try {
    await notificationRequest("/api/admin/settings/message-sender", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({name:currentMessageSender, addition:JSON.stringify(values)})});
+   setAdminCache(messageValuesCacheKey(currentMessageSender), values);
    setMessageValues(values); setMessageError(""); toast.success(t("common.success"));
   } catch (reason) { toast.error(reason instanceof Error ? reason.message : String(reason)); }
   finally { setMessageLoading(false); }
@@ -72,7 +97,7 @@ const NotificationSettings = () => {
   finally { setSaving(false); }
  };
  const routeChannels = Array.from(new Set([...messageList, ...Object.values(routes).flat()])).sort();
- if (loading) return <Loading />;
+ if (loading) return <AdminPageLoading variant="form" />;
  if (error) return <Text color="red">{error}</Text>;
  return <>
   <SettingCardLabel>{t("settings.notification.title")}</SettingCardLabel>
@@ -100,7 +125,7 @@ const NotificationSettings = () => {
   </section>
   <SettingCardSelect title={t("settings.notification.channel_setup")} description={t("settings.notification.channel_setup_description")} options={messageList.map((sender) => ({value:sender,label:sender}))} value={currentMessageSender} OnSave={async (value:string) => setCurrentMessageSender(value)} />
   {messageError ? <Callout.Root color="red"><Callout.Text>{messageError}</Callout.Text></Callout.Root> : null}
-  {messageLoading ? <Loading /> : !messageError && renderProviderInputs({currentProvider:currentMessageSender, providerDefs:messageDefs, providerValues:messageValues, translationPrefix:`settings.notification.${currentMessageSender}`, title:t("settings.notification.provider_fields"), description:t("settings.notification.provider_fields_description"), setProviderValues:setMessageValues, handleSave:handleMessageSave, t})}
+  {messageLoading ? <AdminPageLoading variant="form" className="p-0 md:p-0" /> : !messageError && renderProviderInputs({currentProvider:currentMessageSender, providerDefs:messageDefs, providerValues:messageValues, translationPrefix:`settings.notification.${currentMessageSender}`, title:t("settings.notification.provider_fields"), description:t("settings.notification.provider_fields_description"), setProviderValues:setMessageValues, handleSave:handleMessageSave, t})}
   <SettingCardButton title={t("settings.notification.test_channel")} description={t("settings.notification.test_channel_description")} onClick={async () => {
    if (!currentMessageSender || messageLoading || messageError) { toast.error(t("settings.notification.channel_setup_required")); return; }
    try { await notificationRequest("/api/admin/test/sendMessage", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({provider:currentMessageSender})}); toast.success(t("common.success")); }

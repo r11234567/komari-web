@@ -14,6 +14,7 @@ import { useTranslation } from "react-i18next";
 import type { GetDashboardTrafficTodayResponse } from "@komari/proto/komari/admin/v1/dashboard_pb";
 import { connectUnary } from "@/api/connect/client";
 import AdminPageTitle, { AdminSectionTitle } from "@/components/admin/AdminPageTitle";
+import { AdminPageLoading } from "@/components/admin/AdminLoading";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useConnect } from "@/contexts/ConnectContext";
 import { useNodeList, type NodeBasicInfo } from "@/contexts/NodeListContext";
@@ -143,7 +144,7 @@ function DailyAccounting({ agentId, observed }: { agentId: string; observed?: Re
   const language = i18n.resolvedLanguage ?? "en";
   const load = useCallback((signal: AbortSignal): Promise<GetDashboardTrafficTodayResponse> =>
     connectUnary({ signal }, (signal, timeoutMs) => dashboard.getDashboardTrafficToday({ agentId }, { signal, timeoutMs })), [agentId, dashboard]);
-  const { data, error } = useEvidencePoll(load, 30_000);
+  const { data, error } = useEvidencePoll(load, 30_000, `traffic-evidence:daily:${agentId}`);
   const node = data?.node;
   const through = node?.accountingThrough;
   const format = (value: bigint) => bytes(value, language);
@@ -184,7 +185,7 @@ function NodeEvidence({ node, selector, onRead }: { node: NodeBasicInfo; selecto
   const load = useCallback(async (signal: AbortSignal) => ({ range, result: await connectUnary({ signal }, (signal, timeoutMs) =>
     metrics.listTrafficEvidence({ agentId, hourLimit: Math.max(range, 26) }, { signal, timeoutMs }),
   ) }), [agentId, metrics, range]);
-  const state = useEvidencePoll(load);
+  const state = useEvidencePoll(load, 10_000, `traffic-evidence:node:${agentId}:${range}`);
   const refresh = state.refresh;
   const refreshRead = useCallback(() => { refresh(); onRead(); }, [onRead, refresh]);
   const data = state.data?.result;
@@ -228,43 +229,48 @@ function NodeEvidence({ node, selector, onRead }: { node: NodeBasicInfo; selecto
         <Link to="/admin/settings/metrics#traffic-monitoring-storage" className="underline">{t("trafficEvidence.retentionLink")}</Link>
       </div>}
       {state.error && <Callout.Root color="red"><Callout.Text>{t("trafficEvidence.loadError")}</Callout.Text></Callout.Root>}
-      {!state.error && !state.data && <p role="status">{t("trafficEvidence.loading")}</p>}
-      <DailyAccounting agentId={agentId} observed={data && observedBillingDay(data.hours, now)} />
-      {data && (
-        <Tabs.Root defaultValue="hours" className="min-w-0 space-y-4">
-          <Tabs.List><Tabs.Trigger value="hours">{t("trafficEvidence.hours")}</Tabs.Trigger><Tabs.Trigger value="incidents">
-            {t("trafficEvidence.incidents")} {data.hourRetentionDays > 0 && <Badge className="ml-2">{t(data.incidentRetentionHours < 72 ? "trafficEvidence.incidentBadgeLimited" : "trafficEvidence.incidentBadge", { unread: data.unreadIncidentsIn72Hours, total: data.incidentsIn72Hours, hours: data.incidentRetentionHours })}</Badge>}
-          </Tabs.Trigger></Tabs.List>
-          <Tabs.Content value="incidents">
-            {data.incidents.length === 0 ? <p className="rounded-lg border p-4 text-sm">{t("trafficEvidence.noIncidents")}</p> : <Table>
-              <TableHeader>
-                <TableRow><TableHead>{t("trafficEvidence.triggerTime")}</TableHead><TableHead>{t("trafficEvidence.reason")}</TableHead><TableHead>{t("trafficEvidence.rx")}</TableHead><TableHead>{t("trafficEvidence.tx")}</TableHead><TableHead>{t("trafficEvidence.status")}</TableHead><TableHead>{t("trafficEvidence.detail")}</TableHead></TableRow>
-              </TableHeader>
-              <TableBody>
-                {data.incidents.map((event) => (
-                  <TableRow key={event.id}>
-                    <TableCell>{localTime(event.triggeredAt, language)}</TableCell>
-                    <TableCell>{t(`trafficEvidence.reasons.${reasonKey(event)}`, { defaultValue: event.reason })} {!event.read && data.hourRetentionDays > 0 && <Badge>{t("trafficEvidence.unread")}</Badge>}</TableCell>
-                    <DirectionCells value={event.observed} />
-                    <TableCell><Badge color={!event.complete ? "blue" : event.partial ? "amber" : "green"}>
-                      {t(!event.complete ? "trafficEvidence.collecting" : event.partial ? "trafficEvidence.partial" : "trafficEvidence.complete")}
-                    </Badge></TableCell>
-                    <TableCell><Button variant="ghost" onClick={() => setSelected(event)}>{t("trafficEvidence.view")}</Button></TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>}
-          </Tabs.Content>
-          <Tabs.Content value="hours">
-            <div className="mb-3 flex flex-wrap items-center gap-2">
-              {[24, ...(maxBuckets >= 168 ? [168] : []), ...(maxBuckets > 168 ? [maxBuckets] : [])].map((hours) => <Button key={hours} aria-pressed={range === hours} variant={range === hours ? "solid" : "soft"}
-                onClick={() => setRange(hours)}>{t(hours === 24 ? "trafficEvidence.window24" : hours === 168 ? "trafficEvidence.window7d" : "trafficEvidence.windowRetained", { days: hours / 24 })}</Button>)}
-              {data.hourRetentionDays > 0 && <span className="text-sm text-muted-foreground">{t("trafficEvidence.retentionInfo", { days: data.hourRetentionDays, hours: data.incidentRetentionHours })}</span>}
-            </div>
-            {state.data?.range === range ? <TrafficHourPanel key={range} rows={data.hours} now={now} count={Math.min(range, maxBuckets)} node={node} />
-              : !state.error && <p role="status">{t("trafficEvidence.loading")}</p>}
-          </Tabs.Content>
-        </Tabs.Root>
+      {!state.error && !data ? (
+        <AdminPageLoading variant="table" className="p-0 md:p-0" />
+      ) : (
+        <>
+          <DailyAccounting agentId={agentId} observed={data && observedBillingDay(data.hours, now)} />
+          {data && (
+            <Tabs.Root defaultValue="hours" className="min-w-0 space-y-4">
+              <Tabs.List><Tabs.Trigger value="hours">{t("trafficEvidence.hours")}</Tabs.Trigger><Tabs.Trigger value="incidents">
+                {t("trafficEvidence.incidents")} {data.hourRetentionDays > 0 && <Badge className="ml-2">{t(data.incidentRetentionHours < 72 ? "trafficEvidence.incidentBadgeLimited" : "trafficEvidence.incidentBadge", { unread: data.unreadIncidentsIn72Hours, total: data.incidentsIn72Hours, hours: data.incidentRetentionHours })}</Badge>}
+              </Tabs.Trigger></Tabs.List>
+              <Tabs.Content value="incidents">
+                {data.incidents.length === 0 ? <p className="rounded-lg border p-4 text-sm">{t("trafficEvidence.noIncidents")}</p> : <Table>
+                  <TableHeader>
+                    <TableRow><TableHead>{t("trafficEvidence.triggerTime")}</TableHead><TableHead>{t("trafficEvidence.reason")}</TableHead><TableHead>{t("trafficEvidence.rx")}</TableHead><TableHead>{t("trafficEvidence.tx")}</TableHead><TableHead>{t("trafficEvidence.status")}</TableHead><TableHead>{t("trafficEvidence.detail")}</TableHead></TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {data.incidents.map((event) => (
+                      <TableRow key={event.id}>
+                        <TableCell>{localTime(event.triggeredAt, language)}</TableCell>
+                        <TableCell>{t(`trafficEvidence.reasons.${reasonKey(event)}`, { defaultValue: event.reason })} {!event.read && data.hourRetentionDays > 0 && <Badge>{t("trafficEvidence.unread")}</Badge>}</TableCell>
+                        <DirectionCells value={event.observed} />
+                        <TableCell><Badge color={!event.complete ? "blue" : event.partial ? "amber" : "green"}>
+                          {t(!event.complete ? "trafficEvidence.collecting" : event.partial ? "trafficEvidence.partial" : "trafficEvidence.complete")}
+                        </Badge></TableCell>
+                        <TableCell><Button variant="ghost" onClick={() => setSelected(event)}>{t("trafficEvidence.view")}</Button></TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>}
+              </Tabs.Content>
+              <Tabs.Content value="hours">
+                <div className="mb-3 flex flex-wrap items-center gap-2">
+                  {[24, ...(maxBuckets >= 168 ? [168] : []), ...(maxBuckets > 168 ? [maxBuckets] : [])].map((hours) => <Button key={hours} aria-pressed={range === hours} variant={range === hours ? "solid" : "soft"}
+                    onClick={() => setRange(hours)}>{t(hours === 24 ? "trafficEvidence.window24" : hours === 168 ? "trafficEvidence.window7d" : "trafficEvidence.windowRetained", { days: hours / 24 })}</Button>)}
+                  {data.hourRetentionDays > 0 && <span className="text-sm text-muted-foreground">{t("trafficEvidence.retentionInfo", { days: data.hourRetentionDays, hours: data.incidentRetentionHours })}</span>}
+                </div>
+                {state.data?.range === range ? <TrafficHourPanel key={range} rows={data.hours} now={now} count={Math.min(range, maxBuckets)} node={node} />
+                  : !state.error && <AdminPageLoading variant="table" className="p-0 md:p-0" />}
+              </Tabs.Content>
+            </Tabs.Root>
+          )}
+        </>
       )}
       {selected && <IncidentDetail key={selected.id} agentId={agentId} selected={selected} close={() => setSelected(undefined)} onRead={refreshRead} />}
     </>
@@ -280,7 +286,7 @@ export default function TrafficEvidencePage() {
   const load = useCallback((signal: AbortSignal) => connectUnary({ signal }, (signal, timeoutMs) =>
     metrics.getTrafficEvidenceOverview({}, { signal, timeoutMs }),
   ), [metrics]);
-  const overview = useEvidencePoll(load, 15_000);
+  const overview = useEvidencePoll(load, 15_000, "traffic-evidence:overview");
   const node = nodeList?.find((row) => row.uuid === selection) ?? nodeList?.[0];
   const now = Number(overview.data?.serverTime?.seconds ?? Math.floor(Date.now() / 1_000));
   const nodes = overview.data?.nodes ?? [];
@@ -301,18 +307,22 @@ export default function TrafficEvidencePage() {
     <div className="mx-auto w-full min-w-0 max-w-6xl space-y-4">
       <AdminPageTitle description={t("trafficEvidence.description")}>{t("trafficEvidence.title")}</AdminPageTitle>
       {overview.error && <p role="status" className="text-sm text-muted-foreground">{t("trafficEvidence.overviewUnavailable")}</p>}
-      {overview.data && <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4" aria-label={t("trafficEvidence.overview")}>
+      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4" aria-label={t("trafficEvidence.overview")}>
         {[
-          ["enabledNodes", nodes.filter(enabled).length],
-          ["healthyNodes", nodes.filter((row) => enabled(row) && health(row)).length],
-          ["degradedNodes", nodes.filter((row) => enabled(row) && !health(row)).length],
-          ["alertNodes", nodes.filter((row) => row.incidentsIn72Hours > 0).length],
-        ].map(([key, count]) => <div key={key} className="rounded-lg border p-3">
+          ["enabledNodes", overview.data ? nodes.filter(enabled).length : "—"],
+          ["healthyNodes", overview.data ? nodes.filter((row) => enabled(row) && health(row)).length : "—"],
+          ["degradedNodes", overview.data ? nodes.filter((row) => enabled(row) && !health(row)).length : "—"],
+          ["alertNodes", overview.data ? nodes.filter((row) => row.incidentsIn72Hours > 0).length : "—"],
+        ].map(([key, count]) => <div key={key} className="rounded-lg border border-[var(--gray-a5)] bg-transparent p-3">
           <div className="text-sm text-muted-foreground">{t(`trafficEvidence.${key}`)}</div>
-          <div className="text-xl font-semibold">{count}</div>
-          {key === "alertNodes" && <div className="text-xs text-muted-foreground">{t("trafficEvidence.unreadNodes", { n: nodes.filter((row) => row.unreadIncidentsIn72Hours > 0).length })}</div>}
+          <div className="text-xl font-semibold tabular-nums">{count}</div>
+          {key === "alertNodes" && (
+            <div className="text-xs text-muted-foreground">
+              {overview.data ? t("trafficEvidence.unreadNodes", { n: nodes.filter((row) => row.unreadIncidentsIn72Hours > 0).length }) : "—"}
+            </div>
+          )}
         </div>)}
-      </div>}
+      </div>
       {node ? (
         <NodeEvidence key={node.uuid} node={node} onRead={overview.refresh} selector={<div className="flex min-w-0 flex-1 flex-col gap-1 sm:max-w-sm">
           <span className="text-sm font-medium">{t("trafficEvidence.node")}</span>
@@ -337,7 +347,7 @@ export default function TrafficEvidencePage() {
             </Badge>)}</div>}
           {!!alerts.length && <Button type="button" variant="soft" size="1" onClick={nextAlert}>{t("trafficEvidence.nextAlert")}</Button>}
         </div>} />
-      ) : <p role="status">{t(nodeList === null ? "trafficEvidence.loading" : "trafficEvidence.noNodes")}</p>}
+      ) : nodeList === null ? <AdminPageLoading variant="table" className="p-0 md:p-0" /> : <p role="status">{t("trafficEvidence.noNodes")}</p>}
     </div>
   );
 }

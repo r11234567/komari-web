@@ -1,4 +1,5 @@
 import React from "react";
+import { clearAdminCache, setAdminCacheScope } from "@/utils/adminCache";
 import { clearSudo, setStrictFreshPolicy, setSudoExpiresAt, type StrictFreshPolicy } from "@/utils/sudoState";
 
 // 账户数据类型
@@ -51,12 +52,18 @@ export const AccountProvider: React.FC<{ children: React.ReactNode }> = ({ child
         }
         const data: Account = await response.json();
         if (requestId !== requestIdRef.current || controller.signal.aborted) return;
+        if (data.logged_in) {
+            setAdminCacheScope(data.uuid || data.username || "authenticated");
+        } else {
+            clearAdminCache();
+        }
         setSudoExpiresAt(data.sudo_expires_at ?? null);
         setStrictFreshPolicy(data.sudo_strict_fresh ?? null);
         setAccount(data);
         } catch (err) {
         if (requestId !== requestIdRef.current || controller.signal.aborted) return;
         setAccount(null);
+        clearAdminCache();
         clearSudo();
         setStrictFreshPolicy(null);
         setError(err as Error);

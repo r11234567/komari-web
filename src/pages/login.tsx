@@ -1,6 +1,7 @@
 import { Card, Flex, Heading, Text } from "@radix-ui/themes";
 import { Navigate, useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
+import { useDelayedFlag } from "@/components/admin/AdminLoading";
 import Loading from "@/components/loading";
 import { LoginForm } from "@/components/Login";
 import { AccountProvider, useAccount } from "@/contexts/AccountContext";
@@ -16,8 +17,10 @@ const LoginPageContent = () => {
     new URLSearchParams(location.search).get("returnTo"),
   );
 
+  const showLoading = useDelayedFlag(loading, 150);
+
   if (loading) {
-    return <Loading />;
+    return showLoading ? <Loading /> : <div className="min-h-screen" />;
   }
   if (account?.logged_in) {
     return <Navigate to={returnTo} replace />;
@@ -43,6 +46,7 @@ const LoginPageContent = () => {
             </Text>
           </Flex>
           <LoginForm
+            skipRefreshOnSuccess
             oauthReturnTo={`${location.pathname}${location.search}`}
             onLoginSuccess={() => {
               // A full navigation guarantees the newly issued session cookie is

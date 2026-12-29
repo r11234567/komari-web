@@ -1,4 +1,4 @@
-import Loading from "@/components/loading";
+import { AdminPageLoading } from "@/components/admin/AdminLoading";
 import NodeSelectorDialog from "@/components/NodeSelectorDialog";
 import {
   Table,
@@ -13,10 +13,7 @@ import {
   useLoadAlert,
   type LoadAlert,
 } from "@/contexts/LoadAlertContext";
-import {
-  NodeDetailsProvider,
-  useNodeDetails,
-} from "@/contexts/NodeDetailsContext";
+import { useNodeDetails } from "@/contexts/NodeDetailsContext";
 
 import {
   Button,
@@ -43,9 +40,7 @@ async function parseApiResponse(res: Response, fallbackError: string) {
 const LoadPage = () => {
   return (
     <LoadAlertProvider>
-      <NodeDetailsProvider>
-        <InnerLayout />
-      </NodeDetailsProvider>
+      <InnerLayout />
     </LoadAlertProvider>
   );
 };
@@ -56,7 +51,7 @@ const InnerLayout = () => {
     useNodeDetails();
   const { t } = useTranslation();
   if (isLoading || nodeDetailLoading) {
-    return <Loading />;
+    return <AdminPageLoading variant="table" />;
   }
   if (error || nodeDetailError) {
     return (

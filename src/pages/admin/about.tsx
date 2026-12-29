@@ -2,7 +2,8 @@ import { useState, useEffect } from "react";
 import ReactMarkdown, { defaultUrlTransform } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import "github-markdown-css/github-markdown.css";
-import Loading from "@/components/loading";
+import { AdminPageLoading } from "@/components/admin/AdminLoading";
+import { getAdminCache, setAdminCache } from "@/utils/adminCache";
 import { useTranslation } from "react-i18next";
 import { SquareArrowOutUpRight } from "lucide-react";
 import { SegmentedControl } from "@radix-ui/themes";
@@ -11,8 +12,10 @@ import { getEula } from "@/utils/eula";
 import { SettingCardCollapse } from "@/components/admin/SettingCard";
 import { forkReadmeRawURL, forkReadmeRelativeURL, forkReadmeURL } from "@/utils/forkDocumentation";
 
+const ABOUT_README_CACHE_KEY = "admin:about:readme";
+
 export default function AboutPage() {
-  const [markdown, setMarkdown] = useState<string | null>(null);
+  const [markdown, setMarkdown] = useState<string | null>(() => getAdminCache<string>(ABOUT_README_CACHE_KEY) ?? null);
   const { t, i18n } = useTranslation();
   const [view, setView] = useState("open_source");
   useEffect(() => {
@@ -22,6 +25,7 @@ export default function AboutPage() {
         if (!res.ok) throw new Error("Could not load the fork README");
         const text = await res.text();
         if (!text.trim()) throw new Error("Empty fork README");
+        setAdminCache(ABOUT_README_CACHE_KEY, text);
         if (!controller.signal.aborted) setMarkdown(text);
       })
       .catch(() => {
@@ -196,7 +200,7 @@ export default function AboutPage() {
                       }}
                     >{markdown}</ReactMarkdown>
                   ) : (
-                    markdown === null && <Loading />
+                    markdown === null && <AdminPageLoading variant="form" className="p-0 md:p-0" />
                   )}
                 </div>
                 <a

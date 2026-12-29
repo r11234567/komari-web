@@ -34,7 +34,7 @@ import { toast } from "sonner";
 import { useNavigate } from "react-router-dom";
 import { useAdminNavigation } from "@/contexts/AdminNavigationContext";
 import { usePublicInfo } from "@/contexts/PublicInfoContext";
-import Loading from "@/components/loading";
+import { AdminPageLoading } from "@/components/admin/AdminLoading";
 import { useSettings, updateSettingsWithToast } from "@/lib/api";
 import UploadDialog from "@/components/UploadDialog";
 import { createChunkUploadTask, type ChunkUploadTask } from "@/lib/chunkUpload";
@@ -454,7 +454,7 @@ const ThemePage = () => {
   }, [currentTheme, settingsLoading, themes.length]);
 
   if (loading) {
-    return <Loading />;
+    return <AdminPageLoading variant="form" />;
   }
 
   if (error) {

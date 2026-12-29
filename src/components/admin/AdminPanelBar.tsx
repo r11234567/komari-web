@@ -29,6 +29,9 @@ import { listAdminPlugins } from "@/api/connect/admin";
 import { resolveI18nText, type I18nText } from "@/utils/i18nText";
 import type { PluginInfo } from "@/types/plugin";
 import { preloadAdminRoute, scheduleAdminWarmup } from "@/utils/adminPreload";
+import { clearAdminCache } from "@/utils/adminCache";
+import { clearSudo } from "@/utils/sudoState";
+import { AdminTopProgressBar } from "@/components/admin/AdminLoading";
 import { useSettings } from "@/lib/api";
 import {
   adminThemeManifestPath,
@@ -476,6 +479,8 @@ const AdminPanelBar = ({ content }: AdminPanelBarProps) => {
     try {
       await fetch("/api/logout", { method: "POST", credentials: "same-origin" });
     } finally {
+      clearAdminCache();
+      clearSudo();
       window.location.assign("/");
     }
   }
@@ -853,11 +858,13 @@ const AdminPanelBar = ({ content }: AdminPanelBarProps) => {
           style={{
             backgroundColor: "var(--km-admin-canvas)",
             display: isMobile && sidebarOpen ? "none" : "block",
+            position: "relative",
             height: "100%", // Ensure the container takes full height
             minHeight: 0,
             overflow: "hidden", // Prevent this container from scrolling
           }}
         >
+          <AdminTopProgressBar />
           <div
             style={{
               backgroundColor: "var(--km-admin-canvas)",

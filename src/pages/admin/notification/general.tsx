@@ -2,7 +2,7 @@ import { Flex } from "@radix-ui/themes";
 import { useTranslation } from "react-i18next";
 import { Text } from "@radix-ui/themes";
 import { updateSettingsWithToast, useSettings } from "@/lib/api";
-import Loading from "@/components/loading";
+import { AdminPageLoading } from "@/components/admin/AdminLoading";
 import {
   SettingCardLabel,
   SettingCardShortTextInput,
@@ -22,7 +22,7 @@ const Inner = () => {
   const { settings, loading, error } = useSettings();
 
   if (loading) {
-    return <Loading />;
+    return <AdminPageLoading variant="form" />;
   }
 
   if (error) {

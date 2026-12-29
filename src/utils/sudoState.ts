@@ -51,6 +51,7 @@ function clonePolicy(policy: StrictFreshPolicy): StrictFreshPolicy {
 }
 
 let sudoExpiresAtMs = 0;
+const verifiedGates = new Map<string, number>();
 let activeStrictFreshPolicy: StrictFreshPolicy = clonePolicy(DEFAULT_STRICT_FRESH_POLICY);
 const sudoListeners = new Set<() => void>();
 
@@ -131,10 +132,34 @@ export function grantOptimisticSudo(durationMs = SUDO_OPTIMISTIC_MS): void {
 }
 
 export function clearSudo(): void {
+  verifiedGates.clear();
   if (sudoExpiresAtMs !== 0) {
     sudoExpiresAtMs = 0;
     notifySudoListeners();
   }
+}
+
+export type TwoFactorGateEndpoint = "/api/admin/2fa/verify" | "/api/admin/2fa/sign-on";
+
+export function markGateVerified(endpoint: TwoFactorGateEndpoint, durationMs?: number): void {
+  const now = Date.now();
+  if (endpoint === "/api/admin/2fa/verify") {
+    verifiedGates.set(endpoint, Math.max(sudoExpiresAtMs, now + (durationMs ?? SUDO_OPTIMISTIC_MS)));
+    return;
+  }
+  verifiedGates.set(endpoint, now + (durationMs ?? 10 * 60 * 1000));
+}
+
+export function isGateVerified(endpoint: TwoFactorGateEndpoint, now = Date.now()): boolean {
+  const expiresAt = verifiedGates.get(endpoint) ?? 0;
+  if (expiresAt <= now + SUDO_SKEW_MS) {
+    verifiedGates.delete(endpoint);
+    return false;
+  }
+  if (endpoint === "/api/admin/2fa/verify") {
+    return isSudoActive(now);
+  }
+  return true;
 }
 
 export function isSudoActive(now = Date.now()): boolean {

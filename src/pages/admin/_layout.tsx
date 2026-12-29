@@ -1,11 +1,13 @@
+import { Suspense, useEffect, useState } from "react";
 import { Link, Outlet } from "react-router-dom";
 
 import AdminPanelBar from "../../components/admin/AdminPanelBar";
+import { AdminRouteFallback } from "@/components/admin/AdminLoading";
 import { AdminNavigationProvider, useAdminNavigation } from "@/contexts/AdminNavigationContext";
+import { NodeDetailsProvider } from "@/contexts/NodeDetailsContext";
 import RequireAdminSession from "@/components/RequireAdminSession";
 import { updateSettingsWithToast, useSettings } from "@/lib/api";
 import { Button, Callout, Dialog } from "@radix-ui/themes";
-import { useEffect, useState } from "react";
 import { getEula } from "@/utils/eula";
 import { normalizeLanguage, readStoredLanguage } from "@/utils/language";
 import { useTranslation } from "react-i18next";
@@ -86,9 +88,20 @@ const AdminContent = () => {
           </div>
         </Dialog.Content>
       </Dialog.Root>
-      <AdminNavigationProvider>
-        <AdminPanelBar content={<><PluginReviewNotice /><Outlet /></>} />
-      </AdminNavigationProvider>
+      <NodeDetailsProvider>
+        <AdminNavigationProvider>
+          <AdminPanelBar
+            content={
+              <>
+                <PluginReviewNotice />
+                <Suspense fallback={<AdminRouteFallback />}>
+                  <Outlet />
+                </Suspense>
+              </>
+            }
+          />
+        </AdminNavigationProvider>
+      </NodeDetailsProvider>
     </>
   );
 };

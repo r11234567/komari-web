@@ -7,36 +7,42 @@ import { updateSettingsWithToast, useSettings } from "@/lib/api";
 import { Button, Callout, Flex, Text } from "@radix-ui/themes";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
-import Loading from "@/components/loading";
+import { AdminPageLoading } from "@/components/admin/AdminLoading";
 import AgentCredentialLifecycle from "@/components/admin/AgentCredentialLifecycle";
 import ApiTokenManager from "@/components/admin/ApiTokenManager";
 import React from "react";
 import { Link } from "react-router-dom";
-import { AccountProvider, useAccount } from "@/contexts/AccountContext";
+import { useAccount } from "@/contexts/AccountContext";
 import AccountTwoFactorGate from "@/components/admin/AccountTwoFactorGate";
 import { reloadGlobalSettings } from "@/lib/api";
+import { getAdminCache, setAdminCache } from "@/utils/adminCache";
+import { isGateVerified, markGateVerified } from "@/utils/sudoState";
+
+const OIDC_DEFS_CACHE_KEY = "admin:oidc:defs";
+const oidcValuesCacheKey = (provider: string) => `admin:oidc:values:${provider}`;
 
 export default function SignOnSettings() {
- return <AccountProvider><SignOnGate /></AccountProvider>;
+ return <SignOnGate />;
 }
 function SignOnGate() {
  const { account, loading, error } = useAccount();
  const { t } = useTranslation();
- const [verified, setVerified] = React.useState(false);
+ const [verified, setVerified] = React.useState(() => isGateVerified("/api/admin/2fa/sign-on"));
  React.useEffect(() => {
   if (!verified) return;
   const timer = window.setTimeout(() => setVerified(false), 10 * 60 * 1000);
   return () => window.clearTimeout(timer);
  }, [verified]);
- if (loading) return <Loading />;
+ if (loading) return <AdminPageLoading variant="form" />;
  if (error) return <Text color="red">{error.message}</Text>;
  if (!(account?.trusted_2fa_enabled ?? account?.["2fa_enabled"])) return <div className="p-4 space-y-3">
   <Text as="p">{t("account.login_requires_2fa", "Enable two-factor authentication on your account before opening login settings.")}</Text>
   <Button asChild><Link to="/admin/account">{t("account.title")}</Link></Button>
  </div>;
- if (!verified) return <AccountTwoFactorGate endpoint="/api/admin/2fa/sign-on" onVerified={async () => {
-  await reloadGlobalSettings(true);
+ if (!verified) return <AccountTwoFactorGate endpoint="/api/admin/2fa/sign-on" onVerified={() => {
+  markGateVerified("/api/admin/2fa/sign-on", 10 * 60 * 1000);
   setVerified(true);
+  void reloadGlobalSettings(true).catch(() => {});
  }} />;
  return <SignOnSettingsBody />;
 }
@@ -56,7 +62,29 @@ function SignOnSettingsBody() {
 function SignOnProviderSettings() {
   const { t } = useTranslation();
   const { settings, loading, error, refetch } = useSettings();
-  const [state, dispatch] = React.useReducer(oidcProviderSettingsReducer, initialOidcProviderState);
+  const [state, dispatch] = React.useReducer(
+    oidcProviderSettingsReducer,
+    undefined,
+    () => {
+      const cachedDefs = getAdminCache<Record<string, unknown>>(OIDC_DEFS_CACHE_KEY);
+      if (!cachedDefs) return initialOidcProviderState;
+      const providerList = Object.keys(cachedDefs);
+      const currentProvider =
+        settings.o_auth_provider && providerList.includes(settings.o_auth_provider)
+          ? settings.o_auth_provider
+          : "";
+      const cachedValues = currentProvider
+        ? getAdminCache<Record<string, unknown>>(oidcValuesCacheKey(currentProvider))
+        : undefined;
+      return {
+        ...initialOidcProviderState,
+        providerDefs: cachedDefs,
+        providerList,
+        currentProvider,
+        providerValues: cachedValues ?? {},
+      };
+    },
+  );
   const {
     providerDefs,
     providerList,
@@ -82,12 +110,16 @@ function SignOnProviderSettings() {
   React.useEffect(() => {
     if (loading) return;
     const controller = new AbortController();
-    dispatch({ type: "catalogFetchStart" });
+    const hasCachedDefs = Boolean(getAdminCache<Record<string, unknown>>(OIDC_DEFS_CACHE_KEY));
+    if (!hasCachedDefs || catalogReloadKey > 0) {
+      dispatch({ type: "catalogFetchStart" });
+    }
     fetch("/api/admin/settings/oidc", { signal: controller.signal })
       .then(async (res) => {
         const data = await res.json().catch(() => null);
         if (controller.signal.aborted) return;
         if (res.ok && data?.status === "success" && data?.data) {
+          setAdminCache(OIDC_DEFS_CACHE_KEY, data.data);
           dispatch({
             type: "catalogFetchSuccess",
             defs: data.data,
@@ -117,7 +149,12 @@ function SignOnProviderSettings() {
       return;
     }
     const controller = new AbortController();
-    dispatch({ type: "fieldsFetchStart" });
+    const cachedValues = getAdminCache<Record<string, unknown>>(oidcValuesCacheKey(currentProvider));
+    if (cachedValues !== undefined && fieldsReloadKey === 0) {
+      dispatch({ type: "fieldsFetchSuccess", values: cachedValues });
+    } else {
+      dispatch({ type: "fieldsFetchStart" });
+    }
     fetch(`/api/admin/settings/oidc?provider=${encodeURIComponent(currentProvider)}`, {
       signal: controller.signal,
     })
@@ -134,6 +171,7 @@ function SignOnProviderSettings() {
           } catch {
             parsed = {};
           }
+          setAdminCache(oidcValuesCacheKey(currentProvider), parsed);
           dispatch({ type: "fieldsFetchSuccess", values: parsed });
         } else {
           dispatch({
@@ -180,6 +218,7 @@ function SignOnProviderSettings() {
         dispatch({ type: "saveError", provider: targetProvider, generation: targetGeneration, message });
         if (isCurrentContext()) toast.error(message);
       } else {
+        setAdminCache(oidcValuesCacheKey(targetProvider), values);
         dispatch({ type: "saveSuccess", provider: targetProvider, generation: targetGeneration, values });
         if (isCurrentContext()) toast.success(t("settings.settings_saved"));
       }
@@ -197,7 +236,7 @@ function SignOnProviderSettings() {
   // 渲染 provider 的输入项已抽象到 utils/renderProviders.tsx 中
 
   if (loading) {
-    return <Loading />;
+    return <AdminPageLoading variant="form" />;
   }
   if (error) {
     return (
@@ -278,7 +317,7 @@ function SignOnProviderSettings() {
           <Callout.Text>{providerSaveError}</Callout.Text>
         </Callout.Root>
       )}
-      {catalogLoading || fieldsLoading ? <Loading /> : (!providerFieldsError && renderProviderInputs({
+      {catalogLoading || fieldsLoading ? <AdminPageLoading variant="form" /> : (!providerFieldsError && renderProviderInputs({
         currentProvider,
         providerDefs,
         providerValues,

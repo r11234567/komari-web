@@ -1,5 +1,8 @@
 import React from "react";
 import { listAdminNodes } from "@/api/connect/admin";
+import { getAdminCache, setAdminCache } from "@/utils/adminCache";
+
+const NODE_DETAILS_CACHE_KEY = "admin:node-details";
 
 export type NodeDetail = {
   uuid: string;
@@ -38,11 +41,12 @@ interface NodeDetailsContextType {
 }
 const NodeDetailsContext = React.createContext<NodeDetailsContextType | undefined>(undefined);
 export const NodeDetailsProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [nodeDetail, setNodeDetail] = React.useState<NodeDetail[]>([]);
-  const [isLoading, setIsLoading] = React.useState<boolean>(false);
+  const initialCache = getAdminCache<NodeDetail[]>(NODE_DETAILS_CACHE_KEY);
+  const [nodeDetail, setNodeDetail] = React.useState<NodeDetail[]>(() => initialCache ?? []);
+  const [isLoading, setIsLoading] = React.useState<boolean>(initialCache === undefined);
   const [error, setError] = React.useState<string | null>(null);
   const abortRef = React.useRef<AbortController | null>(null);
-  const hasLoadedRef = React.useRef<boolean>(false);
+  const hasLoadedRef = React.useRef<boolean>(initialCache !== undefined);
 
   const refresh = React.useCallback(async () => {
     if (typeof document !== "undefined" && document.visibilityState === "hidden") {
@@ -60,6 +64,7 @@ export const NodeDetailsProvider: React.FC<{ children: React.ReactNode }> = ({ c
     try {
       const data = await listAdminNodes(controller.signal);
       setNodeDetail(data as NodeDetail[]);
+      setAdminCache(NODE_DETAILS_CACHE_KEY, data as NodeDetail[]);
       hasLoadedRef.current = true;
     } catch (err: any) {
       if (!controller.signal.aborted) {
