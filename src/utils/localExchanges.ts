@@ -3,25 +3,35 @@ import type { TrafficEvidenceHour } from "@komari/proto/komari/metrics/v1/metric
 const infrastructure = new Set(["init.scope", "systemd-journald.service", "dbus.service", "dbus-broker.service", "systemd-logind.service"]);
 export const isSystemWorkload = (name: string) => infrastructure.has(name);
 
+export const UNKNOWN_WORKLOAD_KEY = "cgroup-unknown";
+
+export function canonicalWorkloadKey(value: string): string {
+  if (value === UNKNOWN_WORKLOAD_KEY || /^cgroup-\d+$/.test(value)) {
+    return UNKNOWN_WORKLOAD_KEY;
+  }
+  if (/^cgroup-\d+:.+$/.test(value)) {
+    return `cgroup-${value.replace(/^cgroup-\d+:/, "")}`;
+  }
+  return value;
+}
+
 export function formatWorkloadDisplayName(
   value: string,
   unknownLabel: string,
   containerNames?: ReadonlyMap<string, string>,
 ): string {
-  if (value === "cgroup-unknown" || /^cgroup-\d+$/.test(value)) {
+  const canonical = canonicalWorkloadKey(value);
+  if (canonical === UNKNOWN_WORKLOAD_KEY) {
     return unknownLabel;
   }
-  if (/^cgroup-\d+:.+$/.test(value)) {
-    return value.replace(/^cgroup-\d+:/, "");
+  if (/^cgroup-.+$/.test(canonical)) {
+    return canonical.replace(/^cgroup-/, "");
   }
-  if (/^cgroup-.+$/.test(value)) {
-    return value.replace(/^cgroup-/, "");
-  }
-  const containerMatch = /^(docker|cri-containerd|libpod)-([0-9a-f]{64})\.scope$/.exec(value);
+  const containerMatch = /^(docker|cri-containerd|libpod)-([0-9a-f]{64})\.scope$/.exec(canonical);
   if (containerMatch) {
     return `${containerMatch[1]}:${containerNames?.get(containerMatch[2]) ?? containerMatch[2].slice(0, 12)}`;
   }
-  return value;
+  return canonical;
 }
 
 export function systemExchangeTotals(hours: TrafficEvidenceHour[]) {

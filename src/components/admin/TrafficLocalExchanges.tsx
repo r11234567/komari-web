@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
 import type { TrafficEvidenceHour } from "@komari/proto/komari/metrics/v1/metrics_pb";
-import { formatWorkloadDisplayName, isSystemWorkload, systemExchangeTotals } from "@/utils/localExchanges";
+import { canonicalWorkloadKey, formatWorkloadDisplayName, isSystemWorkload, systemExchangeTotals } from "@/utils/localExchanges";
 
 type Directions = [bigint | undefined, bigint | undefined];
 type Pair = { left: string; right: string; via: string; totals: Directions; hourly: Map<number, Directions> };
@@ -17,10 +17,12 @@ export function TrafficLocalExchanges({count,hours,label}:{count:number;hours:Tr
     if (h.localExchanges.length || h.otherLocalExchangeBytes) withRows++;
     other += h.otherLocalExchangeBytes ?? 0n;
     for (const r of h.localExchanges) {
-      const [left, right] = [r.sourceWorkload, r.targetWorkload].sort();
+      const src = canonicalWorkloadKey(r.sourceWorkload);
+      const dst = canonicalWorkloadKey(r.targetWorkload);
+      const [left, right] = [src, dst].sort();
       const key = JSON.stringify([left, right, r.transport]);
       const pair: Pair = pairs.get(key) ?? {left, right, via:r.transport, totals:[undefined, undefined], hourly:new Map()};
-      const dir = r.sourceWorkload === left ? 0 : 1;
+      const dir = src === left ? 0 : 1;
       pair.totals[dir] = (pair.totals[dir] ?? 0n) + r.bytes;
       if (h.hourUtc) {
         const stamp = Number(h.hourUtc.seconds);

@@ -7,6 +7,8 @@ import {
   buildManualUpgradeCommand,
   classifyAgentUpgradeSupport,
   classifyAgentUpgradeTarget,
+  isLegacyStableHostVersion,
+  isSnapshotVersion,
   type NodeUpgradeReadiness,
   type UpgradeTargetWarningReason,
   type UpgradeUnsupportedReason,
@@ -41,6 +43,7 @@ type UpgradeListResponse = {
   latest_source?: "github" | "cache" | "fallback" | "unavailable";
   fallback_version?: string;
   fallback_snapshot_version?: string;
+  release_times?: Record<string, string>;
   latest_checked_at?: string;
   readiness?: Record<string, NodeUpgradeReadiness>;
 };
@@ -230,22 +233,32 @@ export function AgentUpgradeDialog({
   const stableIsFallback = !latestVersion && Boolean(fallbackVersion);
   const displaySnapshot = latestSnapshotVersion || fallbackSnapshotVersion;
   const snapshotIsFallback = !latestSnapshotVersion && Boolean(fallbackSnapshotVersion);
+  const releaseTimes = data?.release_times;
   const stableCheck = React.useMemo(
-    () => (displayStable ? classifyAgentUpgradeTarget(currentVersion, displayStable) : { ok: false as const, reason: "invalid_target" as const }),
-    [currentVersion, displayStable],
+    () => (displayStable ? classifyAgentUpgradeTarget(currentVersion, displayStable, releaseTimes) : { ok: false as const, reason: "invalid_target" as const }),
+    [currentVersion, displayStable, releaseTimes],
   );
   const snapshotCheck = React.useMemo(
-    () => (displaySnapshot ? classifyAgentUpgradeTarget(currentVersion, displaySnapshot) : { ok: false as const, reason: "invalid_target" as const }),
-    [currentVersion, displaySnapshot],
+    () => (displaySnapshot ? classifyAgentUpgradeTarget(currentVersion, displaySnapshot, releaseTimes) : { ok: false as const, reason: "invalid_target" as const }),
+    [currentVersion, displaySnapshot, releaseTimes],
   );
   const targetCheck = React.useMemo(
-    () => classifyAgentUpgradeTarget(currentVersion, targetVersion),
-    [currentVersion, targetVersion],
+    () => classifyAgentUpgradeTarget(currentVersion, targetVersion, releaseTimes),
+    [currentVersion, targetVersion, releaseTimes],
   );
   const manualSyncCommand = React.useMemo(
     () => buildManualUpgradeCommand("sync", readiness?.service_manifest, readiness?.service_name),
     [readiness?.service_manifest, readiness?.service_name],
   );
+  const manualAllowDowngradeCommand = React.useMemo(
+    () => buildManualUpgradeCommand("sync_allow_downgrade", readiness?.service_manifest, readiness?.service_name),
+    [readiness?.service_manifest, readiness?.service_name],
+  );
+  const showLegacyStableToSnapshotHint =
+    support.supported &&
+    ((snapshotCheck.ok && snapshotCheck.note === "stable_to_snapshot_legacy_host") ||
+      (targetVersion.trim() !== "" && targetCheck.ok && targetCheck.note === "stable_to_snapshot_legacy_host") ||
+      (pending !== null && isSnapshotVersion(pending.target_version) && isLegacyStableHostVersion(currentVersion)));
   const enableTimerCommand = React.useMemo(
     () => buildManualUpgradeCommand("enable_timer", readiness?.service_manifest, readiness?.service_name),
     [readiness?.service_manifest, readiness?.service_name],
@@ -260,7 +273,7 @@ export function AgentUpgradeDialog({
 
   const schedule = async (explicitTarget?: string) => {
     const version = (explicitTarget ?? targetVersion).trim();
-    const check = classifyAgentUpgradeTarget(currentVersion, version);
+    const check = classifyAgentUpgradeTarget(currentVersion, version, releaseTimes);
     if (!version || !support.supported || !check.ok) return;
     setBusy(true);
     try {
@@ -504,6 +517,18 @@ export function AgentUpgradeDialog({
               <Callout.Text>{targetWarningLabel(targetCheck.reason, t)}</Callout.Text>
             </Callout.Root>
           )}
+          {showLegacyStableToSnapshotHint && (
+            <Callout.Root color="amber" size="1">
+              <Callout.Text>
+                <div>{t("agent_upgrade.target_stable_to_snapshot_legacy_host")}</div>
+                <CopyableCommand
+                  command={manualAllowDowngradeCommand}
+                  copyLabel={t("agent_upgrade.copy_command")}
+                  copiedMessage={t("agent_upgrade.command_copied")}
+                />
+              </Callout.Text>
+            </Callout.Root>
+          )}
           {support.supported && targetVersion.trim() && targetCheck.ok && targetCheck.note === "snapshot_to_snapshot" && (
             <Callout.Root color="blue" size="1">
               <Callout.Text>{t("agent_upgrade.target_snapshot_note")}</Callout.Text>
@@ -576,13 +601,14 @@ export function BatchAgentUpgradeDialog({
   const unobservedCount = classified.filter(
     (entry) => entry.support.supported && entry.readiness && !entry.readiness.observed,
   ).length;
+  const releaseTimes = data?.release_times;
   const targetChecks = React.useMemo(
     () =>
       eligible.map((node) => ({
         node,
-        check: classifyAgentUpgradeTarget(node.version, targetVersion),
+        check: classifyAgentUpgradeTarget(node.version, targetVersion, releaseTimes),
       })),
-    [eligible, targetVersion],
+    [eligible, targetVersion, releaseTimes],
   );
   const compatible = targetVersion.trim()
     ? targetChecks.filter((entry) => entry.check.ok).map((entry) => entry.node)
@@ -620,9 +646,9 @@ export function BatchAgentUpgradeDialog({
   const stableChecks = React.useMemo(
     () =>
       displayStable
-        ? eligible.map((node) => ({ node, check: classifyAgentUpgradeTarget(node.version, displayStable) }))
+        ? eligible.map((node) => ({ node, check: classifyAgentUpgradeTarget(node.version, displayStable, releaseTimes) }))
         : [],
-    [eligible, displayStable],
+    [eligible, displayStable, releaseTimes],
   );
   const stableCompatible = stableChecks.filter((entry) => entry.check.ok).map((entry) => entry.node);
   const stableFirstError = stableChecks.find((entry): entry is { node: UpgradeCandidateNode; check: { ok: false; reason: UpgradeTargetWarningReason } } => !entry.check.ok);
@@ -630,12 +656,15 @@ export function BatchAgentUpgradeDialog({
   const snapshotChecks = React.useMemo(
     () =>
       displaySnapshot
-        ? eligible.map((node) => ({ node, check: classifyAgentUpgradeTarget(node.version, displaySnapshot) }))
+        ? eligible.map((node) => ({ node, check: classifyAgentUpgradeTarget(node.version, displaySnapshot, releaseTimes) }))
         : [],
-    [eligible, displaySnapshot],
+    [eligible, displaySnapshot, releaseTimes],
   );
   const snapshotCompatible = snapshotChecks.filter((entry) => entry.check.ok).map((entry) => entry.node);
   const snapshotFirstError = snapshotChecks.find((entry): entry is { node: UpgradeCandidateNode; check: { ok: false; reason: UpgradeTargetWarningReason } } => !entry.check.ok);
+  const batchHasLegacyStableToSnapshot =
+    snapshotChecks.some((entry) => entry.check.ok && entry.check.note === "stable_to_snapshot_legacy_host") ||
+    (targetVersion.trim() !== "" && targetChecks.some((entry) => entry.check.ok && entry.check.note === "stable_to_snapshot_legacy_host"));
 
   const handleOpenChange = (nextOpen: boolean) => {
     setOpen(nextOpen);
@@ -648,7 +677,7 @@ export function BatchAgentUpgradeDialog({
     const version = (explicitTarget ?? targetVersion).trim();
     if (!version) return;
     const ids = eligible
-      .filter((node) => classifyAgentUpgradeTarget(node.version, version).ok)
+      .filter((node) => classifyAgentUpgradeTarget(node.version, version, releaseTimes).ok)
       .map((node) => node.uuid);
     if (ids.length === 0) return;
     setBusy(true);
@@ -814,6 +843,18 @@ export function BatchAgentUpgradeDialog({
                     </div>
                   ))}
                 </div>
+              </Callout.Text>
+            </Callout.Root>
+          )}
+          {batchHasLegacyStableToSnapshot && (
+            <Callout.Root color="amber" size="1">
+              <Callout.Text>
+                <div>{t("agent_upgrade.target_stable_to_snapshot_legacy_host")}</div>
+                <CopyableCommand
+                  command={buildManualUpgradeCommand("sync_allow_downgrade")}
+                  copyLabel={t("agent_upgrade.copy_command")}
+                  copiedMessage={t("agent_upgrade.command_copied")}
+                />
               </Callout.Text>
             </Callout.Root>
           )}

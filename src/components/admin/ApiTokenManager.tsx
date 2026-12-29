@@ -12,7 +12,8 @@ import {
   Text,
   TextField,
 } from "@radix-ui/themes";
-import { KeyRound, Plus, RefreshCw, RotateCw, Trash2 } from "lucide-react";
+import { BookOpen, Copy, KeyRound, Plus, RefreshCw, RotateCw, Trash2 } from "lucide-react";
+import { toast } from "sonner";
 import { timestampDate, timestampFromDate } from "@bufbuild/protobuf/wkt";
 import type { ApiToken, ListApiTokensResponse } from "@komari/proto/komari/admin/v1/api_token_pb";
 import type { AgentSummary } from "@komari/proto/komari/browser/v1/browser_pb";
@@ -60,7 +61,8 @@ export default function ApiTokenManager() {
   const [cidrs, setCidrs] = useState("");
   const [replaces, setReplaces] = useState("");
   const [formError, setFormError] = useState("");
-  const [issuedSecret, setIssuedSecret] = useState("");
+  const [issuedToken, setIssuedToken] = useState<{ secret: string; name: string; scopes: string[] } | null>(null);
+  const [mcpGuideOpen, setMcpGuideOpen] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [action, setAction] = useState<SensitiveAction | null>(null);
@@ -126,7 +128,7 @@ export default function ApiTokenManager() {
     setCidrs(token.allowedCidrs.join(", "));
     setExpiry(apiTokenExpiryInput());
     setFormError("");
-    setIssuedSecret("");
+    setIssuedToken(null);
     setDialogOpen(true);
   };
 
@@ -159,7 +161,7 @@ export default function ApiTokenManager() {
     };
     createSucceededRef.current = false;
     setFormError("");
-    setIssuedSecret("");
+    setIssuedToken(null);
     setDialogOpen(false);
     const range = allAgents
       ? t("api_tokens.all_future")
@@ -181,7 +183,7 @@ export default function ApiTokenManager() {
           );
           if (signal.aborted) return;
           createSucceededRef.current = true;
-          setIssuedSecret(result.secret);
+          setIssuedToken({ secret: result.secret, name: input.name, scopes: [...input.scopes] });
           resetForm();
           await reload(signal);
         } catch (cause) {
@@ -194,6 +196,40 @@ export default function ApiTokenManager() {
       },
     });
   };
+
+  const mcpEndpoint = typeof window !== "undefined" ? `${window.location.origin}/api/mcp` : "/api/mcp";
+  const buildMcpConfig = (tokenValue: string) =>
+    JSON.stringify(
+      {
+        mcpServers: {
+          komari: {
+            type: "http",
+            url: mcpEndpoint,
+            headers: {
+              Authorization: `Bearer ${tokenValue}`,
+            },
+          },
+        },
+      },
+      null,
+      2,
+    );
+  const copyText = (value: string, successKey = "api_tokens.copied") => {
+    void navigator.clipboard
+      .writeText(value)
+      .then(() => toast.success(t(successKey)))
+      .catch(() => toast.error(t("api_tokens.clipboard_error")));
+  };
+  const mcpScopeTools = [
+    { scope: "nodes:read", tools: "list_nodes" },
+    { scope: "metrics:read", tools: "list_metric_definitions, query_metrics" },
+    { scope: "latency:read", tools: "list_ping_tasks, get_ping_stats, get_return_route_status" },
+    { scope: "traffic:read", tools: "get_traffic_evidence_overview, get_traffic_evidence_node" },
+    { scope: "qga:read", tools: "list_qga_operations, list_qga_archives" },
+    { scope: "qga:archives:read", tools: "download_qga_archive" },
+    { scope: "plugins:read", tools: "list_plugins" },
+  ];
+  const curlExample = `curl -sS -X POST "${mcpEndpoint}" \\\n  -H "Authorization: Bearer <YOUR_API_TOKEN>" \\\n  -H "Content-Type: application/json" \\\n  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'`;
 
   const activeTokens = data?.tokens.filter((token) => !token.revokedAt) ?? [];
 
@@ -257,7 +293,11 @@ export default function ApiTokenManager() {
               )}
             </Text>
           </Flex>
-          <Flex gap="2" className="shrink-0">
+          <Flex gap="2" wrap="wrap" className="shrink-0">
+            <Button variant="soft" color="gray" onClick={() => setMcpGuideOpen(true)}>
+              <BookOpen size={14} />
+              {t("api_tokens.mcp_guide_button")}
+            </Button>
             <Button variant="soft" color="gray" disabled={loading || blocked} onClick={() => void reload()}>
               <RefreshCw size={14} className={loading ? "animate-spin" : undefined} />
               {t("api_tokens.refresh")}
@@ -273,40 +313,6 @@ export default function ApiTokenManager() {
           <Callout.Root color="red" role="alert" size="1">
             <Callout.Text>{error}</Callout.Text>
           </Callout.Root>
-        )}
-
-        {issuedSecret && (
-          <div className="space-y-2 rounded-lg border border-[var(--accent-a7)] bg-transparent p-3">
-            <Flex align="center" gap="2">
-              <KeyRound size={15} className="text-[var(--accent-11)]" />
-              <Text size="2" weight="bold">
-                {t("api_tokens.save_secret")}
-              </Text>
-            </Flex>
-            <TextField.Root
-              aria-label={t("api_tokens.new_secret")}
-              readOnly
-              value={issuedSecret}
-              autoComplete="off"
-              className="font-mono"
-            />
-            <Flex gap="2">
-              <Button
-                size="2"
-                variant="soft"
-                onClick={() => {
-                  void navigator.clipboard
-                    .writeText(issuedSecret)
-                    .catch(() => setError(t("api_tokens.clipboard_error")));
-                }}
-              >
-                {t("api_tokens.copy_secret")}
-              </Button>
-              <Button size="2" onClick={() => setIssuedSecret("")}>
-                {t("api_tokens.saved_secret")}
-              </Button>
-            </Flex>
-          </div>
         )}
 
         {activeTokens.length === 0 ? (
@@ -597,6 +603,147 @@ export default function ApiTokenManager() {
               <Button disabled={loading || blocked} onClick={submitCreate}>
                 {t(replaces ? "api_tokens.verify_rotate" : "api_tokens.verify_create")}
               </Button>
+            </Flex>
+          </Flex>
+        </Dialog.Content>
+      </Dialog.Root>
+
+      <Dialog.Root
+        open={Boolean(issuedToken)}
+        onOpenChange={() => {
+          // Force explicit acknowledgement via the Saved button so the one-time secret is not dismissed accidentally.
+        }}
+      >
+        <Dialog.Content
+          maxWidth="620px"
+          onEscapeKeyDown={(event) => event.preventDefault()}
+          onPointerDownOutside={(event) => event.preventDefault()}
+        >
+          <Dialog.Title>
+            <Flex align="center" gap="2">
+              <KeyRound size={18} className="text-[var(--accent-11)]" />
+              <span>{t("api_tokens.secret_dialog_title")}</span>
+            </Flex>
+          </Dialog.Title>
+          <Dialog.Description>{t("api_tokens.save_secret")}</Dialog.Description>
+          {issuedToken && (
+            <Flex direction="column" gap="4" mt="4">
+              <div className="space-y-1.5">
+                <Text size="2" weight="medium">
+                  {t("api_tokens.new_secret")} ({issuedToken.name})
+                </Text>
+                <Flex gap="2" align="center">
+                  <TextField.Root
+                    aria-label={t("api_tokens.new_secret")}
+                    readOnly
+                    value={issuedToken.secret}
+                    autoComplete="off"
+                    className="flex-1 font-mono"
+                  />
+                  <Button variant="soft" onClick={() => copyText(issuedToken.secret)}>
+                    <Copy size={14} />
+                    {t("api_tokens.copy_secret")}
+                  </Button>
+                </Flex>
+              </div>
+              <div className="space-y-1.5 rounded-lg border border-[var(--gray-a5)] bg-transparent p-3">
+                <Flex align="center" justify="between" gap="2" wrap="wrap">
+                  <Text size="2" weight="medium">
+                    {t("api_tokens.secret_dialog_mcp_title")}
+                  </Text>
+                  <Button
+                    size="1"
+                    variant="soft"
+                    color="gray"
+                    onClick={() => copyText(buildMcpConfig(issuedToken.secret))}
+                  >
+                    <Copy size={12} />
+                    {t("api_tokens.mcp_copy_config")}
+                  </Button>
+                </Flex>
+                <pre className="overflow-x-auto rounded-md border border-[var(--gray-a4)] p-2.5 text-xs font-mono">
+                  {buildMcpConfig(issuedToken.secret)}
+                </pre>
+              </div>
+              <Flex justify="end">
+                <Button onClick={() => setIssuedToken(null)}>
+                  {t("api_tokens.saved_secret")}
+                </Button>
+              </Flex>
+            </Flex>
+          )}
+        </Dialog.Content>
+      </Dialog.Root>
+
+      <Dialog.Root open={mcpGuideOpen} onOpenChange={setMcpGuideOpen}>
+        <Dialog.Content maxWidth="660px">
+          <Dialog.Title>{t("api_tokens.mcp_guide_title")}</Dialog.Title>
+          <Dialog.Description>{t("api_tokens.mcp_guide_description")}</Dialog.Description>
+          <Flex direction="column" gap="4" mt="4">
+            <div className="space-y-1.5 rounded-lg border border-[var(--gray-a5)] bg-transparent p-3 text-xs">
+              <div>
+                <Text weight="medium">{t("api_tokens.mcp_endpoint_label")}: </Text>
+                <code className="font-mono break-all">POST {mcpEndpoint}</code>
+              </div>
+              <div>
+                <Text weight="medium">{t("api_tokens.mcp_auth_label")}: </Text>
+                <code className="font-mono">Authorization: Bearer &lt;API Token&gt;</code>
+              </div>
+              <Text as="p" size="1" color="gray">
+                {t("api_tokens.mcp_protocol_note")}
+              </Text>
+            </div>
+
+            <div className="space-y-1.5">
+              <Flex align="center" justify="between" gap="2">
+                <Text size="2" weight="medium">{t("api_tokens.mcp_client_config_label")}</Text>
+                <Button
+                  size="1"
+                  variant="soft"
+                  color="gray"
+                  onClick={() => copyText(buildMcpConfig("<YOUR_API_TOKEN>"))}
+                >
+                  <Copy size={12} />
+                  {t("api_tokens.mcp_copy_config")}
+                </Button>
+              </Flex>
+              <pre className="overflow-x-auto rounded-md border border-[var(--gray-a4)] p-2.5 text-xs font-mono">
+                {buildMcpConfig("<YOUR_API_TOKEN>")}
+              </pre>
+            </div>
+
+            <div className="space-y-1.5">
+              <Flex align="center" justify="between" gap="2">
+                <Text size="2" weight="medium">{t("api_tokens.mcp_curl_label")}</Text>
+                <Button size="1" variant="soft" color="gray" onClick={() => copyText(curlExample)}>
+                  <Copy size={12} />
+                  {t("api_tokens.mcp_copy_curl")}
+                </Button>
+              </Flex>
+              <pre className="overflow-x-auto rounded-md border border-[var(--gray-a4)] p-2.5 text-xs font-mono">
+                {curlExample}
+              </pre>
+            </div>
+
+            <div className="space-y-1.5">
+              <Text size="2" weight="medium">{t("api_tokens.mcp_scopes_table_label")}</Text>
+              <div className="space-y-1 rounded-lg border border-[var(--gray-a5)] bg-transparent p-3 text-xs">
+                {mcpScopeTools.map((item) => (
+                  <Flex key={item.scope} align="baseline" justify="between" gap="3" wrap="wrap">
+                    <code className="font-mono font-medium">{item.scope}</code>
+                    <code className="font-mono text-muted-foreground">{item.tools}</code>
+                  </Flex>
+                ))}
+              </div>
+              <Text as="p" size="1" color="gray">
+                {t("api_tokens.mcp_scopes_note")}
+              </Text>
+            </div>
+
+            <Flex justify="end">
+              <Dialog.Close>
+                <Button variant="soft" color="gray">{t("common.close", "Close")}</Button>
+              </Dialog.Close>
             </Flex>
           </Flex>
         </Dialog.Content>
