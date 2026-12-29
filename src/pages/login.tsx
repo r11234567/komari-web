@@ -1,8 +1,7 @@
 import { Card, Flex, Heading, Text } from "@radix-ui/themes";
 import { Navigate, useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { useDelayedFlag } from "@/components/admin/AdminLoading";
-import Loading from "@/components/loading";
+import { RootRouteFallback } from "@/components/admin/AdminLoading";
 import { LoginForm } from "@/components/Login";
 import { AccountProvider, useAccount } from "@/contexts/AccountContext";
 import { usePublicInfo } from "@/contexts/PublicInfoContext";
@@ -17,10 +16,8 @@ const LoginPageContent = () => {
     new URLSearchParams(location.search).get("returnTo"),
   );
 
-  const showLoading = useDelayedFlag(loading, 150);
-
   if (loading) {
-    return showLoading ? <Loading /> : <div className="min-h-screen" />;
+    return <RootRouteFallback />;
   }
   if (account?.logged_in) {
     return <Navigate to={returnTo} replace />;
