@@ -9,6 +9,6 @@ test("aggregate socket creator counters only for selected hours; older hours hav
   const old = {} as TrafficEvidenceHour;
   const range = socketProgramTotals([old,a,b]);
   assert.equal(range.healthy,1); assert.equal(range.otherTX,7n);
-  assert.deepEqual(range.groups.get("session-1.scope")?.get("curl"),{rx:3n,tx:4n});
+  assert.deepEqual(range.groups.get("session-user.scope")?.get("curl"),{rx:3n,tx:4n});
   assert.equal(socketProgramTotals([old,b]).groups.size,0);
 });

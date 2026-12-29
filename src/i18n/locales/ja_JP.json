@@ -79,6 +79,9 @@
       "unknown": "未報告"
     },
     "unknownWorkload": "不明なワークロード",
+    "userSessions": "ユーザーセッション",
+    "uidSessions": "ユーザー {{uid}} セッション",
+    "systemdRun": "一時タスク (systemd-run)",
     "exchangeMeasured": "収集した合計",
     "exchangeSubtotal": "観測分の小計",
     "systemInternal": "システム内部",

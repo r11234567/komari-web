@@ -90,6 +90,9 @@
       "unknown": "未回報"
     },
     "unknownWorkload": "未知工作負載",
+    "userSessions": "使用者工作階段",
+    "uidSessions": "使用者 {{uid}} 工作階段",
+    "systemdRun": "暫時工作 (systemd-run)",
     "exchangeMeasured": "採集總量",
     "exchangeSubtotal": "已觀測小計",
     "systemInternal": "系統內部",

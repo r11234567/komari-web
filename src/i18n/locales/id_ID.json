@@ -79,6 +79,9 @@
       "unknown": "Belum dilaporkan"
     },
     "unknownWorkload": "Beban kerja tidak diketahui",
+    "userSessions": "Sesi pengguna",
+    "uidSessions": "Sesi pengguna {{uid}}",
+    "systemdRun": "Tugas sementara (systemd-run)",
     "exchangeMeasured": "Total pengukuran",
     "exchangeSubtotal": "Subtotal teramati",
     "systemInternal": "Antarkomponen sistem",

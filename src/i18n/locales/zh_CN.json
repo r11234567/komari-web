@@ -81,6 +81,9 @@
       "unknown": "未上报"
     },
     "unknownWorkload": "未知工作负载",
+    "userSessions": "用户会话",
+    "uidSessions": "用户 {{uid}} 会话",
+    "systemdRun": "临时任务 (systemd-run)",
     "exchangeMeasured": "采集总量",
     "exchangeSubtotal": "已观测小计",
     "systemInternal": "系统内部",

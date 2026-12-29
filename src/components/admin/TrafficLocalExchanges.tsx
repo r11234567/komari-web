@@ -38,7 +38,12 @@ export function TrafficLocalExchanges({count,hours,label}:{count:number;hours:Tr
   const system = (r: Pair) => isSystemWorkload(r.left) || isSystemWorkload(r.right);
   const systemRows = sorted.filter(system);
   const format = (n: bigint | undefined) => n === undefined ? "—" : label(n);
-  const name = (value: string) => formatWorkloadDisplayName(value, t("trafficEvidence.unknownWorkload"));
+  const workloadLabels = {
+    userSessions: t("trafficEvidence.userSessions"),
+    uidSessions: (uid: string) => t("trafficEvidence.uidSessions", { uid }),
+    systemdRun: t("trafficEvidence.systemdRun"),
+  };
+  const name = (value: string) => formatWorkloadDisplayName(value, t("trafficEvidence.unknownWorkload"), undefined, workloadLabels);
   const full = systemTotals.complete && systemTotals.measured === count;
   const time = new Intl.DateTimeFormat(i18n.resolvedLanguage, { month:"short", day:"numeric", hour:"2-digit", minute:"2-digit", timeZoneName:"short" });
   const row = (r: Pair) => <details key={JSON.stringify([r.left,r.right,r.via])} className="border-t border-[var(--gray-a4)] py-2 text-sm">
