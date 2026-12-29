@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Badge,
   Button,
@@ -35,6 +35,7 @@ import {
   apiTokenExpiryInput,
   apiTokenPolicyTargets,
 } from "@/utils/apiTokenPolicy";
+import { isSudoFallbackAuthError } from "@/utils/sudoState";
 
 function formatTimestamp(value: ApiToken["expiresAt"], locale?: string) {
   return value ? timestampDate(value).toLocaleString(locale) : "—";
@@ -64,6 +65,7 @@ export default function ApiTokenManager() {
   const [loading, setLoading] = useState(false);
   const [action, setAction] = useState<SensitiveAction | null>(null);
   const [confirmation, setConfirmation] = useState<ConfirmAction | null>(null);
+  const createSucceededRef = useRef(false);
   const blocked = !!action || !!confirmation;
 
   const reload = useCallback(async (signal?: AbortSignal) => {
@@ -155,6 +157,7 @@ export default function ApiTokenManager() {
       allowedCidrs: cidrs.split(/[\s,]+/).filter(Boolean),
       replacesTokenId: replaces,
     };
+    createSucceededRef.current = false;
     setFormError("");
     setIssuedSecret("");
     setDialogOpen(false);
@@ -171,14 +174,23 @@ export default function ApiTokenManager() {
         expiry: expiryDate.toLocaleString(i18n.resolvedLanguage),
       }),
       execute: async (authorizationToken, signal) => {
-        const result = await connectClients.apiToken.createApiToken(
-          { ...input, twoFactor: { authorizationToken } },
-          { signal },
-        );
-        if (signal.aborted) return;
-        setIssuedSecret(result.secret);
-        resetForm();
-        await reload(signal);
+        try {
+          const result = await connectClients.apiToken.createApiToken(
+            { ...input, twoFactor: { authorizationToken } },
+            { signal },
+          );
+          if (signal.aborted) return;
+          createSucceededRef.current = true;
+          setIssuedSecret(result.secret);
+          resetForm();
+          await reload(signal);
+        } catch (cause) {
+          if (signal.aborted) return;
+          if (!authorizationToken && isSudoFallbackAuthError(cause)) {
+            throw cause;
+          }
+          setFormError(cause instanceof Error ? cause.message : String(cause));
+        }
       },
     });
   };
@@ -351,7 +363,7 @@ export default function ApiTokenManager() {
                               ? t("api_tokens.all_future")
                               : token.agentIds
                                   .map((id) => nodes.find((node) => node.agentId === id)?.name || id)
-                                  .join("、")}
+                                  .join(i18n.resolvedLanguage?.toLowerCase().startsWith("zh") ? "、" : ", ")}
                           </div>
                           {token.allowedCidrs.length > 0 && (
                             <div className="font-mono text-xs text-muted-foreground">
@@ -590,7 +602,15 @@ export default function ApiTokenManager() {
         </Dialog.Content>
       </Dialog.Root>
 
-      <SensitiveActionDialog request={action} onClose={() => setAction(null)} />
+      <SensitiveActionDialog
+        request={action}
+        onClose={() => {
+          if (action?.action === "api-token:create" && !createSucceededRef.current) {
+            setDialogOpen(true);
+          }
+          setAction(null);
+        }}
+      />
       <ConfirmActionDialog request={confirmation} onClose={() => setConfirmation(null)} />
     </Card>
   );

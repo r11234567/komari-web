@@ -197,8 +197,8 @@ const Upgrade127 = () => {
     if (!status) return "";
     if (status.phase.startsWith("storage_")) {
       const phase = status.phase.slice("storage_".length);
-      return t(`settings.update_storage_v4.phase_${phase}`, {
-        defaultValue: t("settings.update_storage_v4.phase_preparing"),
+      return t(`storage_update.phases.${phase}`, {
+        defaultValue: t("storage_update.phases.preparing"),
       });
     }
     switch (status.phase) {
@@ -568,7 +568,7 @@ const Upgrade127 = () => {
           <Flex justify="end" gap="3" mt="5" wrap="wrap">
             <Dialog.Close>
               <Button variant="soft" color="gray">
-                {t("cancel")}
+                {t("common.cancel")}
               </Button>
             </Dialog.Close>
             <Button color="red" disabled={busy} onClick={() => void cleanup()}>
@@ -645,7 +645,7 @@ const Upgrade127 = () => {
           <Flex justify="end" gap="3" mt="5" wrap="wrap">
             <Dialog.Close>
               <Button variant="soft" color="gray">
-                {t("cancel")}
+                {t("common.cancel")}
               </Button>
             </Dialog.Close>
             <Button

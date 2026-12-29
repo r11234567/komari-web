@@ -1,4 +1,5 @@
 import { useId, useState } from "react";
+import { formatWorkloadDisplayName } from "@/utils/localExchanges";
 import { socketProgramTotals } from "@/utils/socketPrograms";
 import {TrafficLocalExchanges} from "./TrafficLocalExchanges";
 import {TrafficContainerPaths} from "./TrafficContainerPaths";
@@ -70,10 +71,8 @@ export function TrafficHourPanel({ rows, now, count, node }: { rows: TrafficEvid
   for (const h of available) for (const r of h.containerPaths ?? []) {
     if (r.displayName) containerNames.set(r.containerId,r.displayName);
   }
-  const workloadName = (name:string) => {
-    const m = /^(docker|cri-containerd|libpod)-([0-9a-f]{64})\.scope$/.exec(name);
-    return m ? m[1]+":"+(containerNames.get(m[2])??m[2].slice(0,12)) : name;
-  };
+  const workloadName = (name: string) =>
+    formatWorkloadDisplayName(name, t("trafficEvidence.unknownWorkload"), containerNames);
   const account = node.trafficAccounting;
   const rule = account?.countingType || node.traffic_limit_type;
   const hasQuota = node.traffic_limit > 0 && !!node.traffic_limit_type;

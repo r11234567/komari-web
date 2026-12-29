@@ -3,6 +3,27 @@ import type { TrafficEvidenceHour } from "@komari/proto/komari/metrics/v1/metric
 const infrastructure = new Set(["init.scope", "systemd-journald.service", "dbus.service", "dbus-broker.service", "systemd-logind.service"]);
 export const isSystemWorkload = (name: string) => infrastructure.has(name);
 
+export function formatWorkloadDisplayName(
+  value: string,
+  unknownLabel: string,
+  containerNames?: ReadonlyMap<string, string>,
+): string {
+  if (value === "cgroup-unknown" || /^cgroup-\d+$/.test(value)) {
+    return unknownLabel;
+  }
+  if (/^cgroup-\d+:.+$/.test(value)) {
+    return value.replace(/^cgroup-\d+:/, "");
+  }
+  if (/^cgroup-.+$/.test(value)) {
+    return value.replace(/^cgroup-/, "");
+  }
+  const containerMatch = /^(docker|cri-containerd|libpod)-([0-9a-f]{64})\.scope$/.exec(value);
+  if (containerMatch) {
+    return `${containerMatch[1]}:${containerNames?.get(containerMatch[2]) ?? containerMatch[2].slice(0, 12)}`;
+  }
+  return value;
+}
+
 export function systemExchangeTotals(hours: TrafficEvidenceHour[]) {
   let rx = 0n, tx = 0n, internal = 0n, measured = 0, complete = hours.length > 0, seen = false;
   for (const h of hours) {
