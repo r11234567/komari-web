@@ -3,17 +3,34 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { apiTokenPolicyTargets, type ApiTokenInput } from "../src/utils/apiTokenPolicy.ts";
+import { API_TOKEN_SCOPES, apiTokenPolicyTargets, type ApiTokenInput } from "../src/utils/apiTokenPolicy.ts";
 import { credentialActionResource } from "../src/utils/credentialAction.ts";
 
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+
+test("all 7 granular read-only scopes are defined with basic/sensitive grouping", () => {
+  const values = API_TOKEN_SCOPES.map((scope) => scope.value);
+  assert.deepEqual(values, [
+    "nodes:read",
+    "metrics:read",
+    "latency:read",
+    "plugins:read",
+    "traffic:read",
+    "qga:read",
+    "qga:archives:read",
+  ]);
+  const sensitive = API_TOKEN_SCOPES.filter((scope) => scope.sensitive).map((scope) => scope.value);
+  assert.deepEqual(sensitive, ["traffic:read", "qga:read", "qga:archives:read"]);
+});
 
 test("token creation proof binds every permission, resource, deadline, IP and rotation target", async () => {
   const input: ApiTokenInput = { name: "reader", scopes: ["nodes:read"], agentIds: ["node-a"], allAgents: false,
     expiresAt: { seconds: 1800000000n, nanos: 0 }, allowedCidrs: [], replacesTokenId: "" };
   const original = await credentialActionResource("api-token:create", apiTokenPolicyTargets(input));
   for (const change of [
-    { name: "other" }, { scopes: ["nodes:read", "metrics:read"] }, { agentIds: ["node-b"] },
+    { name: "other" }, { scopes: ["nodes:read", "metrics:read"] }, { scopes: ["latency:read"] },
+    { scopes: ["qga:read"] }, { scopes: ["qga:archives:read"] }, { scopes: ["traffic:read"] },
+    { scopes: ["plugins:read"] }, { agentIds: ["node-b"] },
     { allAgents: true }, { expiresAt: { seconds: 1800000001n, nanos: 0 } },
     { allowedCidrs: ["192.0.2.8/32"] }, { replacesTokenId: "existing" },
   ]) assert.notEqual(await credentialActionResource("api-token:create", apiTokenPolicyTargets({ ...input, ...change })), original);
