@@ -31,7 +31,6 @@ import type { PluginInfo } from "@/types/plugin";
 import { preloadAdminRoute, scheduleAdminWarmup } from "@/utils/adminPreload";
 import { clearAdminCache } from "@/utils/adminCache";
 import { clearSudo } from "@/utils/sudoState";
-import { AdminTopProgressBar } from "@/components/admin/AdminLoading";
 import { useSettings } from "@/lib/api";
 import {
   adminThemeManifestPath,
@@ -864,7 +863,6 @@ const AdminPanelBar = ({ content }: AdminPanelBarProps) => {
             overflow: "hidden", // Prevent this container from scrolling
           }}
         >
-          <AdminTopProgressBar />
           <div
             style={{
               backgroundColor: "var(--km-admin-canvas)",

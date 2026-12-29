@@ -133,3 +133,42 @@ test("admin pages contain no legacy joke loading strings or full-page Loading sp
     assert.doesNotMatch(source, /<Loading\b/);
   }
 });
+
+test("system UI boots with parallel account/route prefetch, eager AdminLayout, and single root progress bar", () => {
+  const mainSource = readFileSync(new URL("../src/main.tsx", import.meta.url), "utf8");
+  assert.match(mainSource, /<AdminTopProgressBar\s*\/>/);
+  assert.match(mainSource, /<Suspense\s+fallback=\{<RootRouteFallback\s*\/>\}>/);
+  assert.doesNotMatch(mainSource, /<Loading\b/);
+  assert.match(mainSource, /prefetchAccount\(\)/);
+  assert.match(mainSource, /preloadAdminRoute\(initialPath\)/);
+  assert.match(mainSource, /initialPath === "\/login"/);
+  assert.doesNotMatch(mainSource, /startsWith\("\/login/);
+
+  const routesSource = readFileSync(new URL("../src/routes.ts", import.meta.url), "utf8");
+  assert.match(routesSource, /import\s+AdminLayout\s+from\s+["']\.\/pages\/admin\/_layout["']/);
+  assert.doesNotMatch(routesSource, /const\s+AdminLayout\s*=\s*lazy\(/);
+
+  const preloadSource = readFileSync(new URL("../src/utils/adminPreload.ts", import.meta.url), "utf8");
+  assert.match(preloadSource, /"\/admin":/);
+  assert.match(preloadSource, /"\/terminal":/);
+
+  const requireSessionSource = readFileSync(new URL("../src/components/RequireAdminSession.tsx", import.meta.url), "utf8");
+  assert.match(requireSessionSource, /<RootRouteFallback\s*\/>/);
+  assert.doesNotMatch(requireSessionSource, /<Loading\b/);
+
+  const loginSource = readFileSync(new URL("../src/pages/login.tsx", import.meta.url), "utf8");
+  assert.match(loginSource, /<RootRouteFallback\s*\/>/);
+  assert.doesNotMatch(loginSource, /<Loading\b/);
+  assert.doesNotMatch(loginSource, /adminPreload/, "login.tsx is shared with public-routes.ts and must not pull admin chunks");
+  assert.match(mainSource, /preloadAdminRoute\("\/admin\/dashboard"\)/);
+
+  const accountContextSource = readFileSync(new URL("../src/contexts/AccountContext.tsx", import.meta.url), "utf8");
+  assert.match(accountContextSource, /export function prefetchAccount\(/);
+  assert.match(accountContextSource, /bootPrefetch/);
+
+  const adminPanelBarSource = readFileSync(new URL("../src/components/admin/AdminPanelBar.tsx", import.meta.url), "utf8");
+  assert.doesNotMatch(adminPanelBarSource, /<AdminTopProgressBar\b/);
+
+  const cssSource = readFileSync(new URL("../src/global.css", import.meta.url), "utf8");
+  assert.match(cssSource, /\.km-admin-progress-bar\s*\{[^}]*position:\s*fixed/);
+});

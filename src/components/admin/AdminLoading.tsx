@@ -298,3 +298,14 @@ export function AdminRouteFallback() {
   if (!visible) return null;
   return <AdminPageLoading variant="cards" delayMs={0} />;
 }
+
+export function RootRouteFallback() {
+  React.useEffect(() => {
+    beginAdminProgress();
+    return () => {
+      endAdminProgress();
+    };
+  }, []);
+
+  return <div className="min-h-screen" aria-busy="true" />;
+}

@@ -1,5 +1,7 @@
 const routePreloaders: Record<string, () => Promise<unknown>> = {
+  "/admin": () => import("@/pages/admin/dashboard"),
   "/admin/dashboard": () => import("@/pages/admin/dashboard"),
+  "/terminal": () => import("@/pages/terminal"),
   "/admin/servers": () => import("@/pages/admin"),
   "/admin/billing": () => import("@/pages/admin/billing"),
   "/admin/traffic-evidence": () => import("@/pages/admin/traffic-evidence"),
