@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { canonicalWorkloadKey, formatWorkloadDisplayName, formatWorkloadHeadline } from "../src/utils/localExchanges.ts";
+import { canonicalWorkloadKey, formatWorkloadDisplayName, formatWorkloadHeadline, sortProgramEntries } from "../src/utils/localExchanges.ts";
 import { socketProgramTotals } from "../src/utils/socketPrograms.ts";
 
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -78,6 +78,16 @@ test("canonicalWorkloadKey, friendly labels, and formatWorkloadHeadline work acr
   assert.equal(
     formatWorkloadHeadline("cgroup-unknown", "Unknown workload", groups),
     "Unknown workload (komari-host, git, curl…)",
+  );
+  assert.deepEqual(
+    sortProgramEntries(
+      new Map([
+        ["zeta", { rx: 10n, tx: 10n }],
+        ["alpha", { rx: 10n, tx: 10n }],
+        ["big", { rx: 50n, tx: 50n }],
+      ]),
+    ).map(([comm]) => comm),
+    ["big", "alpha", "zeta"],
   );
   assert.equal(formatWorkloadHeadline("nginx.service", "nginx.service", groups), "nginx.service");
 

@@ -63,6 +63,16 @@ export function formatWorkloadDisplayName(
   return canonical;
 }
 
+export function sortProgramEntries(
+  comms: ReadonlyMap<string, { rx: bigint; tx: bigint }>,
+): Array<[string, { rx: bigint; tx: bigint }]> {
+  return [...comms.entries()].sort(([a, x], [b, y]) => {
+    const totalX = x.rx + x.tx;
+    const totalY = y.rx + y.tx;
+    return totalX === totalY ? a.localeCompare(b) : totalX > totalY ? -1 : 1;
+  });
+}
+
 export function formatWorkloadHeadline(
   canonicalKey: string,
   displayName: string,
@@ -73,11 +83,7 @@ export function formatWorkloadHeadline(
   if (!comms || comms.size === 0) {
     return displayName;
   }
-  const sorted = [...comms.entries()].sort(([a, x], [b, y]) => {
-    const totalX = x.rx + x.tx;
-    const totalY = y.rx + y.tx;
-    return totalX === totalY ? a.localeCompare(b) : totalX > totalY ? -1 : 1;
-  });
+  const sorted = sortProgramEntries(comms);
   const top = sorted.slice(0, maxPrograms).map(([comm]) => comm);
   const more = sorted.length > maxPrograms ? "…" : "";
   return `${displayName} (${top.join(", ")}${more})`;

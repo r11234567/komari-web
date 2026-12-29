@@ -1,5 +1,5 @@
 import { useId, useState } from "react";
-import { canonicalWorkloadKey, formatWorkloadDisplayName, formatWorkloadHeadline } from "@/utils/localExchanges";
+import { canonicalWorkloadKey, formatWorkloadDisplayName, formatWorkloadHeadline, sortProgramEntries } from "@/utils/localExchanges";
 import { socketProgramTotals } from "@/utils/socketPrograms";
 import {TrafficLocalExchanges} from "./TrafficLocalExchanges";
 import {TrafficContainerPaths} from "./TrafficContainerPaths";
@@ -188,7 +188,7 @@ export function TrafficHourPanel({ rows, now, count, node }: { rows: TrafficEvid
           </TableRow></TableHeader><TableBody>
             {workloadRows.map(([name, counts]) => <TableRow key={name}><TableCell>{programs.groups.has(name) ? <details>
               <summary className="cursor-pointer">{formatWorkloadHeadline(name, workloadName(name), programs.groups)}</summary>
-              {[...programs.groups.get(name)!].sort(([a],[b])=>a.localeCompare(b)).map(([comm,v])=>
+              {sortProgramEntries(programs.groups.get(name)!).map(([comm,v])=>
                 <div key={comm} className="pl-3 text-xs">{comm} · ↓ {label(v.rx)} · ↑ {label(v.tx)}</div>)}
             </details> : <span title={name}>{workloadName(name)}</span>}</TableCell>
               {(["rx", "tx", "total"] as const).map((key) => <TableCell key={key} title={`${counts[key].toLocaleString(locale)} B`}>{label(counts[key])}</TableCell>)}
