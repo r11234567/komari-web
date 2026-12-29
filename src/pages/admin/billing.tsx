@@ -1,6 +1,6 @@
 import React from "react";
-import { Badge, Button, Callout, Dialog, DropdownMenu, Select, Skeleton, Tabs } from "@radix-ui/themes";
-import { Activity, AlertCircle, CircleDollarSign, Plus, RefreshCw, Server, WalletCards } from "lucide-react";
+import { Badge, Button, Callout, Dialog, DropdownMenu, Select, Skeleton, Tabs, TextField } from "@radix-ui/themes";
+import { Activity, AlertCircle, CircleDollarSign, Plus, RefreshCw, Search, Server, WalletCards } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router-dom";
 import { Bar, BarChart, CartesianGrid, ComposedChart, Legend, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
@@ -81,7 +81,7 @@ function BillingFilter({ label, options, values, onChange, resetLabel }: {
   return (
     <DropdownMenu.Root>
       <DropdownMenu.Trigger>
-        <Button variant="soft">{label}{values.length ? ` (${values.length})` : ""}<DropdownMenu.TriggerIcon /></Button>
+        <Button variant="surface" color="gray">{label}{values.length ? ` (${values.length})` : ""}<DropdownMenu.TriggerIcon /></Button>
       </DropdownMenu.Trigger>
       <DropdownMenu.Content className="max-h-72 overflow-y-auto">
         <DropdownMenu.Item onSelect={() => onChange([])}>{resetLabel ?? t("common.all")}</DropdownMenu.Item>
@@ -102,7 +102,7 @@ function BillingFilter({ label, options, values, onChange, resetLabel }: {
 
 function MoneyCard({ label, value, detail, icon }: { label: string; value: string; detail: string; icon: React.ReactNode }) {
   return (
-    <section className="min-h-[112px] rounded-md border bg-[var(--color-panel-solid)] p-3">
+    <section className="min-h-[112px] rounded-lg border border-[var(--gray-a5)] bg-transparent p-4">
       <div className="flex items-center justify-between gap-3 text-sm text-muted-foreground">
         <span>{label}</span><span className="text-[var(--accent-11)]">{icon}</span>
       </div>
@@ -228,7 +228,7 @@ export default function BillingCenter() {
             <Select.Trigger aria-label={t("billing.currency")} />
             <Select.Content>{billingCurrencies.map((item) => <Select.Item key={item} value={item}>{item}</Select.Item>)}</Select.Content>
           </Select.Root>
-          <Button variant="soft" onClick={refresh}><RefreshCw size={16} />{t("common.refresh")}</Button>
+          <Button variant="surface" color="gray" onClick={refresh}><RefreshCw size={16} />{t("common.refresh")}</Button>
         </div>
       </div>
 
@@ -255,10 +255,12 @@ export default function BillingCenter() {
           <Tabs.Trigger value="entries">{t("billing.entries")}</Tabs.Trigger>
         </Tabs.List>
 
-        <div className="mt-3 flex flex-wrap gap-2">
+        <div className="mt-3 flex flex-wrap items-center gap-2">
           {tab === "overview" ? (
             <>
-              <Input className="w-auto" aria-label={t("common.search")} placeholder={t("common.search")} value={serverSearch} onChange={(event) => setServerSearch(event.target.value)} />
+              <TextField.Root className="w-56" aria-label={t("common.search")} placeholder={t("common.search")} value={serverSearch} onChange={(event) => setServerSearch(event.target.value)}>
+                <TextField.Slot><Search size={14} /></TextField.Slot>
+              </TextField.Root>
               <BillingFilter label={t("billing.region")} options={regionOptions} values={regions} onChange={setRegions} />
               <BillingFilter label={t("common.group")} options={groupOptions} values={groups} onChange={setGroups} />
               <Select.Root value={expiry} onValueChange={setExpiry}>
@@ -289,7 +291,11 @@ export default function BillingCenter() {
                 </>
               )}
               {tab === "yearly" && <BillingFilter label={t("billing.filter_year")} options={yearOptions.map((value) => ({ value, label: value }))} values={years} resetLabel={currentYear} onChange={(value) => setYears(value.length ? value : [currentYear])} />}
-              {tab === "entries" && <Input className="w-auto" aria-label={t("common.search")} placeholder={t("common.search")} value={entrySearch} onChange={(event) => setEntrySearch(event.target.value)} />}
+              {tab === "entries" && (
+                <TextField.Root className="w-56" aria-label={t("common.search")} placeholder={t("common.search")} value={entrySearch} onChange={(event) => setEntrySearch(event.target.value)}>
+                  <TextField.Slot><Search size={14} /></TextField.Slot>
+                </TextField.Root>
+              )}
               <BillingFilter label={t("common.server")} options={nodes.map(({ uuid, name }) => ({ value: uuid, label: name || uuid }))} values={clients} onChange={setClients} />
               <BillingFilter label={t("common.type")} options={typeOptions} values={types} onChange={setTypes} />
               <BillingFilter label={t("billing.native_currency")} options={billingNativeCurrencies.map((value) => ({ value, label: value }))} values={nativeCurrencies} onChange={setNativeCurrencies} />
@@ -299,12 +305,12 @@ export default function BillingCenter() {
 
         <Tabs.Content value="overview" className="mt-3 space-y-3">
           {trend.length > 0 ? (
-            <section className="h-[280px] rounded-md border bg-[var(--color-panel-solid)] p-3">
+            <section className="h-[280px] rounded-lg border border-[var(--gray-a5)] bg-transparent p-4">
               <h2 className="mb-2 text-sm font-semibold">{t("billing.trend")}</h2>
               <ChartContainer config={{}} className="h-[230px] w-full">
                 <BarChart data={trend}>
-                  <CartesianGrid vertical={false} /><XAxis dataKey="period" tickLine={false} axisLine={false} /><YAxis width={56} tickLine={false} axisLine={false} />
-                  <Tooltip formatter={(value) => formatBillingMoney(String(value), currency)} contentStyle={{ background: "var(--color-panel-solid)", color: "var(--gray-12)" }} />
+                  <CartesianGrid vertical={false} stroke="var(--km-admin-divider, var(--gray-a4))" /><XAxis dataKey="period" tickLine={false} axisLine={false} /><YAxis width={56} tickLine={false} axisLine={false} />
+                  <Tooltip formatter={(value) => formatBillingMoney(String(value), currency)} contentStyle={{ background: "var(--km-admin-surface-solid, var(--background))", border: "1px solid var(--km-admin-border, var(--gray-a5))", borderRadius: "8px", color: "var(--km-admin-text, var(--gray-12))" }} />
                   <Bar dataKey="base" name={t("billing.base")} stackId="cost" fill="var(--accent-9)" />
                   <Bar dataKey="extra" name={t("billing.type_traffic_reset")} stackId="cost" fill="var(--orange-9)" />
                   <Bar dataKey="other" name={t("billing.type_ip_change")} stackId="cost" fill="var(--blue-9)" />
@@ -348,7 +354,7 @@ function ServerTable({ servers, currency, onAddFee, onTraffic, onDetails }: {
   const { t } = useTranslation();
   if (servers.length === 0) return <p className="p-3 text-sm text-muted-foreground">{t("billing.no_results")}</p>;
   return (
-    <section className="overflow-x-auto rounded-md border bg-[var(--color-panel-solid)]">
+    <section className="overflow-hidden rounded-xl">
       <Table>
         <TableHeader><TableRow>
           <TableHead>{t("common.server")}</TableHead>
@@ -431,8 +437,8 @@ function PeriodTable({ data, currency, monthly, onDetails }: {
 }) {
   const { t } = useTranslation();
   return (
-    <section className="rounded-md border bg-[var(--color-panel-solid)]">
-      <div className="flex flex-wrap gap-x-6 gap-y-2 border-b px-3 py-2 text-sm">
+    <section className="overflow-hidden rounded-lg border border-[var(--gray-a5)] bg-transparent">
+      <div className="flex flex-wrap gap-x-6 gap-y-2 border-b border-[var(--gray-a4)] px-3 py-2 text-sm">
         <span>{t("billing.total")} <strong className="tabular-nums">{formatBillingMoney(data.summary.total, currency)}</strong></span>
         <span>{t(monthly ? "billing.monthly_average" : "billing.yearly_average")}{" "}
           <strong className="tabular-nums">{formatBillingMoney(monthly ? data.monthly_average : data.yearly_average, currency)}</strong>
@@ -520,7 +526,7 @@ function EntryTable({ data, currency, onVoid }: { data: BillingEntryPage; curren
   const { t, i18n } = useTranslation();
   if (data.items.length === 0) return <p className="p-3 text-sm text-muted-foreground">{t("billing.no_results")}</p>;
   return (
-    <section className="overflow-x-auto rounded-md border bg-[var(--color-panel-solid)]">
+    <section className="overflow-hidden rounded-xl">
       <Table>
         <TableHeader><TableRow>
           <TableHead>{t("common.type")}</TableHead>

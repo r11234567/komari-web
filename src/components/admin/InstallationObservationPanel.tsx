@@ -25,7 +25,7 @@ export function InstallationObservationPanel({ observation, receivedAt, error }:
     {!observation && <Text size="2" color="orange">尚未收到本机配置上报。旧版 Agent 不提供这些信息；更新后需等待一次基础信息上报。面板重启后也需等待新的上报。</Text>}
     {observation && <Text size="1" color="gray">最近一次上报，不代表持续实时查询。面板接收：{receivedAt ? timestampDate(receivedAt).toLocaleString() : "未记录"}；Agent 采集：{observation.observedAt ? timestampDate(observation.observedAt).toLocaleString() : "未上报"}</Text>}
     <div className="grid gap-3 sm:grid-cols-2 text-sm">
-      {rows.map(([label, value]) => <div key={label} className="break-all"><span className="text-gray-500">{label}：</span><Text>{value}</Text></div>)}
+      {rows.map(([label, value]) => <div key={label} className="break-all"><span className="text-muted-foreground">{label}：</span><Text>{value}</Text></div>)}
     </div>
     <Text size="1" color="gray">本机配置查询（在目标机器管理员终端运行）：</Text>
     {command ? <Flex gap="2" align="center">

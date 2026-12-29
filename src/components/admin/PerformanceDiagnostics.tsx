@@ -141,28 +141,41 @@ export function PerformanceDiagnostics({ agentId }: { agentId: string }) {
         </Flex>
 
         {/* action selector */}
-        <Flex direction="column" gap="2">
-          {diagnosticActions.map((a) => (
-            <Flex
-              key={a.value}
-              gap="2"
-              align="start"
-              className={`cursor-pointer rounded p-2 border ${selected === a.value ? "border-[var(--accent-8)] bg-[var(--accent-2)]" : "border-transparent hover:bg-[var(--gray-2)]"}`}
-              onClick={() => setSelected(a.value)}
-            >
-              <input
-                type="radio"
-                aria-label={t("rescue.diagnostic_" + a.key)}
-                checked={selected === a.value}
-                onChange={() => setSelected(a.value)}
-                className="mt-1"
-              />
-              <Flex direction="column" gap="1">
-                <Text size="2" weight="medium">{t("rescue.diagnostic_" + a.key)}</Text>
-                <Text size="1" color="gray">{t("rescue.diagnostic_" + a.key + "_detail")}</Text>
-              </Flex>
-            </Flex>
-          ))}
+        <Flex direction="column" gap="2" role="radiogroup" aria-label={t("rescue.diagnostics_title")}>
+          {diagnosticActions.map((a) => {
+            const active = selected === a.value;
+            return (
+              <label
+                key={a.value}
+                className={`flex cursor-pointer items-start gap-3 rounded-md border p-3 transition-colors ${
+                  active
+                    ? "border-[var(--accent-8)] bg-[var(--accent-a2)]"
+                    : "border-[var(--gray-a4)] bg-transparent hover:border-[var(--gray-a5)] hover:bg-[var(--km-admin-surface-hover)]"
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="diagnostic-action"
+                  aria-label={t("rescue.diagnostic_" + a.key)}
+                  checked={active}
+                  onChange={() => setSelected(a.value)}
+                  className="sr-only"
+                />
+                <span
+                  aria-hidden="true"
+                  className={`mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full border transition-colors ${
+                    active ? "border-[var(--accent-9)]" : "border-[var(--gray-a5)]"
+                  }`}
+                >
+                  {active ? <span className="size-2 rounded-full bg-[var(--accent-9)]" /> : null}
+                </span>
+                <Flex direction="column" gap="1">
+                  <Text size="2" weight="medium">{t("rescue.diagnostic_" + a.key)}</Text>
+                  <Text size="1" color="gray">{t("rescue.diagnostic_" + a.key + "_detail")}</Text>
+                </Flex>
+              </label>
+            );
+          })}
         </Flex>
 
         <Flex justify="end" gap="2">
@@ -200,7 +213,7 @@ export function PerformanceDiagnostics({ agentId }: { agentId: string }) {
             )}
             <Grid columns={{ initial: "1", sm: "2" }} gap="3">
               {report.cpu && (
-                <Card className="p-3 bg-[var(--gray-2)]">
+                <Card className="p-3">
                   <Flex direction="column" gap="2">
                     <Flex align="center" gap="2">
                       <Cpu size={16} />
@@ -224,7 +237,7 @@ export function PerformanceDiagnostics({ agentId }: { agentId: string }) {
                           <Text size="1" color="gray">IOWait / Steal</Text>
                           <Text size="1">
                             {report.cpu.states.iowaitPercent.toFixed(1)}% /{" "}
-                            <span className={report.cpu.states.stealPercent > 5 ? "text-amber-500 font-bold" : ""}>
+                            <span className={report.cpu.states.stealPercent > 5 ? "text-[var(--amber-11)] font-bold" : ""}>
                               {report.cpu.states.stealPercent.toFixed(1)}%
                             </span>
                           </Text>
@@ -248,7 +261,7 @@ export function PerformanceDiagnostics({ agentId }: { agentId: string }) {
               )}
 
               {report.memory && (
-                <Card className="p-3 bg-[var(--gray-2)]">
+                <Card className="p-3">
                   <Flex direction="column" gap="2">
                     <Flex align="center" gap="2">
                       <HardDrive size={16} />

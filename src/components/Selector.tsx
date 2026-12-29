@@ -118,17 +118,19 @@ function SelectorInner<T>(props: SelectorProps<T>) {
           <Search size="16" />
         </TextField.Slot>
       </TextField.Root>
-      <div className="selector rounded-md overflow-hidden">
+      <div className="selector overflow-hidden rounded-xl">
         <Table>
           <TableHeader>
-            <TableHead>
-              <Checkbox
-                checked={checkAllState}
-                onCheckedChange={(checked) => handleCheckAll(!!checked)}
-                aria-label={t("common.select_all")}
-              />
-            </TableHead>
-            <TableHead>{resolvedHeaderLabel}</TableHead>
+            <TableRow>
+              <TableHead className="w-10">
+                <Checkbox
+                  checked={checkAllState}
+                  onCheckedChange={(checked) => handleCheckAll(!!checked)}
+                  aria-label={t("common.select_all")}
+                />
+              </TableHead>
+              <TableHead>{resolvedHeaderLabel}</TableHead>
+            </TableRow>
           </TableHeader>
           <TableBody>
             {processed.map((it) => {
@@ -174,7 +176,7 @@ function SelectorInner<T>(props: SelectorProps<T>) {
         </Table>
       </div>
       {!hiddenDescription && (
-        <label className="text-sm text-gray-500">
+        <label className="mt-1.5 text-sm text-muted-foreground">
           {t("common.selected", { count: value.length })}
         </label>
       )}

@@ -506,7 +506,7 @@ const ThemePage = () => {
       {/* 主题卡片网格 */}
       {themes.length === 0 ? (
         <Box className="text-center py-12">
-          <ImageIcon size={64} className="mx-auto text-gray-400 mb-4" />
+          <ImageIcon size={64} className="mx-auto text-muted-foreground mb-4" />
           <Text size="4" color="gray" className="mb-2">
             {t("theme.no_themes")}
           </Text>
@@ -546,7 +546,7 @@ const ThemePage = () => {
                   justify="center"
                   className={`w-full h-full ${theme.preview ? "hidden" : ""}`}
                 >
-                  <ImageIcon size={48} className="text-gray-400" />
+                  <ImageIcon size={48} className="text-muted-foreground" />
                 </Flex>
                 {/* 覆盖层 */}
                 <Box className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex items-center justify-center">
@@ -627,7 +627,7 @@ const ThemePage = () => {
           <Dialog.Title>{selectedTheme?.name}</Dialog.Title>
 
           <Box className="space-y-4 mt-4">
-            <Box className="aspect-video bg-gray-100 dark:bg-gray-800 rounded-lg overflow-hidden relative">
+            <Box className="aspect-video bg-[var(--km-admin-surface-subtle,var(--gray-2))] rounded-lg overflow-hidden relative">
               {selectedTheme?.preview ? (
                 <img
                   src={adminThemePreviewPath(selectedTheme.short)}
@@ -636,7 +636,7 @@ const ThemePage = () => {
                 />
               ) : (
                 <Flex align="center" justify="center" className="w-full h-full">
-                  <ImageIcon size={64} className="text-gray-400" />
+                  <ImageIcon size={64} className="text-muted-foreground" />
                 </Flex>
               )}
             </Box>

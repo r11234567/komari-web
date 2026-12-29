@@ -328,7 +328,7 @@ export function AgentUpgradeDialog({
             <Text size="2" color="gray">{t("agent_upgrade.current_version")}:</Text>
             <Badge variant="soft">{currentVersion || "unknown"}</Badge>
           </Flex>
-          <Flex direction="column" gap="2" className="rounded-md border border-gray-5 p-3">
+          <Flex direction="column" gap="2" className="rounded-md border border-[var(--gray-a5)] p-3">
             <Flex align="center" justify="between" gap="2" wrap="wrap">
               <Flex align="center" gap="2" wrap="wrap" className="min-w-0">
                 <Text size="2" weight="medium">{t("agent_upgrade.latest_stable_channel")}:</Text>
@@ -356,7 +356,7 @@ export function AgentUpgradeDialog({
             {displayStable && support.supported && !stableCheck.ok && (
               <Text size="1" color="gray">{targetWarningLabel(stableCheck.reason, t)}</Text>
             )}
-            <Flex align="center" justify="between" gap="2" wrap="wrap" className="border-t border-gray-4 pt-2">
+            <Flex align="center" justify="between" gap="2" wrap="wrap" className="border-t border-[var(--gray-a4)] pt-2">
               <Flex align="center" gap="2" wrap="wrap" className="min-w-0">
                 <Text size="2" weight="medium">{t("agent_upgrade.latest_snapshot_channel")}:</Text>
                 {displaySnapshot ? (
@@ -705,7 +705,7 @@ export function BatchAgentUpgradeDialog({
               </Badge>
             )}
           </Flex>
-          <Flex direction="column" gap="2" className="rounded-md border border-gray-5 p-3">
+          <Flex direction="column" gap="2" className="rounded-md border border-[var(--gray-a5)] p-3">
             <Flex align="center" justify="between" gap="2" wrap="wrap">
               <Flex align="center" gap="2" wrap="wrap" className="min-w-0">
                 <Text size="2" weight="medium">{t("agent_upgrade.latest_stable_channel")}:</Text>
@@ -733,7 +733,7 @@ export function BatchAgentUpgradeDialog({
             {displayStable && eligible.length > 0 && stableCompatible.length === 0 && stableFirstError && (
               <Text size="1" color="gray">{targetWarningLabel(stableFirstError.check.reason, t)}</Text>
             )}
-            <Flex align="center" justify="between" gap="2" wrap="wrap" className="border-t border-gray-4 pt-2">
+            <Flex align="center" justify="between" gap="2" wrap="wrap" className="border-t border-[var(--gray-a4)] pt-2">
               <Flex align="center" gap="2" wrap="wrap" className="min-w-0">
                 <Text size="2" weight="medium">{t("agent_upgrade.latest_snapshot_channel")}:</Text>
                 {displaySnapshot ? (

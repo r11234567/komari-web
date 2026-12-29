@@ -49,7 +49,7 @@ export function SettingCard({
       className={
         bordless
           ? "km-setting-card border-0"
-          : "km-setting-card border-1 rounded-md py-2 px-4 bg-transparent  min-h-8 " + className
+          : "km-setting-card border-1 rounded-lg py-2 px-4 bg-transparent min-h-8 " + className
       }
     >
       <Flex

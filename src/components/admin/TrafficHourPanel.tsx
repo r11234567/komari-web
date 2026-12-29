@@ -136,7 +136,7 @@ export function TrafficHourPanel({ rows, now, count, node }: { rows: TrafficEvid
           })}
           </div>
           {active && <div id={tooltipId} role="tooltip"
-            className="pointer-events-none absolute z-20 grid gap-1 rounded-md border bg-[var(--color-panel-solid)] px-3 py-2 text-xs tabular-nums shadow-lg"
+            className="pointer-events-none absolute z-20 grid gap-1 rounded-md border border-[var(--gray-a5)] bg-[var(--km-admin-surface-solid,var(--accent-1))] px-3 py-2 text-xs tabular-nums shadow-lg"
             style={{
               width: "min(17rem, 100%)",
               left: `clamp(0px, calc(${(activeIndex + 0.5) / chart.length * 100}% - 8.5rem), max(0px, calc(100% - 17rem)))`,

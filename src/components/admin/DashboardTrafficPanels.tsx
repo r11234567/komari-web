@@ -56,7 +56,7 @@ export function TrafficTrendPanel({
     return `${part(date.getHours())}:00`;
   }, []);
   return (
-    <section className="@container flex h-full min-w-0 flex-col rounded-md border bg-[var(--color-panel-solid)] p-3">
+    <section className="@container flex h-full min-w-0 flex-col rounded-md border border-[var(--gray-a5)] bg-transparent p-4">
       <PanelHeader
         title={t("admin_dashboard.today_traffic")}
         description={t("admin_dashboard.hourly_traffic_hint", { minutes: (status?.intervalSeconds ?? 900) / 60 })}
@@ -91,7 +91,7 @@ export function TrafficTrendPanel({
           className="min-h-[220px] w-full flex-1 aspect-auto"
         >
           <LineChart data={plot} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
-            <CartesianGrid vertical={false} strokeDasharray="3 3" />
+            <CartesianGrid vertical={false} strokeDasharray="3 3" stroke="var(--km-admin-divider, var(--gray-a4))" />
             <XAxis
               dataKey="timestamp"
               type="number"
@@ -104,7 +104,7 @@ export function TrafficTrendPanel({
             <YAxis tickLine={false} axisLine={false} width={axisWidth} tickFormatter={(value) => formatTraffic(Number(value)).replace(" ", "")} />
             <Tooltip
               content={({ active, payload }) => active && payload?.length ? (
-                <div className="rounded-md border bg-background px-3 py-2 text-xs shadow-sm">
+                <div className="rounded-md border border-[var(--gray-a5)] bg-[var(--km-admin-surface-solid,var(--background))] px-3 py-2 text-xs shadow-sm">
                   <div className="mb-1.5 text-muted-foreground">{String(payload[0]?.payload?.hour ?? "-")}</div>
                   <div className="font-medium text-[var(--accent-11)]">{t("admin_dashboard.upload")}: {formatTraffic(Number(payload[0]?.value ?? 0))}</div>
                   <div className="mt-1 font-medium text-[var(--orange-11)]">{t("admin_dashboard.download")}: {formatTraffic(Number(payload[1]?.value ?? 0))}</div>
@@ -134,7 +134,7 @@ export function BillingTrendPanel({
   const { t, i18n } = useTranslation();
   const formatTraffic = (value: number) => evidenceByteLabel(value, i18n.resolvedLanguage ?? "en");
   return (
-    <section className="@container flex h-full min-w-0 flex-col rounded-md border bg-[var(--color-panel-solid)] p-3">
+    <section className="@container flex h-full min-w-0 flex-col rounded-md border border-[var(--gray-a5)] bg-transparent p-4">
       <PanelHeader
         title={t("admin_dashboard.daily_billable")}
         description={t("admin_dashboard.daily_billable_hint")}
@@ -152,13 +152,13 @@ export function BillingTrendPanel({
       ) : charts ? (
         <ChartContainer config={{ billable: { label: t("admin_dashboard.billable"), color: "var(--accent-9)" } }} className="min-h-[220px] w-full flex-1 aspect-auto">
           <BarChart data={data} margin={{ top: 8, right: 4, left: 0, bottom: 0 }}>
-            <CartesianGrid vertical={false} strokeDasharray="3 3" />
+            <CartesianGrid vertical={false} strokeDasharray="3 3" stroke="var(--km-admin-divider, var(--gray-a4))" />
             <XAxis dataKey="label" tickLine={false} axisLine={false} interval="preserveStartEnd" minTickGap={24} />
             <YAxis tickLine={false} axisLine={false} width={axisWidth} tickFormatter={(value) => formatTraffic(Number(value)).replace(" ", "")} />
             <Tooltip
               cursor={{ fill: "var(--accent-a3)" }}
               content={({ active, payload, label }) => active && payload?.length ? (
-                <div className="rounded-md border bg-background px-3 py-2 text-xs shadow-sm">
+                <div className="rounded-md border border-[var(--gray-a5)] bg-[var(--km-admin-surface-solid,var(--background))] px-3 py-2 text-xs shadow-sm">
                   <div className="mb-1 text-muted-foreground">{label}</div>
                   <div className="font-medium">{t("admin_dashboard.billable")}: {formatTraffic(Number(payload[0]?.value ?? 0))}</div>
                 </div>
@@ -186,7 +186,7 @@ export function DailyTrafficRankingPanel({
   const items = charts?.traffic.ranking ?? [];
   const maximum = items[0]?.billable ?? 0;
   return (
-    <section className="h-full min-w-0 rounded-md border bg-[var(--color-panel-solid)] p-3">
+    <section className="h-full min-w-0 rounded-lg border border-[var(--gray-a5)] bg-transparent p-4">
       <PanelHeader
         title={t("admin_dashboard.daily_traffic_ranking")}
         description={t("admin_dashboard.daily_traffic_ranking_hint")}
@@ -263,7 +263,7 @@ export function LatencyRankingPanel({
   const items = charts?.latency.ranking ?? [];
   const maximum = items[0]?.average ?? 0;
   return (
-    <section className="h-full min-w-0 rounded-md border bg-[var(--color-panel-solid)] p-3">
+    <section className="h-full min-w-0 rounded-lg border border-[var(--gray-a5)] bg-transparent p-4">
       <PanelHeader
         title={t("admin_dashboard.latency_ranking")}
         description={t("admin_dashboard.latency_ranking_hint")}
@@ -319,7 +319,7 @@ export function LatencyJitterRankingPanel({
   const items = charts?.latency.jitter_ranking ?? [];
   const maximum = Math.max(0, ...items.map((item) => Math.abs(item.delta)));
   return (
-    <section className="h-full min-w-0 rounded-md border bg-[var(--color-panel-solid)] p-3">
+    <section className="h-full min-w-0 rounded-lg border border-[var(--gray-a5)] bg-transparent p-4">
       <PanelHeader
         title={t("admin_dashboard.latency_jitter_ranking")}
         description={t("admin_dashboard.latency_jitter_ranking_hint")}
@@ -389,7 +389,7 @@ export function PacketLossRankingPanel({
   const items = charts?.packet_loss?.ranking ?? [];
   const maximum = items[0]?.loss_rate ?? 0;
   return (
-    <section className="h-full min-w-0 rounded-md border bg-[var(--color-panel-solid)] p-3">
+    <section className="h-full min-w-0 rounded-lg border border-[var(--gray-a5)] bg-transparent p-4">
       <PanelHeader
         title={t("admin_dashboard.packet_loss_ranking")}
         description={t("admin_dashboard.packet_loss_ranking_hint")}

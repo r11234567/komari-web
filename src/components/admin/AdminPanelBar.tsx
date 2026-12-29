@@ -489,7 +489,7 @@ const AdminPanelBar = ({ content }: AdminPanelBarProps) => {
           height: "100vh",
           width: "100vw",
           overflow: "hidden",
-          backgroundColor: "var(--accent-1)",
+          backgroundColor: "var(--km-admin-canvas)",
         }}
       >
         {/* Navbar */}
@@ -498,6 +498,9 @@ const AdminPanelBar = ({ content }: AdminPanelBarProps) => {
           initial={{ y: 0 }}
           animate={{ y: 0 }}
           transition={{ duration: 0.5, ease: "easeOut" }}
+          style={{
+            backgroundColor: "var(--km-admin-sidebar)",
+          }}
         >
           <Flex
             gap="3"
@@ -505,6 +508,7 @@ const AdminPanelBar = ({ content }: AdminPanelBarProps) => {
             justify="between"
             align="center"
             className="border-b-1"
+            style={{ borderColor: "var(--km-admin-border)" }}
           >
             <Flex gap="3" align="center">
               <IconButton
@@ -618,7 +622,7 @@ const AdminPanelBar = ({ content }: AdminPanelBarProps) => {
             exit="closed"
             className="km-admin-panel-nav"
             style={{
-              backgroundColor: "var(--accent-1)",
+              backgroundColor: "var(--km-admin-sidebar)",
               height: "100%",
               position: isMobile ? "absolute" : "relative",
               zIndex: isMobile ? 10 : 1,
@@ -632,7 +636,11 @@ const AdminPanelBar = ({ content }: AdminPanelBarProps) => {
               direction="column"
               justify="start"
               align="start"
-              style={{ height: "100%", minWidth: "240px" }}
+              style={{
+                height: "100%",
+                minWidth: "240px",
+                borderColor: "var(--km-admin-border)",
+              }}
             >
               {/* 关闭按钮 */}
               <IconButton
@@ -843,7 +851,7 @@ const AdminPanelBar = ({ content }: AdminPanelBarProps) => {
           animate={sidebarOpen ? "open" : "closed"}
           className="km-admin-panel-content"
           style={{
-            backgroundColor: "var(--accent-3)",
+            backgroundColor: "var(--km-admin-canvas)",
             display: isMobile && sidebarOpen ? "none" : "block",
             height: "100%", // Ensure the container takes full height
             minHeight: 0,
@@ -852,7 +860,7 @@ const AdminPanelBar = ({ content }: AdminPanelBarProps) => {
         >
           <div
             style={{
-              backgroundColor: "var(--accent-1)",
+              backgroundColor: "var(--km-admin-canvas)",
               height: "100%",
               minHeight: 0,
               borderRadius: "0",
@@ -932,13 +940,13 @@ const SidebarItem = ({
         onClick={onClick}
         target={openInNewTab ? "_blank" : undefined}
         rel={openInNewTab ? "noopener noreferrer" : undefined}
-        className="group transition-colors duration-200 hover:bg-accent-3 rounded-md"
+        className="group transition-colors duration-200 hover:bg-[var(--km-admin-surface-hover)] rounded-md"
       >
         <Flex
           className="p-2 gap-2 h-full"
           align="center"
           style={{
-            borderLeft: "4px solid transparent",
+            borderLeft: "3px solid transparent",
             borderRadius: "6px",
             backgroundColor: "transparent",
             color: "inherit",
@@ -968,24 +976,24 @@ const SidebarItem = ({
       onClick={onClick}
       onMouseEnter={() => void preloadAdminRoute(to)}
       onFocus={() => void preloadAdminRoute(to)}
-      className="group transition-colors duration-200 hover:bg-accent-3 rounded-md"
+      className="group transition-colors duration-200 hover:bg-[var(--km-admin-surface-hover)] rounded-md"
     >
       <Flex
         className="p-2 gap-2"
         align="center"
         style={{
           borderLeft: isActive
-            ? "4px solid var(--accent-8)"
-            : "4px solid transparent",
+            ? "3px solid var(--accent-9)"
+            : "3px solid transparent",
           borderRadius: "6px",
-          backgroundColor: isActive ? "var(--accent-4)" : "transparent",
-          color: isActive ? "var(--accent-10)" : "inherit",
+          backgroundColor: isActive ? "var(--accent-a3)" : "transparent",
+          color: isActive ? "var(--accent-11)" : "inherit",
           transition: "background-color 0.2s, border-color 0.2s",
         }}
       >
         <span
           style={{
-            color: isActive ? "var(--accent-10)" : "inherit",
+            color: isActive ? "var(--accent-11)" : "inherit",
             opacity: isActive ? 1 : 0.7,
           }}
           className="flex w-4 h-5 items-center justify-center"

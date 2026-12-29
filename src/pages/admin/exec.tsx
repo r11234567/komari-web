@@ -8,12 +8,12 @@ import {
     Card,
     Flex,
     Text,
-    Separator,
     Badge,
     Checkbox,
 } from "@radix-ui/themes";
 import { Play, AlertCircle, CheckCircle2, Copy, Clock, Square, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
+import AdminPageTitle from "@/components/admin/AdminPageTitle";
 import NodeSelector from "@/components/NodeSelector";
 import { SettingCardCollapse } from "@/components/admin/SettingCard";
 import { cancelRemoteExecution, createRemoteExecutions, listRemoteAgentCapabilities, watchRemoteExecution } from "@/api/connect/remote";
@@ -312,7 +312,7 @@ const ExecContent = () => {
     }
 
     if (error) {
-        return <div className="text-red-500">{error}</div>;
+        return <div className="text-[var(--red-11)]">{error}</div>;
     }
 
     const executeCommand = async () => {
@@ -473,34 +473,28 @@ const ExecContent = () => {
     };
 
     return (
-        <div className="km-page-admin-exec km-exec-header p-4 flex flex-col gap-3">
+        <div className="km-page-admin-exec km-exec-header flex flex-col gap-4 p-1 md:p-4">
             <SensitiveActionDialog request={credentialAction} onClose={() => setCredentialAction(null)} />
-            {/* 页面标题 */}
-            <div>
-                <h1 className="text-2xl font-bold">{t("exec.title")}</h1>
-                <Text size="2" color="gray" className="mt-1">
-                    {t("exec.description")}
-                </Text>
-            </div>
-
-            <Separator size="4" />
+            <AdminPageTitle description={t("exec.description")}>
+                {t("exec.title")}
+            </AdminPageTitle>
 
             {/* 命令输入区域 */}
-            <Card className="km-exec-editor-card p-6">
+            <section className="km-exec-editor-card rounded-lg border border-[var(--gray-a5)] bg-transparent p-5">
                 <Flex direction="column" gap="4">
 
-                    <label htmlFor={COMMAND_EDITOR_ID} className="text-xl font-bold">
+                    <label htmlFor={COMMAND_EDITOR_ID} className="text-base font-semibold text-foreground">
                         {t("exec.command")}
                     </label>
                     <div
                         ref={commandEditorRef}
-                        className="grid grid-cols-[3.75rem_minmax(0,1fr)] overflow-hidden rounded-md border border-[var(--gray-a7)] bg-[var(--color-surface)] transition-[height,border-color,box-shadow] duration-200 focus-within:border-[var(--accent-8)] focus-within:shadow-[0_0_0_1px_var(--accent-8)]"
+                        className="grid grid-cols-[3.75rem_minmax(0,1fr)] overflow-hidden rounded-md border border-[var(--gray-a5)] bg-transparent transition-[height,border-color,box-shadow] duration-200 focus-within:border-[var(--accent-8)] focus-within:shadow-[0_0_0_1px_var(--accent-8)]"
                         style={commandEditorStyle}
                     >
                         <div
                             ref={commandLineGutterRef}
                             aria-hidden="true"
-                            className="km-exec-editor-gutter select-none overflow-hidden border-r border-[var(--gray-a5)] bg-[var(--gray-2)] px-2 text-right font-mono text-xs text-[var(--gray-11)] [line-height:var(--command-editor-line-height)] [padding-bottom:calc(var(--command-editor-vertical-padding)/2)] [padding-top:calc(var(--command-editor-vertical-padding)/2)]"
+                            className="km-exec-editor-gutter select-none overflow-hidden border-r border-[var(--gray-a4)] bg-transparent px-2 text-right font-mono text-xs text-muted-foreground [line-height:var(--command-editor-line-height)] [padding-bottom:calc(var(--command-editor-vertical-padding)/2)] [padding-top:calc(var(--command-editor-vertical-padding)/2)]"
                         >
                             {commandLineLabels.map((label, index) => (
                                 <div
@@ -572,16 +566,18 @@ const ExecContent = () => {
                                 </Callout.Text>
                             </Callout.Root>
                         )}
-                        <SettingCardCollapse title={t("exec.selectNodes")} defaultOpen>
-                            <NodeSelector
-                                value={selectedNodes}
-                                onChange={(nodes) => {
-                                    setSelectedNodes(nodes);
-                                    setRunAsRoot(false);
-                                }}
-                                includeNode={(node) => capabilitiesState === "ready" && executionCapableNodes.has(node.uuid)}
-                                className="min-h-[200px]"
-                            />
+                        <SettingCardCollapse title={t("exec.selectNodes")} defaultOpen bordless>
+                            <div className="mt-2 w-full">
+                                <NodeSelector
+                                    value={selectedNodes}
+                                    onChange={(nodes) => {
+                                        setSelectedNodes(nodes);
+                                        setRunAsRoot(false);
+                                    }}
+                                    includeNode={(node) => capabilitiesState === "ready" && executionCapableNodes.has(node.uuid)}
+                                    className="min-h-[200px]"
+                                />
+                            </div>
                         </SettingCardCollapse>
                         {selectedNodes.length > 0 && (
                             <Text size="2" color="gray" className="mt-2">
@@ -619,7 +615,7 @@ const ExecContent = () => {
                         </Button>
                     </Flex>
                 </Flex>
-            </Card>
+            </section>
 
             {/* 执行结果区域 */}
             {results.length > 0 && (
@@ -752,7 +748,7 @@ const ExecContent = () => {
 
                                             {/* 输出内容 */}
                                             {result.result && (
-                                                <div className="bg-[var(--gray-2)] rounded-md p-3 font-mono text-sm overflow-x-auto">
+                                                <div className="rounded-md border border-[var(--gray-a4)] bg-[var(--gray-a2)] p-3 font-mono text-sm overflow-x-auto">
                                                     <pre className="whitespace-pre-wrap">{displayResultText(result)}</pre>
                                                 </div>
                                             )}

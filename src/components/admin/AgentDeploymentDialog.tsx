@@ -257,7 +257,7 @@ export function AgentDeploymentDialog({
                ════════════════════════════════════════════════════════════════ */}
             <Flex direction="column" gap="3" className="rounded-lg border p-4 bg-[var(--gray-a1)]">
               <Flex align="center" gap="2">
-                <SlidersHorizontal size={18} className="text-green-600" />
+                <SlidersHorizontal size={18} className="text-[var(--green-11)]" />
                 <Text weight="bold" size="3">3. 以下为普通配置下发（在线运行时配置）</Text>
               </Flex>
               <Text size="2" color="gray">

@@ -160,7 +160,7 @@ const AddButton: React.FC = () => {
                 />
                 <span>{t("ping.default_on")}</span>
               </label>
-              <label className="text-sm font-normal text-gray-500">
+              <label className="text-sm font-normal text-muted-foreground">
                 {t("ping.default_on_description")}
               </label>
             </div>

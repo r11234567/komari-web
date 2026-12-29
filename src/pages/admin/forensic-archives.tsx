@@ -120,12 +120,12 @@ export default function ForensicArchives() {
     <main className="space-y-5">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <AdminPageTitle description={t("forensicArchives.monitorDescription")}>{t("forensicArchives.monitorTitle")}</AdminPageTitle>
-        <Button variant="soft" onClick={() => { setStatus({}); setActivity({}); setRevision((value) => value + 1); }}>
+        <Button variant="surface" color="gray" onClick={() => { setStatus({}); setActivity({}); setRevision((value) => value + 1); }}>
           <RefreshCw size={16} aria-hidden="true" /> {t("forensicArchives.refresh")}
         </Button>
       </div>
-      <section className="overflow-hidden rounded-xl border bg-card">
-        <div className="flex items-start gap-3 border-b p-4 sm:p-5">
+      <section className="overflow-hidden rounded-lg border border-[var(--gray-a5)] bg-transparent">
+        <div className="flex items-start gap-3 border-b border-[var(--gray-a4)] p-4 sm:p-5">
           <Activity size={20} className="mt-0.5 shrink-0 text-muted-foreground" aria-hidden="true" />
           <div>
             <AdminSectionTitle>{t("forensicArchives.activityTitle")}</AdminSectionTitle>
@@ -154,8 +154,8 @@ export default function ForensicArchives() {
           })}</TableBody>
         </Table>}
       </section>
-      <section className="overflow-hidden rounded-xl border bg-card">
-        <div className="flex items-start gap-3 border-b p-4 sm:p-5">
+      <section className="overflow-hidden rounded-lg border border-[var(--gray-a5)] bg-transparent">
+        <div className="flex items-start gap-3 border-b border-[var(--gray-a4)] p-4 sm:p-5">
           <ArchiveIcon size={20} className="mt-0.5 shrink-0 text-muted-foreground" aria-hidden="true" />
           <div>
             <AdminSectionTitle>{t("forensicArchives.archiveTitle")}</AdminSectionTitle>
@@ -165,7 +165,7 @@ export default function ForensicArchives() {
         {status.error && <div className="p-4"><Callout.Root color="red" role="alert"><Callout.Text>{t("forensicArchives.loadError")}</Callout.Text></Callout.Root></div>}
         {!status.rows && !status.error && <p className="p-4 text-sm" role="status">{t("forensicArchives.loading")}</p>}
         {status.rows?.length === 0 && <p className="p-5 text-sm text-muted-foreground">{t("forensicArchives.empty")}</p>}
-        {!!status.rows?.length && <ul className="divide-y">
+        {!!status.rows?.length && <ul className="divide-y divide-[var(--gray-a4)]">
           {status.rows.map((row) => <li key={row.name} className="flex flex-wrap items-center gap-x-4 gap-y-3 p-4 sm:flex-nowrap">
             <div className="min-w-0 flex-1 basis-full sm:basis-auto">
               <p className="break-all font-mono text-xs font-medium">{row.name}</p>

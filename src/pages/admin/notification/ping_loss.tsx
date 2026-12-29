@@ -563,7 +563,7 @@ const AlertTable = ({
         <TableBody>
           {targets.length === 0 ? (
             <TableRow>
-              <TableCell colSpan={11} className="py-8 text-center text-gray-500">
+              <TableCell colSpan={11} className="py-8 text-center text-muted-foreground">
                 {t("notification.ping_loss.empty")}
               </TableCell>
             </TableRow>

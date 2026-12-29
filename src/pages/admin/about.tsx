@@ -166,7 +166,7 @@ export default function AboutPage() {
                 <h2 className="text-xl font-semibold text-foreground">
                   {t("about.open_source")}
                 </h2>
-                <div className="km-about-copyright copyright text-sm text-gray-500 dark:text-gray-400">
+                <div className="km-about-copyright copyright text-sm text-muted-foreground">
                   {sortedLicenses.map(([license, libs]) => (
                     <div key={license} className="mb-2">
                       <h3 className="font-black text-lg text-foreground">

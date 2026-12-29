@@ -392,7 +392,7 @@ export default function ThemeMarketPage() {
 
       {filteredThemes.length === 0 ? (
         <Flex direction="column" align="center" justify="center" className="py-16" gap="2">
-          <ImageIcon size={42} className="text-gray-400" />
+          <ImageIcon size={42} className="text-muted-foreground" />
           <Text color="gray">{t("market.no_themes", "No themes found")}</Text>
         </Flex>
       ) : (
@@ -410,7 +410,7 @@ export default function ThemeMarketPage() {
                 className="km-market-theme-card overflow-hidden cursor-pointer hover:shadow-md transition-shadow"
                 onClick={() => setSelectedTheme(theme)}
               >
-                <Box className="aspect-video bg-gray-3 overflow-hidden relative">
+                <Box className="aspect-video bg-[var(--gray-a3)] overflow-hidden relative">
                   {theme.preview ? (
                     <img
                       src={theme.preview}
@@ -498,7 +498,7 @@ export default function ThemeMarketPage() {
             const isInstallable = selectedTheme.installable;
             return (
               <>
-                <Box className="aspect-video bg-gray-3 overflow-hidden mt-4">
+                <Box className="aspect-video bg-[var(--gray-a3)] overflow-hidden mt-4">
                   {selectedTheme.preview ? (
                     <img src={selectedTheme.preview} alt={displayText(selectedTheme.name)} referrerPolicy="no-referrer" className="w-full h-full object-contain" />
                   ) : (
