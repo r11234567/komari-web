@@ -13,7 +13,7 @@ import {
 } from "@/components/admin/SettingCard";
 import React from "react";
 import { toast } from "sonner";
-import Loading from "@/components/loading";
+import { AdminPageLoading } from "@/components/admin/AdminLoading";
 import GeneralConnectivitySettings from "./reverse-proxy";
 
 export default function GeneralSettings() {
@@ -24,7 +24,7 @@ export default function GeneralSettings() {
     null
   );
   if (loading) {
-    return <Loading text="creeper?" />;
+    return <AdminPageLoading variant="form" />;
   }
 
   if (error) {

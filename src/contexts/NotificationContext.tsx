@@ -1,4 +1,7 @@
 import React from "react";
+import { getAdminCache, setAdminCache } from "@/utils/adminCache";
+
+const OFFLINE_NOTIFICATIONS_CACHE_KEY = "admin:offline-notifications";
 
 export type OfflineNotification = {
   client: string;
@@ -18,9 +21,10 @@ interface OfflineNotificationContextType {
 const NotificationContext = React.createContext<OfflineNotificationContextType | undefined>(undefined);
 
 export const OfflineNotificationProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [offlineNotification, setOfflineNotification] = React.useState<OfflineNotification[]>([]);
-  const [loading, setLoading] = React.useState<boolean>(false);
-  const firstLoad = React.useRef(true);
+  const initialCache = getAdminCache<OfflineNotification[]>(OFFLINE_NOTIFICATIONS_CACHE_KEY);
+  const [offlineNotification, setOfflineNotification] = React.useState<OfflineNotification[]>(() => initialCache ?? []);
+  const [loading, setLoading] = React.useState<boolean>(initialCache === undefined);
+  const firstLoad = React.useRef(initialCache === undefined);
   const mountedRef = React.useRef(true);
   const requestIdRef = React.useRef(0);
   const [error, setError] = React.useState<Error | null>(null);
@@ -39,9 +43,9 @@ export const OfflineNotificationProvider: React.FC<{ children: React.ReactNode }
         throw new Error(message);
       }
       if (!mountedRef.current || requestIdRef.current !== requestId) return;
-      setOfflineNotification(
-        data && typeof data === "object" && Array.isArray(data.data) ? data.data : []
-      );
+      const next = data && typeof data === "object" && Array.isArray(data.data) ? data.data : [];
+      setAdminCache(OFFLINE_NOTIFICATIONS_CACHE_KEY, next);
+      setOfflineNotification(next);
       setError(null);
     } catch (error) {
       console.error("Error fetching offline notifications:", error);

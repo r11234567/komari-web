@@ -1,5 +1,5 @@
 import React from "react";
-import { Badge, Button, Callout, Dialog, DropdownMenu, Select, Skeleton, Tabs, TextField } from "@radix-ui/themes";
+import { Badge, Button, Callout, Dialog, DropdownMenu, Select, Tabs, TextField } from "@radix-ui/themes";
 import { Activity, AlertCircle, CircleDollarSign, Plus, RefreshCw, Search, Server, WalletCards } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router-dom";
@@ -7,6 +7,7 @@ import { Bar, BarChart, CartesianGrid, ComposedChart, Legend, Line, ResponsiveCo
 import { toast } from "sonner";
 
 import AdminPageTitle from "@/components/admin/AdminPageTitle";
+import { AdminChartPlaceholder, AdminPageLoading } from "@/components/admin/AdminLoading";
 import { AdminPagination } from "@/components/admin/AdminPagination";
 import { listAdminNodes } from "@/api/connect/admin";
 import Flag from "@/components/Flag";
@@ -233,7 +234,7 @@ export default function BillingCenter() {
       </div>
 
       {error ? <Callout.Root color="red"><Callout.Icon><AlertCircle size={16} /></Callout.Icon><Callout.Text>{error}</Callout.Text></Callout.Root> : null}
-      {overviewState.loading && <Skeleton height="112px" />}
+      {overviewState.loading && <AdminPageLoading variant="cards" className="p-0 md:p-0" />}
       {overview ? (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <MoneyCard label={t("billing.today")} value={formatBillingMoney(overview.summary.today.total, currency)} detail={overview.timezone} icon={<Activity size={18} />} />
@@ -324,7 +325,7 @@ export default function BillingCenter() {
         <Tabs.Content value="monthly" className="mt-3">{monthlyState.data && <PeriodTable data={monthlyState.data} currency={currency} monthly onDetails={openPeriod} />}</Tabs.Content>
         <Tabs.Content value="yearly" className="mt-3">{yearlyState.data && <PeriodTable data={yearlyState.data} currency={currency} onDetails={openPeriod} />}</Tabs.Content>
         <Tabs.Content value="entries" className="mt-3">{entryState.data && <EntryTable data={entryState.data} currency={currency} onVoid={setVoidEntry} />}</Tabs.Content>
-        {list.loading && <Skeleton className="mt-3" height="156px" />}
+        {list.loading && <AdminPageLoading variant="table" className="mt-3 p-0 md:p-0" />}
         {pageInfo && <BillingPagination info={pageInfo} onPage={(value) => setPagination({ key: pageKey, page: value })} onPageSize={setPageSize} />}
       </Tabs.Root>
 
@@ -426,7 +427,7 @@ function TrafficDialog({ server, onOpenChange }: { server: BillingServer | null;
     });
     return () => { active = false; };
   }, [server]);
-  return <Dialog.Root open={Boolean(server)} onOpenChange={onOpenChange}><Dialog.Content maxWidth="860px"><Dialog.Title>{server?.name || server?.client}</Dialog.Title><Dialog.Description>{t("billing.traffic_30d_description")}</Dialog.Description>{error ? <Callout.Root className="mt-4" color="red"><Callout.Text>{error}</Callout.Text></Callout.Root> : null}{!data && !error ? <Skeleton className="mt-4" height="280px" /> : null}{data ? <div className="mt-4 h-[300px]"><ResponsiveContainer width="100%" height="100%"><ComposedChart data={data.days}><CartesianGrid vertical={false} /><XAxis dataKey="day" tickFormatter={(value) => String(value).slice(5)} interval="preserveStartEnd" /><YAxis width={72} tickFormatter={(value) => formatBytes(Number(value))} /><Tooltip formatter={(value) => formatBytes(Number(value))} /><Legend /><Bar dataKey="up" name={t("admin_dashboard.upload")} stackId="traffic" fill="var(--accent-9)" /><Bar dataKey="down" name={t("admin_dashboard.download")} stackId="traffic" fill="var(--orange-9)" /><Line dataKey="billable" name={t("billing.billable")} type="monotone" stroke="var(--red-9)" strokeWidth={2} dot={false} /></ComposedChart></ResponsiveContainer></div> : null}<div className="mt-4 flex justify-end"><Dialog.Close><Button variant="soft">{t("common.close")}</Button></Dialog.Close></div></Dialog.Content></Dialog.Root>;
+  return <Dialog.Root open={Boolean(server)} onOpenChange={onOpenChange}><Dialog.Content maxWidth="860px"><Dialog.Title>{server?.name || server?.client}</Dialog.Title><Dialog.Description>{t("billing.traffic_30d_description")}</Dialog.Description>{error ? <Callout.Root className="mt-4" color="red"><Callout.Text>{error}</Callout.Text></Callout.Root> : null}{!data && !error ? <AdminChartPlaceholder minHeight="min-h-[280px]" className="mt-4" /> : null}{data ? <div className="mt-4 h-[300px]"><ResponsiveContainer width="100%" height="100%"><ComposedChart data={data.days}><CartesianGrid vertical={false} /><XAxis dataKey="day" tickFormatter={(value) => String(value).slice(5)} interval="preserveStartEnd" /><YAxis width={72} tickFormatter={(value) => formatBytes(Number(value))} /><Tooltip formatter={(value) => formatBytes(Number(value))} /><Legend /><Bar dataKey="up" name={t("admin_dashboard.upload")} stackId="traffic" fill="var(--accent-9)" /><Bar dataKey="down" name={t("admin_dashboard.download")} stackId="traffic" fill="var(--orange-9)" /><Line dataKey="billable" name={t("billing.billable")} type="monotone" stroke="var(--red-9)" strokeWidth={2} dot={false} /></ComposedChart></ResponsiveContainer></div> : null}<div className="mt-4 flex justify-end"><Dialog.Close><Button variant="soft">{t("common.close")}</Button></Dialog.Close></div></Dialog.Content></Dialog.Root>;
 }
 
 function PeriodTable({ data, currency, monthly, onDetails }: {
@@ -513,7 +514,7 @@ function EntryDetailsDialog({ detail, currency, filters, revision, onClose, onVo
           <BillingFilter label={t("common.type")} options={entryTypes.map((value) => ({ value, label: t(`billing.type_${value}`) }))} values={types} onChange={setTypes} />
         </div>
         {state.error && <Callout.Root color="red"><Callout.Text>{state.error}</Callout.Text></Callout.Root>}
-        {state.loading && <Skeleton height="156px" />}
+        {state.loading && <AdminPageLoading variant="table" className="p-0 md:p-0" />}
         {state.data && <EntryTable data={state.data} currency={currency} onVoid={onVoid} />}
         {pageInfo && <BillingPagination info={pageInfo} onPage={(value) => setPagination({ key, page: value })} onPageSize={setSize} />}
         <div className="mt-4 flex justify-end"><Dialog.Close><Button variant="soft">{t("common.close")}</Button></Dialog.Close></div>

@@ -4,7 +4,7 @@ import { useSettings } from "@/lib/api";
 import SensitiveActionDialog from "@/components/SensitiveActionDialog";
 import { useSensitiveSetting } from "@/hooks/useSensitiveSetting";
 import { SettingCardLongTextInput } from "@/components/admin/SettingCard";
-import Loading from "@/components/loading";
+import { AdminPageLoading } from "@/components/admin/AdminLoading";
 
 export default function CustomSettings() {
   const { t } = useTranslation();
@@ -12,7 +12,7 @@ export default function CustomSettings() {
   const sensitiveSetting = useSensitiveSetting();
 
   if (loading) {
-    return <Loading />;
+    return <AdminPageLoading variant="form" />;
   }
 
   if (error) {

@@ -1,5 +1,5 @@
 import { startForegroundPolling } from "@/utils/foregroundPolling";
-import Loading from "@/components/loading";
+import { AdminPageLoading } from "@/components/admin/AdminLoading";
 import { Selector } from "@/components/Selector";
 import {
   SettingCard,
@@ -171,7 +171,7 @@ export default function MetricsSettings() {
   );
 
   if (loading) {
-    return <Loading />;
+    return <AdminPageLoading variant="form" />;
   }
 
   if (error) {

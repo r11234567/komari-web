@@ -1,5 +1,8 @@
 import React from "react";
 import { listPingTasks } from "@/api/connect/ping";
+import { getAdminCache, setAdminCache } from "@/utils/adminCache";
+
+const PING_TASKS_CACHE_KEY = "admin:ping-tasks";
 
 export interface PingTask {
   clients?: string[];
@@ -25,8 +28,9 @@ const PingTaskContext = React.createContext<PingTaskContextType | undefined>(
 export const PingTaskProvider: React.FC<{ children: React.ReactNode }> = ({
   children,
 }) => {
-  const [pingTasks, setPingTasks] = React.useState<PingTask[] | null>(null);
-  const [isLoading, setIsLoading] = React.useState<boolean>(true);
+  const initialCache = getAdminCache<PingTask[]>(PING_TASKS_CACHE_KEY);
+  const [pingTasks, setPingTasks] = React.useState<PingTask[] | null>(() => initialCache ?? null);
+  const [isLoading, setIsLoading] = React.useState<boolean>(initialCache === undefined);
   const [error, setError] = React.useState<string | null>(null);
   const mountedRef = React.useRef(true);
   const requestIdRef = React.useRef(0);
@@ -36,6 +40,7 @@ export const PingTaskProvider: React.FC<{ children: React.ReactNode }> = ({
     setError(null);
     listPingTasks()
       .then((tasks) => {
+        setAdminCache(PING_TASKS_CACHE_KEY, tasks);
         if (mountedRef.current && requestIdRef.current === requestId) {
           setPingTasks(tasks);
         }
@@ -54,7 +59,9 @@ export const PingTaskProvider: React.FC<{ children: React.ReactNode }> = ({
 
   React.useEffect(() => {
     mountedRef.current = true;
-    setIsLoading(true);
+    if (getAdminCache<PingTask[]>(PING_TASKS_CACHE_KEY) === undefined) {
+      setIsLoading(true);
+    }
     refresh();
     return () => {
       mountedRef.current = false;

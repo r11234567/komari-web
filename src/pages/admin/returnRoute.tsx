@@ -45,11 +45,9 @@ import { toast } from "sonner";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import { useSearchParams } from "react-router-dom";
-import Loading from "@/components/loading";
-import {
-  NodeDetailsProvider,
-  useNodeDetails,
-} from "@/contexts/NodeDetailsContext";
+import { AdminPageLoading } from "@/components/admin/AdminLoading";
+import { getAdminCache, setAdminCache } from "@/utils/adminCache";
+import { useNodeDetails } from "@/contexts/NodeDetailsContext";
 import { useAccount } from "@/contexts/AccountContext";
 
 type Task = {
@@ -782,8 +780,10 @@ function ReturnRouteContent() {
   );
   const initialTaskSnapshot = returnRouteTaskSnapshots.get(taskSnapshotKey);
   const [recordQuery, setRecordQuery] = useState({ page: 1, page_size: defaultPageSize, keyword: "", range: "24h", kind: "", carrier: "", region: "", expected_line: "", actual_line: "" });
+  const recordCacheKey = `admin:return-route:records:${accountKey}:${JSON.stringify(recordQuery)}`;
+  const rulesCacheKey = `admin:return-route:rules:${accountKey}`;
   const [taskData, setTaskData] = useState<TaskPage>(() => initialTaskSnapshot || { tasks: [], statuses: [], probing_task_ids: [], total: 0, page: 1, page_size: defaultPageSize });
-  const [recordData, setRecordData] = useState<RecordPage>({ events: [], total: 0, page: 1, page_size: defaultPageSize });
+  const [recordData, setRecordData] = useState<RecordPage>(() => getAdminCache<RecordPage>(recordCacheKey) || { events: [], total: 0, page: 1, page_size: defaultPageSize });
   const [summary, setSummary] = useState<SummaryData>(() => returnRouteSummarySnapshots.get(accountKey) || { tasks: 0, healthy: 0, switched: 0, recent_events: 0 });
   const [taskLoading, setTaskLoading] = useState(() => !initialTaskSnapshot);
   const hasRenderedTaskData = useRef(Boolean(initialTaskSnapshot));
@@ -802,7 +802,7 @@ function ReturnRouteContent() {
   }, []);
   const [selectedTaskIDs, setSelectedTaskIDs] = useState<Set<number>>(new Set());
   const [pendingDeleteTask, setPendingDeleteTask] = useState<Task | null>(null);
-  const [ruleView, setRuleView] = useState<RuleView | null>(null);
+  const [ruleView, setRuleView] = useState<RuleView | null>(() => getAdminCache<RuleView>(rulesCacheKey) ?? null);
   const [rulesLoading, setRulesLoading] = useState(false);
   const [rulesBusy, setRulesBusy] = useState<"reload" | "refresh" | "upload" | "">("");
   const allLineOptions = useMemo(() => {
@@ -844,28 +844,35 @@ function ReturnRouteContent() {
   }, [routeState, routeTask, taskQuery, taskSnapshotKey, i18n]);
 
   const loadRecords = useCallback(async (quiet = false) => {
-    if (!quiet) setRecordLoading(true);
+    const cached = getAdminCache<RecordPage>(recordCacheKey);
+    if (cached) setRecordData(cached);
+    if (!quiet && !cached) setRecordLoading(true);
     try {
       const start = recordRangeStart(recordQuery.range);
       const data = await request("/events/query", { ...recordQuery, range: undefined, start });
-      setRecordData({ events: data?.events || [], total: data?.total || 0, page: data?.page || 1, page_size: data?.page_size || recordQuery.page_size });
+      const next = { events: data?.events || [], total: data?.total || 0, page: data?.page || 1, page_size: data?.page_size || recordQuery.page_size };
+      setAdminCache(recordCacheKey, next);
+      setRecordData(next);
     } catch (error) {
       if (!quiet) toast.error(error instanceof Error ? error.message : i18n.t("return_route.records_failed"));
     } finally {
       if (!quiet) setRecordLoading(false);
     }
-  }, [recordQuery, i18n]);
+  }, [recordCacheKey, recordQuery, i18n]);
 
   const loadRules = useCallback(async (quiet = false) => {
-    if (!quiet) setRulesLoading(true);
+    const cached = getAdminCache<RuleView>(rulesCacheKey);
+    if (!quiet && !cached) setRulesLoading(true);
     try {
-      setRuleView(await request("/rules"));
+      const next = await request("/rules");
+      setAdminCache(rulesCacheKey, next);
+      setRuleView(next);
     } catch (error) {
       if (!quiet) toast.error(error instanceof Error ? error.message : i18n.t("return_route.rules_failed"));
     } finally {
       if (!quiet) setRulesLoading(false);
     }
-  }, [i18n]);
+  }, [rulesCacheKey, i18n]);
 
   useEffect(() => {
     loadSummary();
@@ -1064,7 +1071,7 @@ function ReturnRouteContent() {
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
-  if (nodesLoading) return <Loading text="" />;
+  if (nodesLoading) return <AdminPageLoading variant="table" />;
 
   return (
     <div className="flex w-full min-w-0 flex-col gap-4 p-0 md:p-4">
@@ -1135,7 +1142,7 @@ function ReturnRouteContent() {
                 </div>
               </div>
 
-              {taskLoading ? <Loading text="" /> : taskData.tasks.length === 0 ? (
+              {taskLoading ? <AdminPageLoading variant="table" className="p-0 md:p-0" /> : taskData.tasks.length === 0 ? (
                 <div className="flex items-center gap-2.5 rounded-lg border border-[var(--gray-a5)] bg-transparent px-4 py-3 text-sm text-muted-foreground">
                   <Activity size={16} className="shrink-0" />
                   <span>{taskData.total === 0 && !taskQuery.keyword && !taskQuery.carrier && !taskQuery.state ? t("return_route.no_tasks") : t("return_route.no_matching_tasks")}</span>
@@ -1205,7 +1212,7 @@ function ReturnRouteContent() {
                 <div className="flex items-end"><Button variant="soft" disabled={!recordQuery.keyword && recordQuery.range === "24h" && !recordQuery.kind && !recordQuery.carrier && !recordQuery.region && !recordQuery.expected_line && !recordQuery.actual_line} onClick={() => setRecordQuery((current) => ({ ...current, page: 1, keyword: "", range: "24h", kind: "", carrier: "", region: "", expected_line: "", actual_line: "" }))}>{t("return_route.reset_filters")}</Button></div>
               </div>
 
-              {recordLoading ? <Loading text="" /> : recordData.events.length === 0 ? <div className="rounded-md border border-[var(--gray-a5)] bg-[var(--color-panel-solid)] p-10 text-center text-sm text-muted-foreground">{t("return_route.no_records")}</div> : (
+              {recordLoading ? <AdminPageLoading variant="table" className="p-0 md:p-0" /> : recordData.events.length === 0 ? <div className="rounded-md border border-[var(--gray-a5)] bg-[var(--color-panel-solid)] p-10 text-center text-sm text-muted-foreground">{t("return_route.no_records")}</div> : (
                 <section className="admin-responsive-table-wrap overflow-hidden rounded-md border border-[var(--gray-a5)]">
                   <div className="admin-responsive-table-scroll overflow-x-auto">
                     <table className="admin-responsive-table w-full min-w-[1120px] text-left text-sm">
@@ -1238,7 +1245,7 @@ function ReturnRouteContent() {
           </Tabs.Content>
 
           <Tabs.Content value="rules">
-            {rulesLoading && !ruleView ? <Loading text="" /> : ruleView ? (
+            {rulesLoading && !ruleView ? <AdminPageLoading variant="form" className="p-0 md:p-0" /> : ruleView ? (
               <div className="flex flex-col gap-5">
                 <div className="flex flex-wrap items-end justify-between gap-3">
                   <div>
@@ -1340,9 +1347,5 @@ function RuleStat({ label, value, mono = false }: { label: string; value: string
 }
 
 export default function ReturnRoutePage() {
-  return (
-    <NodeDetailsProvider>
-      <ReturnRouteContent />
-    </NodeDetailsProvider>
-  );
+  return <ReturnRouteContent />;
 }

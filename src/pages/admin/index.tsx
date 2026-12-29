@@ -2,10 +2,7 @@ import { NodeTable } from "./NodeTable";
 import * as React from "react";
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import {
-    NodeDetailsProvider,
-    useNodeDetails
-} from "@/contexts/NodeDetailsContext";
+import { useNodeDetails } from "@/contexts/NodeDetailsContext";
 import {
     Flex,
     TextField,
@@ -23,7 +20,7 @@ import {
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
-import Loading from "@/components/loading";
+import { AdminPageLoading } from "@/components/admin/AdminLoading";
 import { BatchAgentUpgradeDialog } from "@/components/admin/AgentUpgradeDialog";
 import type { NodeDetail } from "@/contexts/NodeDetailsContext";
 import { connectClients, connectUnary } from "@/api/connect/client";
@@ -36,11 +33,7 @@ import {
 
 
 const NodeDetailsPage = () => {
-  return (
-    <NodeDetailsProvider>
-      <Layout />
-    </NodeDetailsProvider>
-  );
+  return <Layout />;
 };
 
 const Layout = () => {
@@ -59,7 +52,7 @@ const Layout = () => {
     [nodeDetail, selectedNodes],
   );
 
-  if (isLoading && (!nodeDetail || nodeDetail.length === 0)) return <Loading text="" />;
+  if (isLoading && (!nodeDetail || nodeDetail.length === 0)) return <AdminPageLoading variant="table" />;
   if (error && (!nodeDetail || nodeDetail.length === 0)) return <div>{error}</div>;
 
   const isEmpty = Array.isArray(nodeDetail) && nodeDetail.length === 0;

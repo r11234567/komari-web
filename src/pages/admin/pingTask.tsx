@@ -1,10 +1,7 @@
 import { createPingTask } from "@/api/connect/ping";
-import Loading from "@/components/loading";
+import { AdminPageLoading } from "@/components/admin/AdminLoading";
 import NodeSelectorDialog from "@/components/NodeSelectorDialog";
-import {
-  NodeDetailsProvider,
-  useNodeDetails,
-} from "@/contexts/NodeDetailsContext";
+import { useNodeDetails } from "@/contexts/NodeDetailsContext";
 import {
   PingTaskProvider,
   usePingTask,
@@ -29,9 +26,7 @@ import { ServerView } from "./pingTask_Server";
 const PingTask = () => {
   return (
     <PingTaskProvider>
-      <NodeDetailsProvider>
-        <InnerLayout />
-      </NodeDetailsProvider>
+      <InnerLayout />
     </PingTaskProvider>
   );
 };
@@ -43,7 +38,7 @@ const InnerLayout = () => {
   const { t } = useTranslation();
 
   if (isLoading || nodeDetailLoading) {
-    return <Loading />;
+    return <AdminPageLoading variant="table" />;
   }
   if (error || nodeDetailError) {
     return <div>{error || nodeDetailError}</div>;

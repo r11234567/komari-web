@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Callout, Box } from "@radix-ui/themes";
-import Loading from "@/components/loading";
+import { AdminPageLoading } from "@/components/admin/AdminLoading";
 import { usePublicInfo } from "@/contexts/PublicInfoContext";
 import {
   adminThemeManifestPath,
@@ -59,7 +59,7 @@ const ThemeRaw = () => {
     };
   }, [theme]);
 
-  if (loading) return <Loading />;
+  if (loading) return <AdminPageLoading variant="form" />;
 
   if (error) {
     return (

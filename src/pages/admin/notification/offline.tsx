@@ -7,10 +7,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import {
-  NodeDetailsProvider,
-  useNodeDetails,
-} from "@/contexts/NodeDetailsContext";
+import { useNodeDetails } from "@/contexts/NodeDetailsContext";
 import {
   OfflineNotificationProvider,
   useOfflineNotification,
@@ -29,15 +26,13 @@ import {
   TextField,
 } from "@radix-ui/themes";
 import { toast } from "sonner";
-import Loading from "@/components/loading";
+import { AdminPageLoading } from "@/components/admin/AdminLoading";
 import Tips from "@/components/ui/tips";
 
 const OfflinePage = () => {
   return (
     <OfflineNotificationProvider>
-      <NodeDetailsProvider>
-        <InnerLayout />
-      </NodeDetailsProvider>
+      <InnerLayout />
     </OfflineNotificationProvider>
   );
 };
@@ -172,7 +167,7 @@ const InnerLayout = () => {
   };
 
   if (onLoading || onNodeLoading) {
-    return <Loading text="(o゜▽゜)o☆" />;
+    return <AdminPageLoading variant="table" />;
   }
   if (onError || onNodeError) {
     return <div>Error: {onError?.message || onNodeError}</div>;

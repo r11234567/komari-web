@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect, useLayoutEffect, useMemo, useCallback, type CSSProperties, type KeyboardEvent } from "react";
-import Loading from "@/components/loading";
-import { NodeDetailsProvider, useNodeDetails } from "@/contexts/NodeDetailsContext";
+import { AdminPageLoading } from "@/components/admin/AdminLoading";
+import { useNodeDetails } from "@/contexts/NodeDetailsContext";
 import { useTranslation } from "react-i18next";
 import {
     Button,
@@ -69,11 +69,7 @@ const getCommandEditorCollapsedHeight = (textarea: HTMLTextAreaElement, editor: 
 };
 
 const ExecPage = () => {
-    return (
-        <NodeDetailsProvider>
-            <ExecContent />
-        </NodeDetailsProvider>
-    );
+    return <ExecContent />;
 };
 
 const ExecContent = () => {
@@ -308,7 +304,7 @@ const ExecContent = () => {
     }, [t]);
 
     if (isLoading) {
-        return <Loading />;
+        return <AdminPageLoading variant="form" />;
     }
 
     if (error) {

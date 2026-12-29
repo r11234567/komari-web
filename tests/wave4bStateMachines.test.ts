@@ -509,7 +509,7 @@ test("M-134 and M-135: chart data clears stale state and contexts keep isLoading
     "../src/contexts/LoadAlertContext.tsx",
   ]) {
     const source = readSource(path);
-    assert.match(source, /useState<boolean>\(true\)/);
+    assert.match(source, /useState<boolean>\((?:true|initialCache === undefined)\)/);
     assert.match(source, /requestIdRef/);
     assert.doesNotMatch(source, /refresh\(\);\s*setIsLoading\(false\)/);
   }

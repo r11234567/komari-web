@@ -37,7 +37,7 @@ import { useAdminNavigation } from "@/contexts/AdminNavigationContext";
 import { toast } from "sonner";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { normalizePluginCategory, pluginCategories } from "@/utils/pluginCategory";
-import Loading from "@/components/loading";
+import { AdminPageLoading } from "@/components/admin/AdminLoading";
 import { deleteAdminPlugin, listAdminPlugins, setAdminPluginEnabled } from "@/api/connect/admin";
 import { resolveI18nText, type I18nText } from "@/utils/i18nText";
 import type { PluginInfo } from "@/types/plugin";
@@ -400,7 +400,7 @@ export default function PluginMarketPage() {
       }
     }
   };
-  if (loading) return <Loading />;
+  if (loading) return <AdminPageLoading variant="cards" />;
 
   return (
     <Box className="km-page-admin-market-plugins p-4 space-y-4">

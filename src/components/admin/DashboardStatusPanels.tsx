@@ -1,5 +1,5 @@
 import { PanelHeader, DashboardRankingItemLink, DatabaseStatusLine, relativeTime } from "./DashboardPanelParts";
-import { Skeleton } from "@radix-ui/themes";
+import { AdminChartPlaceholder } from "@/components/admin/AdminLoading";
 import {
     BellRing,
     CheckCircle2,
@@ -279,7 +279,7 @@ export function LatencyPanel({
             </LineChart>
           </ChartContainer>
         ) : (
-          <Skeleton className="h-[78px] w-full" />
+          <AdminChartPlaceholder minHeight="min-h-[78px]" />
         )}
       </div>
     </section>

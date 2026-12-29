@@ -1,5 +1,8 @@
 import React from "react";
 import { useTranslation } from "react-i18next";
+import { getAdminCache, setAdminCache } from "@/utils/adminCache";
+
+const TRAFFIC_REPORT_CACHE_KEY = "admin:traffic-report-notifications";
 
 export type TrafficReportNotification = {
   client: string;
@@ -26,10 +29,11 @@ export const TrafficReportNotificationProvider: React.FC<{
   children: React.ReactNode;
 }> = ({ children }) => {
   const { t } = useTranslation();
+  const initialCache = getAdminCache<TrafficReportNotification[]>(TRAFFIC_REPORT_CACHE_KEY);
   const [trafficReportNotification, setTrafficReportNotification] =
-    React.useState<TrafficReportNotification[]>([]);
-  const [loading, setLoading] = React.useState<boolean>(false);
-  const firstLoad = React.useRef(true);
+    React.useState<TrafficReportNotification[]>(() => initialCache ?? []);
+  const [loading, setLoading] = React.useState<boolean>(initialCache === undefined);
+  const firstLoad = React.useRef(initialCache === undefined);
   const mountedRef = React.useRef(true);
   const requestIdRef = React.useRef(0);
   const [error, setError] = React.useState<Error | null>(null);
@@ -51,9 +55,9 @@ export const TrafficReportNotificationProvider: React.FC<{
         throw new Error(message);
       }
       if (!mountedRef.current || requestIdRef.current !== requestId) return;
-      setTrafficReportNotification(
-        data && typeof data === "object" && Array.isArray(data.data) ? data.data : []
-      );
+      const next = data && typeof data === "object" && Array.isArray(data.data) ? data.data : [];
+      setAdminCache(TRAFFIC_REPORT_CACHE_KEY, next);
+      setTrafficReportNotification(next);
       setError(null);
     } catch (err) {
       console.error("Error fetching traffic report notifications:", err);

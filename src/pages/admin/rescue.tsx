@@ -5,7 +5,6 @@ import { Flex, Text, Tabs } from "@radix-ui/themes";
 import { Activity, ShieldAlert } from "lucide-react";
 import AdminPageTitle from "@/components/admin/AdminPageTitle";
 import NodeSelector from "@/components/NodeSelector";
-import { NodeDetailsProvider } from "@/contexts/NodeDetailsContext";
 import { RescueConsole } from "@/components/admin/RescueConsole";
 import { PerformanceDiagnostics } from "@/components/admin/PerformanceDiagnostics";
 
@@ -77,9 +76,5 @@ function RescuePageInner() {
 }
 
 export default function RescuePage() {
-  return (
-    <NodeDetailsProvider>
-      <RescuePageInner />
-    </NodeDetailsProvider>
-  );
+  return <RescuePageInner />;
 }

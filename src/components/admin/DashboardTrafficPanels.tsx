@@ -1,5 +1,5 @@
 import { PanelHeader, DashboardRankingItemLink, DashboardRankingGrid, DashboardRankingItem } from "./DashboardPanelParts";
-import { Skeleton } from "@radix-ui/themes";
+import { AdminChartPlaceholder } from "@/components/admin/AdminLoading";
 import {
     Activity, ArrowRight,
     ArrowUpDown, CheckCircle2, Timer,
@@ -115,7 +115,7 @@ export function TrafficTrendPanel({
             <Line type="monotone" dataKey="down" stroke="var(--color-down)" strokeWidth={2} dot={{ r: 1.5 }} activeDot={{ r: 3 }} isAnimationActive={false} />
           </LineChart>
         </ChartContainer>
-      ) : <Skeleton className="min-h-[220px] w-full flex-1" />}
+      ) : <AdminChartPlaceholder minHeight="min-h-[220px]" />}
     </section>
   );
 }
@@ -167,7 +167,7 @@ export function BillingTrendPanel({
             <Bar dataKey="billable" fill="var(--color-billable)" radius={[2, 2, 0, 0]} maxBarSize={24} isAnimationActive={false} />
           </BarChart>
         </ChartContainer>
-      ) : <Skeleton className="min-h-[220px] w-full flex-1" />}
+      ) : <AdminChartPlaceholder minHeight="min-h-[220px]" />}
     </section>
   );
 }
@@ -201,7 +201,17 @@ export function DailyTrafficRankingPanel({
           {t("admin_dashboard.data_unavailable")}
         </div>
       ) : !charts ? (
-        <Skeleton className="h-[220px] w-full" />
+        <div className="flex min-h-[220px] flex-col justify-center gap-3 py-2" role="status" aria-busy="true">
+          {[0, 1, 2, 3].map((row) => (
+            <div key={row} className="space-y-1.5">
+              <div className="flex items-center justify-between gap-3">
+                <div className="km-shimmer-bar h-3" style={{ width: `${row % 2 === 0 ? 58 : 42}%` }} />
+                <div className="km-shimmer-bar h-3 w-12" />
+              </div>
+              <div className="km-shimmer-bar h-1.5 w-full rounded-full" />
+            </div>
+          ))}
+        </div>
       ) : items.length === 0 ? (
         <div className="flex min-h-44 items-center justify-center text-sm text-muted-foreground">
           {t("admin_dashboard.no_daily_traffic_data")}
@@ -278,7 +288,17 @@ export function LatencyRankingPanel({
           {t("admin_dashboard.data_unavailable")}
         </div>
       ) : !charts ? (
-        <Skeleton className="h-[220px] w-full" />
+        <div className="flex min-h-[220px] flex-col justify-center gap-3 py-2" role="status" aria-busy="true">
+          {[0, 1, 2, 3].map((row) => (
+            <div key={row} className="space-y-1.5">
+              <div className="flex items-center justify-between gap-3">
+                <div className="km-shimmer-bar h-3" style={{ width: `${row % 2 === 0 ? 58 : 42}%` }} />
+                <div className="km-shimmer-bar h-3 w-12" />
+              </div>
+              <div className="km-shimmer-bar h-1.5 w-full rounded-full" />
+            </div>
+          ))}
+        </div>
       ) : items.length === 0 ? (
         <div className="flex min-h-44 items-center justify-center text-sm text-muted-foreground">
           {t("admin_dashboard.no_latency_ranking_data")}
@@ -334,7 +354,17 @@ export function LatencyJitterRankingPanel({
           {t("admin_dashboard.data_unavailable")}
         </div>
       ) : !charts ? (
-        <Skeleton className="h-[220px] w-full" />
+        <div className="flex min-h-[220px] flex-col justify-center gap-3 py-2" role="status" aria-busy="true">
+          {[0, 1, 2, 3].map((row) => (
+            <div key={row} className="space-y-1.5">
+              <div className="flex items-center justify-between gap-3">
+                <div className="km-shimmer-bar h-3" style={{ width: `${row % 2 === 0 ? 58 : 42}%` }} />
+                <div className="km-shimmer-bar h-3 w-12" />
+              </div>
+              <div className="km-shimmer-bar h-1.5 w-full rounded-full" />
+            </div>
+          ))}
+        </div>
       ) : items.length === 0 ? (
         <div className="flex min-h-44 items-center justify-center text-sm text-muted-foreground">
           {t("admin_dashboard.no_latency_jitter_data")}
@@ -404,7 +434,17 @@ export function PacketLossRankingPanel({
           {t("admin_dashboard.data_unavailable")}
         </div>
       ) : !charts ? (
-        <Skeleton className="h-[220px] w-full" />
+        <div className="flex min-h-[220px] flex-col justify-center gap-3 py-2" role="status" aria-busy="true">
+          {[0, 1, 2, 3].map((row) => (
+            <div key={row} className="space-y-1.5">
+              <div className="flex items-center justify-between gap-3">
+                <div className="km-shimmer-bar h-3" style={{ width: `${row % 2 === 0 ? 58 : 42}%` }} />
+                <div className="km-shimmer-bar h-3 w-12" />
+              </div>
+              <div className="km-shimmer-bar h-1.5 w-full rounded-full" />
+            </div>
+          ))}
+        </div>
       ) : items.length === 0 ? (
         <div className="flex min-h-44 items-center justify-center gap-2 text-sm font-medium text-[var(--green-11)]">
           <CheckCircle2 className="shrink-0" size={18} aria-hidden="true" />

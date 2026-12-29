@@ -1,4 +1,4 @@
-import Loading from "@/components/loading";
+import { AdminPageLoading } from "@/components/admin/AdminLoading";
 import AdminPageTitle from "@/components/admin/AdminPageTitle";
 import AdminActiveFilter from "@/components/admin/AdminActiveFilter";
 import { AdminSelectionCount } from "@/components/admin/AdminSelectionCount";
@@ -15,7 +15,6 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import {
-  NodeDetailsProvider,
   useNodeDetails,
   type NodeDetail,
 } from "@/contexts/NodeDetailsContext";
@@ -247,27 +246,25 @@ const PingLossPage = () => {
   const type: AlertType = search.get("type") === "latency" ? "latency" : "loss";
   return (
     <PingTaskProvider>
-      <NodeDetailsProvider>
-        <div className="flex min-w-0 flex-col gap-4 p-0 md:p-4">
-          <AdminPageTitle description={t(`${latencyText}.description`)}>
-            {t("notification.ping_loss.full_title")}
-          </AdminPageTitle>
-          <Tabs.Root value={type} onValueChange={(value) => {
-            const next = new URLSearchParams(search);
-            if (value === "latency") next.set("type", "latency");
-            else next.delete("type");
-            setSearch(next);
-          }}>
-            <Tabs.List>
-              <Tabs.Trigger value="loss">{t(`${latencyText}.packet_loss`)}</Tabs.Trigger>
-              <Tabs.Trigger value="latency">{t(`${latencyText}.title`)}</Tabs.Trigger>
-            </Tabs.List>
-            <Tabs.Content value={type} className="pt-4">
-              <PingLossContent key={type} type={type} />
-            </Tabs.Content>
-          </Tabs.Root>
-        </div>
-      </NodeDetailsProvider>
+      <div className="flex min-w-0 flex-col gap-4 p-0 md:p-4">
+        <AdminPageTitle description={t(`${latencyText}.description`)}>
+          {t("notification.ping_loss.full_title")}
+        </AdminPageTitle>
+        <Tabs.Root value={type} onValueChange={(value) => {
+          const next = new URLSearchParams(search);
+          if (value === "latency") next.set("type", "latency");
+          else next.delete("type");
+          setSearch(next);
+        }}>
+          <Tabs.List>
+            <Tabs.Trigger value="loss">{t(`${latencyText}.packet_loss`)}</Tabs.Trigger>
+            <Tabs.Trigger value="latency">{t(`${latencyText}.title`)}</Tabs.Trigger>
+          </Tabs.List>
+          <Tabs.Content value={type} className="pt-4">
+            <PingLossContent key={type} type={type} />
+          </Tabs.Content>
+        </Tabs.Root>
+      </div>
     </PingTaskProvider>
   );
 };
@@ -381,7 +378,7 @@ const PingLossContent = ({ type }: { type: AlertType }) => {
   );
 
   if (loading || nodesLoading || tasksLoading) {
-    return <Loading text={t("loading")} />;
+    return <AdminPageLoading variant="table" />;
   }
   if (error || nodesError || tasksError) {
     return (

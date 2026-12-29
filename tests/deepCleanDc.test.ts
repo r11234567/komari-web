@@ -154,6 +154,7 @@ function loadProviderModule(
     require(name: string) {
       if (name === "react") return { __esModule: true, default: React, ...React as object };
       if (name === "react-i18next") return { useTranslation: () => ({ t: stableT }) };
+      if (name === "@/utils/adminCache") return { getAdminCache: () => undefined, setAdminCache: () => {}, clearAdminCache: () => {} };
       throw new Error(`Unexpected import ${name}`);
     },
   });
@@ -462,6 +463,7 @@ test("FI-03: load notification page preserves threshold=0 and empty name on inli
       if (name === "sonner") return { toast: { error: () => {}, success: () => {} } };
       if (name === "lucide-react") return { MoreHorizontal: passthrough("MoreHorizontal"), Pencil: passthrough("Pencil"), Trash: passthrough("Trash") };
       if (name === "@/components/loading") return { __esModule: true, default: passthrough("Loading") };
+      if (name === "@/components/admin/AdminLoading") return { AdminPageLoading: passthrough("AdminPageLoading") };
       if (name === "@/components/NodeSelectorDialog") return { __esModule: true, default: passthrough("NodeSelectorDialog") };
       if (name === "@/components/ui/table") {
         return {
@@ -573,6 +575,7 @@ test("FI-05: GeneralNotification strictly validates expire_notification_lead_day
       if (name === "sonner") return { toast: { error: (m: string) => toastErrors.push(m), success: () => {} } };
       if (name === "@radix-ui/themes") return { Flex: passthrough("Flex"), Text: passthrough("Text") };
       if (name === "@/components/loading") return { __esModule: true, default: passthrough("Loading") };
+      if (name === "@/components/admin/AdminLoading") return { AdminPageLoading: passthrough("AdminPageLoading") };
       if (name === "@/components/admin/SettingCard") {
         return {
           SettingCardLabel: passthrough("SettingCardLabel"),
@@ -675,6 +678,7 @@ test("FI-11: ThemeManaged aborts stale manifest fetch and prevents out-of-order 
       if (name === "react-i18next") return { useTranslation: () => ({ t: stableT, i18n: { resolvedLanguage: "en", language: "en" } }) };
       if (name === "sonner") return { toast: { error: () => {}, success: () => {} } };
       if (name === "@/components/loading") return { __esModule: true, default: passthrough("Loading") };
+      if (name === "@/components/admin/AdminLoading") return { AdminPageLoading: passthrough("AdminPageLoading") };
       if (name === "@/components/admin/ConfigFormTabs") return { __esModule: true, default: passthrough("ConfigFormTabs") };
       if (name === "@/contexts/PublicInfoContext") {
         return { usePublicInfo: () => ({ publicInfo: { theme: activeTheme, theme_settings: stableSettings }, refresh: () => {} }) };

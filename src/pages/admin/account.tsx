@@ -2,7 +2,7 @@ import React from "react";
 
 import { toast } from "sonner";
 import { useTranslation } from "react-i18next";
-import { AccountProvider, useAccount } from "@/contexts/AccountContext";
+import { useAccount } from "@/contexts/AccountContext";
 import {
   Badge,
   Button,
@@ -16,7 +16,8 @@ import {
 } from "@radix-ui/themes";
 import { Github, Globe, User } from "lucide-react";
 import AccountTwoFactorGate from "@/components/admin/AccountTwoFactorGate";
-import Loading from "@/components/loading";
+import { AdminPageLoading } from "@/components/admin/AdminLoading";
+import { isGateVerified, markGateVerified } from "@/utils/sudoState";
 import TrustedCredentialVerification from "@/components/TrustedCredentialVerification";
 import SensitiveActionDialog, { type SensitiveAction } from "@/components/SensitiveActionDialog";
 import { CredentialPurpose } from "@komari/proto/komari/credential/v1/credential_pb";
@@ -28,11 +29,7 @@ import NativePasskeys from "@/components/admin/NativePasskeys";
 import NativeCredentialContacts from "@/components/admin/NativeCredentialContacts";
 
 const Account = () => {
-  return (
-    <AccountProvider>
-      <InnerLayout />
-    </AccountProvider>
-  );
+  return <InnerLayout />;
 };
 
 const InnerLayout = () => {
@@ -42,9 +39,9 @@ const InnerLayout = () => {
   const [passwordSaving, setPasswordSaving] = React.useState(false);
   const [passwordDraft, setPasswordDraft] = React.useState<{ password: string } | null>(null);
   const [sensitiveAction, setSensitiveAction] = React.useState<SensitiveAction | null>(null);
-  const [twoFaVerified, setTwoFaVerified] = React.useState(false);
+  const [twoFaVerified, setTwoFaVerified] = React.useState(() => isGateVerified("/api/admin/2fa/verify"));
   if (loading) {
-    return <Loading />;
+    return <AdminPageLoading variant="form" />;
   }
   if (error) {
     return <div>{error.message}</div>;
@@ -53,6 +50,7 @@ const InnerLayout = () => {
     return (
       <AccountTwoFactorGate
         onVerified={() => {
+          markGateVerified("/api/admin/2fa/verify");
           setTwoFaVerified(true);
         }}
       />

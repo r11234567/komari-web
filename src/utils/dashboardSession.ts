@@ -1,4 +1,4 @@
-export type DashboardSessionKind = "settings" | "summary" | "charts" | "view";
+export type DashboardSessionKind = "settings" | "summary" | "charts" | "traffic_trend" | "view";
 
 export type DashboardViewState = {
   scrollTop: number;

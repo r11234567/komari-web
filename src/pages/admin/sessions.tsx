@@ -11,7 +11,8 @@ import {
 import { useTranslation } from "react-i18next";
 import { Dialog, Flex, Button, Callout } from "@radix-ui/themes";
 import { UserAgentHelper } from "@/utils/UserAgentHelper";
-import Loading from "@/components/loading";
+import { AdminPageLoading } from "@/components/admin/AdminLoading";
+import { clearAdminCache, getAdminCache, setAdminCache } from "@/utils/adminCache";
 import SensitiveActionDialog, { type SensitiveAction } from "@/components/SensitiveActionDialog";
 import {
   deleteAdminSession,
@@ -22,8 +23,10 @@ import {
 type Resp = AdminSessionList;
 export default function Sessions() {
   const [t] = useTranslation();
-  const [sessions, setSessions] = React.useState<Resp | null>(null);
-  const [loading, setLoading] = React.useState(true);
+  const sessionsCacheKey = "admin:sessions";
+  const initialSessions = getAdminCache<Resp>(sessionsCacheKey);
+  const [sessions, setSessions] = React.useState<Resp | null>(() => initialSessions ?? null);
+  const [loading, setLoading] = React.useState(initialSessions === undefined);
   const [error, setError] = React.useState<string | null>(null);
   const [sensitiveAction, setSensitiveAction] = React.useState<SensitiveAction | null>(null);
   const [deletingIds, setDeletingIds] = React.useState<Set<string>>(() => new Set());
@@ -34,10 +37,13 @@ export default function Sessions() {
     fetchAbortRef.current?.abort();
     const controller = new AbortController();
     fetchAbortRef.current = controller;
-    setLoading(true);
+    if (!getAdminCache<Resp>(sessionsCacheKey)) {
+      setLoading(true);
+    }
     setError(null);
     listAdminSessions(controller.signal)
       .then((data) => {
+        setAdminCache(sessionsCacheKey, data);
         if (!controller.signal.aborted) {
           setSessions(data);
         }
@@ -72,13 +78,18 @@ export default function Sessions() {
       .then(() => {
         toast.success(t("sessions.deleted_successfully"));
         if (isCurrent) {
+          clearAdminCache();
           window.location.href = "/"; // 登出
           return;
         }
-        setSessions((prev) => ({
-          ...prev!,
-          data: prev?.data.filter((s) => s.session !== sessionId) || [],
-        }));
+        setSessions((prev) => {
+          const next = {
+            ...prev!,
+            data: prev?.data.filter((s) => s.session !== sessionId) || [],
+          };
+          setAdminCache(sessionsCacheKey, next);
+          return next;
+        });
       })
       .catch((error) => {
         console.error("Error deleting session:", error);
@@ -96,13 +107,14 @@ export default function Sessions() {
       title: t("sessions.delete_all"),
       execute: async (token, signal) => {
         await deleteAllAdminSessions(signal, token);
+        clearAdminCache();
         window.location.href = "/";
       },
     });
   }
 
   if (loading && !sessions) {
-    return <Loading />;
+    return <AdminPageLoading variant="table" />;
   }
   if (!sessions) {
     return (

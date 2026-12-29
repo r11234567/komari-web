@@ -1,4 +1,7 @@
 import React from "react";
+import { getAdminCache, setAdminCache } from "@/utils/adminCache";
+
+const LOAD_ALERTS_CACHE_KEY = "admin:load-alerts";
 
 export interface LoadAlert {
   id?: number;
@@ -33,8 +36,9 @@ const LoadAlertContext = React.createContext<LoadAlertContextType | undefined>(
 export const LoadAlertProvider: React.FC<{ children: React.ReactNode }> = ({
   children,
 }) => {
-  const [loadAlerts, setLoadAlerts] = React.useState<LoadAlert[] | null>(null);
-  const [isLoading, setIsLoading] = React.useState<boolean>(true);
+  const initialCache = getAdminCache<LoadAlert[]>(LOAD_ALERTS_CACHE_KEY);
+  const [loadAlerts, setLoadAlerts] = React.useState<LoadAlert[] | null>(() => initialCache ?? null);
+  const [isLoading, setIsLoading] = React.useState<boolean>(initialCache === undefined);
   const [error, setError] = React.useState<string | null>(null);
   const mountedRef = React.useRef(true);
   const requestIdRef = React.useRef(0);
@@ -52,11 +56,9 @@ export const LoadAlertProvider: React.FC<{ children: React.ReactNode }> = ({
       })
       .then((resp) => {
         if (!mountedRef.current || requestIdRef.current !== requestId) return;
-        if (resp && Array.isArray(resp.data)) {
-          setLoadAlerts(resp.data);
-        } else {
-          setLoadAlerts([]);
-        }
+        const next = resp && Array.isArray(resp.data) ? resp.data : [];
+        setAdminCache(LOAD_ALERTS_CACHE_KEY, next);
+        setLoadAlerts(next);
       })
       .catch((err) => {
         if (mountedRef.current && requestIdRef.current === requestId) {
@@ -72,7 +74,9 @@ export const LoadAlertProvider: React.FC<{ children: React.ReactNode }> = ({
 
   React.useEffect(() => {
     mountedRef.current = true;
-    setIsLoading(true);
+    if (getAdminCache<LoadAlert[]>(LOAD_ALERTS_CACHE_KEY) === undefined) {
+      setIsLoading(true);
+    }
     refresh();
     return () => {
       mountedRef.current = false;

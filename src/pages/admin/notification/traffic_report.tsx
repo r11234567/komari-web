@@ -7,10 +7,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import {
-  NodeDetailsProvider,
-  useNodeDetails,
-} from "@/contexts/NodeDetailsContext";
+import { useNodeDetails } from "@/contexts/NodeDetailsContext";
 import {
   TrafficReportNotificationProvider,
   useTrafficReportNotification,
@@ -29,7 +26,7 @@ import {
   TextField,
 } from "@radix-ui/themes";
 import { toast } from "sonner";
-import Loading from "@/components/loading";
+import { AdminPageLoading } from "@/components/admin/AdminLoading";
 
 type TrafficReportSettings = Omit<TrafficReportNotification, "client">;
 
@@ -86,9 +83,7 @@ const parseJsonOrThrow = async (res: Response, fallbackMessage: string) => {
 const TrafficReportPage = () => {
   return (
     <TrafficReportNotificationProvider>
-      <NodeDetailsProvider>
-        <InnerLayout />
-      </NodeDetailsProvider>
+      <InnerLayout />
     </TrafficReportNotificationProvider>
   );
 };
@@ -233,7 +228,7 @@ const InnerLayout = () => {
   };
 
   if (onLoading || onNodeLoading) {
-    return <Loading text={t("loading")} />;
+    return <AdminPageLoading variant="table" />;
   }
   if (onError || onNodeError) {
     return <div>{t("common.error")}: {onError?.message || onNodeError}</div>;
