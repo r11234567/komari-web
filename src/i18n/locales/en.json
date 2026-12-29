@@ -81,6 +81,9 @@
       "unknown": "Not reported"
     },
     "unknownWorkload": "Unknown workload",
+    "userSessions": "User sessions",
+    "uidSessions": "User {{uid}} sessions",
+    "systemdRun": "Transient tasks (systemd-run)",
     "exchangeMeasured": "Reported total",
     "exchangeSubtotal": "Observed subtotal",
     "systemInternal": "System to system",

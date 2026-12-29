@@ -5,12 +5,30 @@ export const isSystemWorkload = (name: string) => infrastructure.has(name);
 
 export const UNKNOWN_WORKLOAD_KEY = "cgroup-unknown";
 
+export type WorkloadDisplayLabels = {
+  userSessions?: string;
+  uidSessions?: (uid: string) => string;
+  systemdRun?: string;
+};
+
 export function canonicalWorkloadKey(value: string): string {
   if (value === UNKNOWN_WORKLOAD_KEY || /^cgroup-\d+$/.test(value)) {
     return UNKNOWN_WORKLOAD_KEY;
   }
   if (/^cgroup-\d+:.+$/.test(value)) {
     return `cgroup-${value.replace(/^cgroup-\d+:/, "")}`;
+  }
+  if (/^session-\d+\.scope$/.test(value)) {
+    return "session-user.scope";
+  }
+  if (/^run-(?:r[0-9a-f]+|p\d+-i\d+)\.scope$/.test(value)) {
+    return "systemd-run.scope";
+  }
+  if (/^sshd@.+\.service$/.test(value)) {
+    return "sshd@.service";
+  }
+  if (/^systemd-coredump@.+\.service$/.test(value)) {
+    return "systemd-coredump@.service";
   }
   return value;
 }
@@ -19,10 +37,21 @@ export function formatWorkloadDisplayName(
   value: string,
   unknownLabel: string,
   containerNames?: ReadonlyMap<string, string>,
+  labels?: WorkloadDisplayLabels,
 ): string {
   const canonical = canonicalWorkloadKey(value);
   if (canonical === UNKNOWN_WORKLOAD_KEY) {
     return unknownLabel;
+  }
+  if (canonical === "session-user.scope") {
+    return labels?.userSessions ?? canonical;
+  }
+  const uidSessionMatch = /^user-(\d+):sessions$/.exec(canonical);
+  if (uidSessionMatch) {
+    return labels?.uidSessions ? labels.uidSessions(uidSessionMatch[1]) : canonical;
+  }
+  if (canonical === "systemd-run.scope") {
+    return labels?.systemdRun ?? canonical;
   }
   if (/^cgroup-.+$/.test(canonical)) {
     return canonical.replace(/^cgroup-/, "");
@@ -32,6 +61,26 @@ export function formatWorkloadDisplayName(
     return `${containerMatch[1]}:${containerNames?.get(containerMatch[2]) ?? containerMatch[2].slice(0, 12)}`;
   }
   return canonical;
+}
+
+export function formatWorkloadHeadline(
+  canonicalKey: string,
+  displayName: string,
+  groups: ReadonlyMap<string, ReadonlyMap<string, { rx: bigint; tx: bigint }>>,
+  maxPrograms = 3,
+): string {
+  const comms = groups.get(canonicalKey);
+  if (!comms || comms.size === 0) {
+    return displayName;
+  }
+  const sorted = [...comms.entries()].sort(([a, x], [b, y]) => {
+    const totalX = x.rx + x.tx;
+    const totalY = y.rx + y.tx;
+    return totalX === totalY ? a.localeCompare(b) : totalX > totalY ? -1 : 1;
+  });
+  const top = sorted.slice(0, maxPrograms).map(([comm]) => comm);
+  const more = sorted.length > maxPrograms ? "…" : "";
+  return `${displayName} (${top.join(", ")}${more})`;
 }
 
 export function systemExchangeTotals(hours: TrafficEvidenceHour[]) {

@@ -1,5 +1,5 @@
 import { useId, useState } from "react";
-import { canonicalWorkloadKey, formatWorkloadDisplayName } from "@/utils/localExchanges";
+import { canonicalWorkloadKey, formatWorkloadDisplayName, formatWorkloadHeadline } from "@/utils/localExchanges";
 import { socketProgramTotals } from "@/utils/socketPrograms";
 import {TrafficLocalExchanges} from "./TrafficLocalExchanges";
 import {TrafficContainerPaths} from "./TrafficContainerPaths";
@@ -72,8 +72,13 @@ export function TrafficHourPanel({ rows, now, count, node }: { rows: TrafficEvid
   for (const h of available) for (const r of h.containerPaths ?? []) {
     if (r.displayName) containerNames.set(r.containerId,r.displayName);
   }
+  const workloadLabels = {
+    userSessions: t("trafficEvidence.userSessions"),
+    uidSessions: (uid: string) => t("trafficEvidence.uidSessions", { uid }),
+    systemdRun: t("trafficEvidence.systemdRun"),
+  };
   const workloadName = (name: string) =>
-    formatWorkloadDisplayName(name, t("trafficEvidence.unknownWorkload"), containerNames);
+    formatWorkloadDisplayName(name, t("trafficEvidence.unknownWorkload"), containerNames, workloadLabels);
   const account = node.trafficAccounting;
   const rule = account?.countingType || node.traffic_limit_type;
   const hasQuota = node.traffic_limit > 0 && !!node.traffic_limit_type;
@@ -182,7 +187,7 @@ export function TrafficHourPanel({ rows, now, count, node }: { rows: TrafficEvid
               aria-pressed={view === key} onClick={() => setView(key)}>{t(`trafficEvidence.${key}`)}</Button></TableHead>)}
           </TableRow></TableHeader><TableBody>
             {workloadRows.map(([name, counts]) => <TableRow key={name}><TableCell>{programs.groups.has(name) ? <details>
-              <summary className="cursor-pointer">{workloadName(name)}</summary>
+              <summary className="cursor-pointer">{formatWorkloadHeadline(name, workloadName(name), programs.groups)}</summary>
               {[...programs.groups.get(name)!].sort(([a],[b])=>a.localeCompare(b)).map(([comm,v])=>
                 <div key={comm} className="pl-3 text-xs">{comm} · ↓ {label(v.rx)} · ↑ {label(v.tx)}</div>)}
             </details> : <span title={name}>{workloadName(name)}</span>}</TableCell>
@@ -214,6 +219,7 @@ export function TrafficHourPanel({ rows, now, count, node }: { rows: TrafficEvid
               const x = a.rxBytes + a.txBytes, y = b.rxBytes + b.txBytes;
               return x === y ? 0 : x > y ? -1 : 1;
             });
+            const hourPrograms = socketProgramTotals([row]).groups;
             const percent = (value: bigint) => observed.total > 0n ? Number(value * 1_000n / observed.total) / 10 : 0;
             const format = (n: bigint) => <span title={`${n.toLocaleString(locale)} B`}>{label(n)}</span>;
             return <TableRow key={start}>
@@ -223,8 +229,8 @@ export function TrafficHourPanel({ rows, now, count, node }: { rows: TrafficEvid
                 {(coverage.issues.length > 0 || coverage.unmatchedIpBytes > 0n || coverage.invalidIpBytes > 0n) && <CoverageDetails coverage={coverage} />}
               </div> : <Badge color={row.partial ? "amber" : "gray"}>{t(row.partial ? "trafficEvidence.legacyPartial" : "trafficEvidence.legacy")}</Badge>}</TableCell>
               <TableCell>
-                {services.length > 0 ? <details><summary className="cursor-pointer">{workloadName(services[0][0])} · {label(services[0][1].rxBytes + services[0][1].txBytes)}{services.length > 1 && " (+" + (services.length - 1) + ")"}</summary>
-                  {services.map(([name, n]) => <div key={name} title={name}>{workloadName(name)} · ↓ {format(n.rxBytes)} · ↑ {format(n.txBytes)}</div>)}
+                {services.length > 0 ? <details><summary className="cursor-pointer">{formatWorkloadHeadline(services[0][0], workloadName(services[0][0]), hourPrograms)} · {label(services[0][1].rxBytes + services[0][1].txBytes)}{services.length > 1 && " (+" + (services.length - 1) + ")"}</summary>
+                  {services.map(([name, n]) => <div key={name} title={name}>{formatWorkloadHeadline(name, workloadName(name), hourPrograms)} · ↓ {format(n.rxBytes)} · ↑ {format(n.txBytes)}</div>)}
                 </details> : assigned ? (!observed.total ? "—" : [
                   ...sources.map(([key, n]) => `${t(`trafficEvidence.groups.${key}`, { defaultValue: key })} ${percent(n.rxBytes + n.txBytes)}%`),
                   `${t("trafficEvidence.unattributed")} ${percent(observed.total - assigned.total)}%`,
