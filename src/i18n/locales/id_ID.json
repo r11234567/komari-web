@@ -2743,6 +2743,22 @@
       "billingSkip": "Lewati & Selesai"
     }
   },
+  "snapshot": {
+    "orderFailed": "Gagal menyimpan urutan. Urutan sebelumnya dipulihkan.",
+    "updated": "Terakhir diperbarui {{time}}",
+    "refreshFailed": "Gagal memuat ulang. Data mungkin sudah usang.",
+    "sortFiltered": "Hapus pencarian untuk mengurutkan simpul",
+    "selected": "Terpilih {{count}}",
+    "hidden": "Pilihan mencakup {{count}} simpul di luar hasil pencarian.",
+    "clearHidden": "Batalkan pilihan tersembunyi",
+    "network": "Koneksi gagal atau habis waktu. Periksa jaringan dan coba lagi.",
+    "unavailable": "Informasi akun belum tersedia. Coba lagi nanti.",
+    "unknownDate": "Waktu rilis tidak diketahui",
+    "review": "Periksa target ({{count}})",
+    "rollback": "Beralih dari Snapshot ke stabil dapat menghilangkan fitur. Periksa versi dan tanggal.",
+    "switch": "Beralih ke stabil",
+    "changed": "Status simpul berubah. Kembali dan periksa ulang."
+  },
   "agent_upgrade": {
     "title": "Peningkatan Bertanda Tangan",
     "description": "Menerbitkan instruksi peningkatan bertanda tangan yang berlaku 24 jam. Node Linux systemd dengan komari-host akan memeriksa sekitar setiap 2 menit, memverifikasi tanda tangan, dan mengganti atau rollback secara atomik.",

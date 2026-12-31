@@ -145,6 +145,16 @@ export function isSnapshotVersion(version: string | undefined): boolean {
   return parseSnapshotTimestamp(version ?? "") !== null;
 }
 
+export function isReturnToStable(current: string | undefined, target: string): boolean {
+  return isSnapshotVersion(current) && parseSemver(target) !== null;
+}
+
+export function upgradeVersionDate(version: string, times?: Record<string, string>): Date | null {
+  const raw = times?.[normalizeVersion(version)];
+  if (raw && Number.isFinite(Date.parse(raw))) return new Date(raw);
+  return parseSnapshotDate(version);
+}
+
 function normalizeVersion(version: string): string {
   return version.trim().replace(/^v/, "");
 }

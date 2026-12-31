@@ -2778,6 +2778,22 @@
       "billingSkip": "跳過並完成"
     }
   },
+  "snapshot": {
+    "orderFailed": "排序儲存失敗，已還原原順序。",
+    "updated": "上次更新 {{time}}",
+    "refreshFailed": "重新整理失敗，資料可能已過期。",
+    "sortFiltered": "清除搜尋後可拖曳排序",
+    "selected": "已選 {{count}} 台",
+    "hidden": "其中 {{count}} 台不在搜尋結果中，仍會參與批次操作。",
+    "clearHidden": "取消選取隱藏項目",
+    "network": "網路連線失敗或逾時，請檢查網路後重試。",
+    "unavailable": "暫時無法取得帳戶資訊，請稍後重試。",
+    "unknownDate": "發佈時間未知",
+    "review": "核對目標（{{count}} 台）",
+    "rollback": "從 Snapshot 切換至正式版可能回退部分功能。請核對版本和時間。",
+    "switch": "切換至正式版",
+    "changed": "節點狀態已變更，請返回重新核對。"
+  },
   "agent_upgrade": {
     "title": "簽章升級",
     "description": "簽發一個 24 小時有效的簽章升級指令。已安裝 komari-host 的 Linux systemd 節點約每 2 分鐘自動拉取、驗簽並原子替換或回滾。",

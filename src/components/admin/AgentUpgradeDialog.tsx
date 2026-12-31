@@ -9,6 +9,8 @@ import {
   classifyAgentUpgradeTarget,
   isLegacyStableHostVersion,
   isSnapshotVersion,
+  isReturnToStable,
+  upgradeVersionDate,
   type NodeUpgradeReadiness,
   type UpgradeTargetWarningReason,
   type UpgradeUnsupportedReason,
@@ -55,6 +57,48 @@ export type UpgradeCandidateNode = {
   os?: string;
   virtualization?: string;
 };
+
+type Review = { nodes: UpgradeCandidateNode[]; version: string };
+
+function UpgradeReview({ review, candidates, releaseTimes, busy, close, submit }: {
+  review: Review | null;
+  candidates: UpgradeCandidateNode[];
+  releaseTimes?: Record<string, string>;
+  busy: boolean;
+  close: () => void;
+  submit: () => void;
+}) {
+  const { t } = useTranslation();
+  if (!review) return null;
+  const { version, nodes } = review;
+  // Polling can change eligibility during review. Never silently substitute targets.
+  const current = new Map(candidates.map((node) => [node.uuid, node]));
+  const changed = nodes.some((node) => !current.has(node.uuid) ||
+    current.get(node.uuid)?.version !== node.version ||
+    !classifyAgentUpgradeTarget(node.version, version, releaseTimes).ok);
+  const switching = nodes.some((node) => isReturnToStable(node.version, version));
+  const date = (tag: string) => upgradeVersionDate(tag, releaseTimes)?.toLocaleString() ?? t("snapshot.unknownDate");
+  return (
+    <Dialog.Root open onOpenChange={(open) => { if (!open) close(); }}>
+      <Dialog.Content maxWidth="520px">
+        <Dialog.Title>{t("snapshot.review", { count: nodes.length })}</Dialog.Title>
+        <Dialog.Description>{t("agent_upgrade.target_version")} · {version} · {date(version)}</Dialog.Description>
+        {switching && <Callout.Root color="amber" mt="3"><Callout.Text>{t("snapshot.rollback")}</Callout.Text></Callout.Root>}
+        <ul className="my-4 max-h-[42vh] divide-y overflow-auto text-sm">
+          {nodes.map((node) => <li className="py-2 break-all" key={node.uuid}>
+            <strong>{node.name}</strong> <code>{node.uuid}</code>
+            <div>{node.version || "—"} · {date(node.version ?? "")}</div>
+          </li>)}
+        </ul>
+        {changed && <Text role="alert" color="red">{t("snapshot.changed")}</Text>}
+        <Flex justify="end" gap="2" mt="3">
+          <Button variant="soft" color="gray" onClick={close}>{t("common.cancel")}</Button>
+          <Button disabled={busy || changed} onClick={submit}>{t(switching ? "snapshot.switch" : "agent_upgrade.schedule")}</Button>
+        </Flex>
+      </Dialog.Content>
+    </Dialog.Root>
+  );
+}
 
 function phaseColor(phase: string): "blue" | "green" | "orange" | "red" | "gray" {
   switch (phase) {
@@ -160,8 +204,11 @@ function CopyableCommand({
 function useUpgradePanelState(open: boolean) {
   const [loading, setLoading] = React.useState(false);
   const [data, setData] = React.useState<UpgradeListResponse | null>(null);
+  const [stale, setStale] = React.useState(false);
+  const latest = React.useRef(0);
 
   const load = React.useCallback(async (silent = false) => {
+    const request = ++latest.current;
     if (!silent) {
       setLoading(true);
     }
@@ -174,13 +221,17 @@ function useUpgradePanelState(open: boolean) {
         throw new Error(`HTTP ${response.status}`);
       }
       const payload = (await response.json()) as { data?: UpgradeListResponse };
+      if (request !== latest.current) return;
+      setStale(false);
       setData(payload.data ?? { intents: [] });
     } catch (error) {
+      if (request !== latest.current) return;
+      setStale(true);
       if (!silent) {
         toast.error(error instanceof Error ? error.message : String(error));
       }
     } finally {
-      if (!silent) {
+      if (request === latest.current) {
         setLoading(false);
       }
     }
@@ -195,7 +246,7 @@ function useUpgradePanelState(open: boolean) {
     return () => window.clearInterval(timer);
   }, [open, load]);
 
-  return { loading, data, load };
+  return { loading: loading || stale, stale, data, load };
 }
 
 export function AgentUpgradeDialog({
@@ -213,9 +264,10 @@ export function AgentUpgradeDialog({
 }) {
   const { t } = useTranslation();
   const [open, setOpen] = React.useState(false);
+  const [review, setReview] = React.useState<Review | null>(null);
   const [busy, setBusy] = React.useState(false);
   const [targetVersion, setTargetVersion] = React.useState("");
-  const { loading, data, load } = useUpgradePanelState(open);
+  const { loading, stale, data, load } = useUpgradePanelState(open);
 
   const readiness = data?.readiness?.[agentId];
   const support = React.useMemo(
@@ -267,14 +319,20 @@ export function AgentUpgradeDialog({
   const handleOpenChange = (nextOpen: boolean) => {
     setOpen(nextOpen);
     if (!nextOpen) {
+      setReview(null);
       setTargetVersion("");
     }
   };
 
-  const schedule = async (explicitTarget?: string) => {
+  const schedule = async (explicitTarget?: string, reviewed = false) => {
     const version = (explicitTarget ?? targetVersion).trim();
     const check = classifyAgentUpgradeTarget(currentVersion, version, releaseTimes);
     if (!version || !support.supported || !check.ok) return;
+    if (!reviewed && isReturnToStable(currentVersion, version)) {
+      setReview({ nodes: [{ uuid: agentId, name: agentName, version: currentVersion }], version });
+      return;
+    }
+    setReview(null);
     setBusy(true);
     try {
       const response = await fetch("/api/admin/agent-upgrades", {
@@ -293,7 +351,7 @@ export function AgentUpgradeDialog({
         throw new Error(payload?.message || `HTTP ${response.status}`);
       }
       toast.success(t("agent_upgrade.scheduled"));
-      if (explicitTarget === undefined) {
+      if (targetVersion.trim() === version) {
         setTargetVersion("");
       }
       await load(true);
@@ -332,10 +390,14 @@ export function AgentUpgradeDialog({
         </IconButton>
       </Dialog.Trigger>
       <Dialog.Content maxWidth="520px">
+        <UpgradeReview review={review} releaseTimes={releaseTimes} busy={busy || loading}
+          candidates={support.supported ? [{ uuid: agentId, version: currentVersion }] : []}
+          close={() => setReview(null)} submit={() => void schedule(review?.version, true)} />
         <Dialog.Title>{t("agent_upgrade.title")} · {agentName}</Dialog.Title>
         <Dialog.Description>
           {t("agent_upgrade.description")}
         </Dialog.Description>
+        {stale && <Text role="alert" color="red">{t("snapshot.refreshFailed")}</Text>}
         <Flex direction="column" gap="3" mt="4">
           <Flex align="center" gap="2" wrap="wrap">
             <Text size="2" color="gray">{t("agent_upgrade.current_version")}:</Text>
@@ -363,7 +425,7 @@ export function AgentUpgradeDialog({
                 disabled={busy || loading || !support.supported || !displayStable || !stableCheck.ok}
                 onClick={() => void schedule(displayStable)}
               >
-                {t("agent_upgrade.update_now")}
+                {isReturnToStable(currentVersion, displayStable) ? t("snapshot.switch") : t("agent_upgrade.update_now")}
               </Button>
             </Flex>
             {displayStable && support.supported && !stableCheck.ok && (
@@ -563,7 +625,7 @@ export function AgentUpgradeDialog({
               <Button variant="soft" color="gray">{t("common.cancel")}</Button>
             </Dialog.Close>
             <Button disabled={busy || loading || !support.supported || !targetVersion.trim() || !targetCheck.ok} onClick={() => void schedule()}>
-              {t("agent_upgrade.schedule")}
+              {t(isReturnToStable(currentVersion, targetVersion) ? "snapshot.switch" : "agent_upgrade.schedule")}
             </Button>
           </Flex>
         </Flex>
@@ -581,9 +643,10 @@ export function BatchAgentUpgradeDialog({
 }) {
   const { t } = useTranslation();
   const [open, setOpen] = React.useState(false);
+  const [review, setReview] = React.useState<Review | null>(null);
   const [busy, setBusy] = React.useState(false);
   const [targetVersion, setTargetVersion] = React.useState("");
-  const { loading, data, load } = useUpgradePanelState(open);
+  const { loading, stale, data, load } = useUpgradePanelState(open);
 
   const classified = React.useMemo(
     () =>
@@ -624,14 +687,14 @@ export function BatchAgentUpgradeDialog({
     targetChecks.some((entry) => entry.check.ok && entry.check.note === "snapshot_to_snapshot");
   const nodeStatuses = React.useMemo(
     () =>
-      eligible
+      nodes
         .map((node) => {
           const pending = data?.intents?.find((item) => item.agent_id === node.uuid) ?? null;
           const status = matchingUpgradeStatus(pending, data?.statuses?.[node.uuid] ?? null);
           return pending || status ? { node, pending, status } : null;
         })
         .filter((entry): entry is { node: UpgradeCandidateNode; pending: UpgradeIntent | null; status: UpgradeStatus | null } => entry !== null),
-    [eligible, data],
+    [nodes, data],
   );
   const latestVersion = data?.latest_version ?? "";
   const latestSnapshotVersion = data?.latest_snapshot_version ?? "";
@@ -669,17 +732,23 @@ export function BatchAgentUpgradeDialog({
   const handleOpenChange = (nextOpen: boolean) => {
     setOpen(nextOpen);
     if (!nextOpen) {
+      setReview(null);
       setTargetVersion("");
     }
   };
 
-  const scheduleBatch = async (explicitTarget?: string) => {
+  const scheduleBatch = (explicitTarget?: string) => {
     const version = (explicitTarget ?? targetVersion).trim();
     if (!version) return;
-    const ids = eligible
-      .filter((node) => classifyAgentUpgradeTarget(node.version, version, releaseTimes).ok)
-      .map((node) => node.uuid);
-    if (ids.length === 0) return;
+    const targets = eligible.filter((node) => classifyAgentUpgradeTarget(node.version, version, releaseTimes).ok);
+    if (targets.length) setReview({ version, nodes: targets });
+  };
+
+  const submitBatch = async () => {
+    if (!review || busy) return;
+    const { version } = review;
+    const ids = review.nodes.map((node) => node.uuid);
+    setReview(null);
     setBusy(true);
     try {
       const response = await fetch("/api/admin/agent-upgrades", {
@@ -698,7 +767,7 @@ export function BatchAgentUpgradeDialog({
         throw new Error(payload?.message || `HTTP ${response.status}`);
       }
       toast.success(t("agent_upgrade.batch_scheduled", { count: ids.length }));
-      if (explicitTarget === undefined) {
+      if (targetVersion.trim() === version) {
         setTargetVersion("");
       }
       await load(true);
@@ -719,10 +788,13 @@ export function BatchAgentUpgradeDialog({
         </Button>
       </Dialog.Trigger>
       <Dialog.Content maxWidth="540px">
+        <UpgradeReview review={review} candidates={eligible} releaseTimes={releaseTimes}
+          busy={busy || loading} close={() => setReview(null)} submit={() => void submitBatch()} />
         <Dialog.Title>{t("agent_upgrade.batch_title", { count: nodes.length })}</Dialog.Title>
         <Dialog.Description>
           {t("agent_upgrade.description")}
         </Dialog.Description>
+        {stale && <Text role="alert" color="red">{t("snapshot.refreshFailed")}</Text>}
         <Flex direction="column" gap="3" mt="4">
           <Flex align="center" gap="2" wrap="wrap">
             <Badge color="green" variant="soft">
@@ -756,7 +828,9 @@ export function BatchAgentUpgradeDialog({
                 disabled={busy || loading || !displayStable || stableCompatible.length === 0}
                 onClick={() => void scheduleBatch(displayStable)}
               >
-                {t("agent_upgrade.batch_update_now", { count: stableCompatible.length })}
+                {stableCompatible.some((node) => isReturnToStable(node.version, displayStable))
+                  ? t("snapshot.review", { count: stableCompatible.length })
+                  : t("agent_upgrade.batch_update_now", { count: stableCompatible.length })}
               </Button>
             </Flex>
             {displayStable && eligible.length > 0 && stableCompatible.length === 0 && stableFirstError && (
@@ -924,7 +998,7 @@ export function BatchAgentUpgradeDialog({
               <Button variant="soft" color="gray">{t("common.cancel")}</Button>
             </Dialog.Close>
             <Button disabled={busy || loading || compatible.length === 0 || !targetVersion.trim()} onClick={() => void scheduleBatch()}>
-              {t("agent_upgrade.batch_submit", { count: compatible.length })}
+              {t("snapshot.review", { count: compatible.length })}
             </Button>
           </Flex>
         </Flex>

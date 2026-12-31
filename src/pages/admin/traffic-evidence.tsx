@@ -207,6 +207,7 @@ function NodeEvidence({ node, selector, onRead }: { node: NodeBasicInfo; selecto
         {selector}
         <Button variant="soft" onClick={refresh}>{t("trafficEvidence.refresh")}</Button>
       </div>
+      {state.updatedAt && <small className="text-muted-foreground">{t("snapshot.updated", { time: new Date(state.updatedAt).toLocaleString() })}</small>}
       {data && <div className="flex flex-wrap items-center gap-2 rounded-lg border p-3 text-sm" role="status">
         <Badge color={status === "captureUnavailable" || status === "noInterface" ? "amber" : "gray"}>
           {t(status ? `trafficEvidence.monitor.${status}` : "trafficEvidence.noLiveState")}
@@ -293,7 +294,7 @@ export default function TrafficEvidencePage() {
   const byId = new Map(nodes.map((row) => [row.agentId, row]));
   const enabled = (row: TrafficEvidenceNode) => row.monitoringEnabled || row.monitoring?.state === TrafficMonitoringState.MANUAL ||
     row.monitoring?.state === TrafficMonitoringState.RUNNING;
-  const health = (row: TrafficEvidenceNode) => trafficHealth({online: row.agentOnline, monitoring: isTrafficMonitoring(row.monitoring?.state),
+  const health = (row: TrafficEvidenceNode) => !overview.error && trafficHealth({online: row.agentOnline, monitoring: isTrafficMonitoring(row.monitoring?.state),
     iface: row.monitoring?.interfaceName, reason: row.monitoring?.reasonCode, coverage: row.coverage,
     through: Number(row.dataThrough?.seconds ?? 0n), received: Number(row.lastReportedAt?.seconds ?? 0n), now}) === "fresh";
   const alerts = nodeList?.filter((item) => (byId.get(item.uuid)?.unreadIncidentsIn72Hours ?? 0) > 0) ?? [];
@@ -306,6 +307,7 @@ export default function TrafficEvidencePage() {
   return (
     <div className="mx-auto w-full min-w-0 max-w-6xl space-y-4">
       <AdminPageTitle description={t("trafficEvidence.description")}>{t("trafficEvidence.title")}</AdminPageTitle>
+      {overview.updatedAt && <small className="text-muted-foreground">{t("snapshot.updated", { time: new Date(overview.updatedAt).toLocaleString() })}</small>}
       {overview.error && <p role="status" className="text-sm text-muted-foreground">{t("trafficEvidence.overviewUnavailable")}</p>}
       <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4" aria-label={t("trafficEvidence.overview")}>
         {[

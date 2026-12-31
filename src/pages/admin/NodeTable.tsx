@@ -1,6 +1,7 @@
+import { writeClipboardText } from "@/utils/clipboard";
 import { DetailView } from "./NodeDetailView";
 import { ActionButtons } from "./NodeActions";
-import React, { useState } from "react";
+import { useState } from "react";
 import TrafficUsageSummary from "@/components/TrafficUsageSummary";
 import {
     type NodeDetail
@@ -45,22 +46,29 @@ const SortableRow = ({
   node,
   selectedNodes,
   handleSelectNode,
+  disableSort,
 }: {
   node: NodeDetail;
   selectedNodes: string[];
+  disableSort: boolean;
   handleSelectNode: (uuid: string, checked: boolean) => void;
 }) => {
   const { attributes, listeners, setNodeRef, transform, transition } =
-    useSortable({ id: node.uuid });
+    useSortable({ id: node.uuid, disabled: disableSort });
   const { t } = useTranslation();
   const isMobile = useIsMobile();
   const style = {
     transform: CSS.Transform.toString(transform),
     transition,
   };
-  function copy(text: string) {
-    navigator.clipboard.writeText(text);
-    toast.success(t("copy_success"));
+  async function copy(text: string) {
+    try {
+      const result = await writeClipboardText(text);
+      if (result.confirmed) toast.success(t("copy_success"));
+      else toast.info(t("admin.nodeTable.addDialog.copyUnconfirmed"));
+    } catch {
+      toast.error(t("admin.nodeTable.addDialog.copyError"));
+    }
   }
   return (
     <TableRow ref={setNodeRef} style={style} className="hover:bg-accent-a2">
@@ -68,11 +76,11 @@ const SortableRow = ({
         <div
           {...attributes}
           {...listeners}
-          className={`cursor-move p-2 rounded hover:bg-accent-a3 transition-colors ${
+          className={`${disableSort ? "cursor-default opacity-40" : "cursor-move"} p-2 rounded hover:bg-accent-a3 transition-colors ${
             isMobile ? "touch-manipulation select-none" : ""
           }`}
           style={{
-            touchAction: "none", // 禁用移动端的默认手势
+            touchAction: disableSort ? "auto" : "none", // 禁用移动端的默认手势
             WebkitUserSelect: "none",
             userSelect: "none",
           }}
@@ -181,9 +189,13 @@ export const NodeTable = ({
   nodes,
   selectedNodes,
   setSelectedNodes,
+  disableSort,
+  saveOrder,
 }: {
   nodes: NodeDetail[];
   selectedNodes: string[];
+  disableSort: boolean;
+  saveOrder: (ordered: NodeDetail[]) => Promise<void>;
   setSelectedNodes: (nodes: string[]) => void;
 }) => {
   const { t } = useTranslation();
@@ -203,12 +215,10 @@ export const NodeTable = ({
     }),
     useSensor(KeyboardSensor, {})
   );
-  // 添加 localNodes 状态，实现即时 UI 更新
-  const [localNodes, setLocalNodes] = useState<NodeDetail[]>(nodes);
+  const [pendingOrder, setPendingOrder] = useState<NodeDetail[] | null>(null);
+  const localNodes = disableSort ? nodes : pendingOrder ?? nodes;
+  const sortingDisabled = disableSort || pendingOrder !== null;
   const [isDragging, setIsDragging] = useState(false);
-  React.useEffect(() => {
-    setLocalNodes(nodes);
-  }, [nodes]);
   const handleDragStart = () => {
     setIsDragging(true);
     if ("vibrate" in navigator) {
@@ -219,41 +229,32 @@ export const NodeTable = ({
   const handleDragEnd = async (event: any) => {
     setIsDragging(false);
     const { active, over } = event;
-    if (!over || active.id === over.id) return;
+    if (sortingDisabled || !over || active.id === over.id) return;
 
     const oldIndex = localNodes.findIndex((node) => node.uuid === active.id);
     const newIndex = localNodes.findIndex((node) => node.uuid === over.id);
+    if (oldIndex < 0 || newIndex < 0) return;
     const reorderedNodes = Array.from(localNodes);
     const [reorderedItem] = reorderedNodes.splice(oldIndex, 1);
     reorderedNodes.splice(newIndex, 0, reorderedItem);
 
-    // 立即更新 UI
-    setLocalNodes(reorderedNodes);
-
-    if ("vibrate" in navigator) {
-      navigator.vibrate([30, 10, 30]);
-    }
-
+    setPendingOrder(reorderedNodes);
     try {
-      const orderData = reorderedNodes.reduce((acc, node, index) => {
-        acc[node.uuid] = index;
-        return acc;
-      }, {} as Record<string, number>);
-
-      await fetch("/api/admin/client/order", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(orderData),
-      });
-      // 不再调用 refresh，以免覆盖本地排序
+      await saveOrder(reorderedNodes);
     } catch {
-      toast.error(t("admin.nodeTable.errorRefreshNodeList"));
+      toast.error(t("snapshot.orderFailed"));
+    } finally {
+      setPendingOrder(null);
     }
   };
 
-  // 更新全选逻辑，使用 localNodes
-  const handleSelectAll = (checked: boolean) => {
-    setSelectedNodes(checked ? localNodes.map((node) => node.uuid) : []);
+  const visible = new Set(localNodes.map((node) => node.uuid));
+  const selected = new Set(selectedNodes);
+  const visibleCount = localNodes.filter((node) => selected.has(node.uuid)).length;
+  const handleSelectAll = (checked: boolean | "indeterminate") => {
+    setSelectedNodes(checked === true
+      ? [...new Set([...selected, ...visible])]
+      : selectedNodes.filter((id) => !visible.has(id)));
   };
 
   const handleSelectNode = (uuid: string, checked: boolean) => {
@@ -273,6 +274,7 @@ export const NodeTable = ({
         sensors={sensors}
         collisionDetection={closestCenter}
         onDragStart={handleDragStart}
+        onDragCancel={() => setIsDragging(false)}
         onDragEnd={handleDragEnd}
       >
         <Table>
@@ -281,10 +283,8 @@ export const NodeTable = ({
               <TableHead></TableHead>
               <TableHead>
                 <Checkbox
-                  checked={
-                    selectedNodes.length === localNodes.length &&
-                    localNodes.length > 0
-                  }
+                  checked={visibleCount === 0 ? false : visibleCount === visible.size ? true : "indeterminate"}
+                  disabled={visible.size === 0}
                   onCheckedChange={handleSelectAll}
                 />
               </TableHead>
@@ -307,6 +307,7 @@ export const NodeTable = ({
                   key={node.uuid}
                   node={node}
                   selectedNodes={selectedNodes}
+                  disableSort={sortingDisabled}
                   handleSelectNode={handleSelectNode}
                 />
               ))}

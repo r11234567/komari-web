@@ -1,3 +1,4 @@
+import { AccountLoadError } from "@/components/AccountLoadError";
 import { Card, Flex, Heading, Text } from "@radix-ui/themes";
 import { Navigate, useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -8,7 +9,7 @@ import { usePublicInfo } from "@/contexts/PublicInfoContext";
 import { safeLoginReturnTo } from "@/utils/loginRedirect";
 
 const LoginPageContent = () => {
-  const { account, loading } = useAccount();
+  const { account, loading, error, refresh } = useAccount();
   const { publicInfo } = usePublicInfo();
   const { t } = useTranslation();
   const location = useLocation();
@@ -19,6 +20,7 @@ const LoginPageContent = () => {
   if (loading) {
     return <RootRouteFallback />;
   }
+  if (error) return <AccountLoadError error={error} retry={refresh} />;
   if (account?.logged_in) {
     return <Navigate to={returnTo} replace />;
   }

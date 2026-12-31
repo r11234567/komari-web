@@ -3380,6 +3380,22 @@
       "billingSkip": "跳过并完成"
     }
   },
+  "snapshot": {
+    "orderFailed": "排序保存失败，已恢复原顺序。",
+    "updated": "上次更新 {{time}}",
+    "refreshFailed": "刷新失败，当前数据可能已过期。",
+    "sortFiltered": "清空搜索后可拖拽排序",
+    "selected": "已选 {{count}} 台",
+    "hidden": "其中 {{count}} 台不在搜索结果中，仍会参与批量操作。",
+    "clearHidden": "取消选择隐藏项",
+    "network": "网络连接失败或超时，请检查网络后重试。",
+    "unavailable": "暂时无法获取账户信息，请稍后重试。",
+    "unknownDate": "发布时间未知",
+    "review": "核对目标（{{count}} 台）",
+    "rollback": "从 Snapshot 切换至正式版可能回退部分功能。请核对版本和时间。",
+    "switch": "切换至正式版",
+    "changed": "节点状态已变化，请返回重新核对。"
+  },
   "agent_upgrade": {
     "title": "签名升级",
     "description": "签发一个 24 小时有效的签名升级指令。已安装 komari-host 的 Linux systemd 节点约每 2 分钟自动拉取、验签并原子替换或回滚。",

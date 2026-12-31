@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { getAdminCache, setAdminCache } from "@/utils/adminCache";
+import { adminCacheUpdatedAt, getAdminCache, setAdminCache } from "@/utils/adminCache";
 import { startForegroundPolling } from "@/utils/foregroundPolling";
 
 export function useEvidencePoll<T>(
@@ -7,9 +7,9 @@ export function useEvidencePoll<T>(
   delay = 10_000,
   cacheKey?: string,
 ) {
-  const [state, setState] = useState<{ data?: T; error?: boolean }>(() => {
+  const [state, setState] = useState<{ data?: T; error?: boolean; updatedAt?: number }>(() => {
     const cached = cacheKey ? getAdminCache<T>(cacheKey) : undefined;
-    return cached !== undefined ? { data: cached } : {};
+    return cached !== undefined ? { data: cached, updatedAt: cacheKey ? adminCacheUpdatedAt(cacheKey) : undefined } : {};
   });
   const [revision, setRevision] = useState(0);
   const refresh = useCallback(() => setRevision((n) => n + 1), []);
@@ -17,7 +17,7 @@ export function useEvidencePoll<T>(
   useEffect(() => {
     if (!cacheKey) return;
     const cached = getAdminCache<T>(cacheKey);
-    setState(cached !== undefined ? { data: cached } : {});
+    setState(cached !== undefined ? { data: cached, updatedAt: cacheKey ? adminCacheUpdatedAt(cacheKey) : undefined } : {});
   }, [cacheKey]);
 
   useEffect(() => {
@@ -27,7 +27,7 @@ export function useEvidencePoll<T>(
         const data = await load(signal);
         if (signal.aborted) return;
         if (cacheKey) setAdminCache(cacheKey, data);
-        setState({ data });
+        setState({ data, updatedAt: Date.now() });
         failures = 0;
       } catch {
         if (signal.aborted) return;
