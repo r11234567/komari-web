@@ -13,7 +13,7 @@ import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import NumberPicker from "@/components/ui/number-picker";
 import { AdminPageLoading } from "@/components/admin/AdminLoading";
-import { getAdminCache, setAdminCache } from "@/utils/adminCache";
+import { adminCacheUpdatedAt, getAdminCache, setAdminCache } from "@/utils/adminCache";
 import { listAuditLogs, type AuditLogEntry } from "@/api/connect/maintenance";
 
 type Log = AuditLogEntry;
@@ -22,6 +22,7 @@ const LogPage = () => {
   const [total, setTotal] = React.useState<number>(() => getAdminCache<{ logs: Log[]; total: number }>("admin:logs:10:1")?.total ?? 1);
   const [limit, setLimit] = React.useState<number>(10);
   const initialLogs = getAdminCache<{ logs: Log[]; total: number }>(`admin:logs:${limit}:${page}`);
+  const [updatedAt, setUpdatedAt] = React.useState(() => adminCacheUpdatedAt("admin:logs:10:1"));
   const [loading, setLoading] = React.useState<boolean>(initialLogs === undefined);
   const [logs, setLogs] = React.useState<Log[]>(() => initialLogs?.logs ?? []);
   const [error, setError] = React.useState<string | null>(null);
@@ -33,6 +34,7 @@ const LogPage = () => {
     const cacheKey = `admin:logs:${limit}:${page}`;
     const fetchLogs = async () => {
       const cached = getAdminCache<{ logs: Log[]; total: number }>(cacheKey);
+      setUpdatedAt(adminCacheUpdatedAt(cacheKey));
       if (cached) {
         setLogs(cached.logs);
         setTotal(cached.total);
@@ -43,6 +45,8 @@ const LogPage = () => {
       setError(null);
       try {
         const data = await listAuditLogs(limit, page, "", controller.signal);
+        if (controller.signal.aborted) return;
+        setUpdatedAt(Date.now());
         setAdminCache(cacheKey, { logs: data.logs, total: data.total });
         if (!controller.signal.aborted) {
           setLogs(data.logs);
@@ -96,7 +100,7 @@ const LogPage = () => {
   if (loading) {
     return <AdminPageLoading variant="table" />;
   }
-  if (error) {
+  if (error && !updatedAt) {
     return (
       <div className="km-page-admin-log p-4 space-y-3">
         <Callout.Root color="red" role="alert">
@@ -130,6 +134,11 @@ const LogPage = () => {
           />
         </div>
       </div>
+      {updatedAt && <small>{t("snapshot.updated", { time: new Date(updatedAt).toLocaleString() })}</small>}
+      {error && <Callout.Root color="amber" role="alert">
+        <Callout.Text>{t("snapshot.refreshFailed")} {error}</Callout.Text>
+        <Button variant="soft" onClick={() => setReloadNonce((n) => n + 1)}>{t("common.retry")}</Button>
+      </Callout.Root>}
       <div className="km-log-output rounded-lg overflow-hidden">
         <Table>
           <TableHeader>

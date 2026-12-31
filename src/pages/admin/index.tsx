@@ -37,7 +37,8 @@ const NodeDetailsPage = () => {
 };
 
 const Layout = () => {
-  const { nodeDetail, isLoading, error } = useNodeDetails();
+  const { t } = useTranslation();
+  const { nodeDetail, isLoading, error, refreshedAt, refresh, saveOrder } = useNodeDetails();
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedNodes, setSelectedNodes] = useState<string[]>([]);
   const filteredNodes = Array.isArray(nodeDetail)
@@ -52,8 +53,9 @@ const Layout = () => {
     [nodeDetail, selectedNodes],
   );
 
+  const visible = new Set(filteredNodes.map((node) => node.uuid));
+  const hiddenCount = selectedNodeDetails.filter((node) => !visible.has(node.uuid)).length;
   if (isLoading && (!nodeDetail || nodeDetail.length === 0)) return <AdminPageLoading variant="table" />;
-  if (error && (!nodeDetail || nodeDetail.length === 0)) return <div>{error}</div>;
 
   const isEmpty = Array.isArray(nodeDetail) && nodeDetail.length === 0;
 
@@ -62,15 +64,31 @@ const Layout = () => {
       <Header
         searchTerm={searchTerm}
         setSearchTerm={setSearchTerm}
-        selectedNodes={selectedNodes}
         selectedNodeDetails={selectedNodeDetails}
       />
 
-      {isEmpty ? (
+      <Flex gap="2" align="center" wrap="wrap">
+        {refreshedAt && <Text size="1" color="gray">{t("snapshot.updated", { time: new Date(refreshedAt).toLocaleString() })}</Text>}
+        {error && <Text role="alert" color="red">{t("snapshot.refreshFailed")}</Text>}
+        <Button variant="ghost" onClick={refresh}>{t("common.refresh")}</Button>
+        {searchTerm && <Text size="1" color="gray">{t("snapshot.sortFiltered")}</Text>}
+      </Flex>
+      {hiddenCount > 0 && (
+        <Callout.Root color="amber">
+          <Callout.Text>{t("snapshot.hidden", { count: hiddenCount })}{" "}
+            <Button variant="soft" size="1" onClick={() => setSelectedNodes(selectedNodes.filter(id => visible.has(id)))}>
+              {t("snapshot.clearHidden")}
+            </Button>
+          </Callout.Text>
+        </Callout.Root>
+      )}
+      {isEmpty && error ? null : isEmpty ? (
         <EmptyNodesGuide />
       ) : (
         <NodeTable
           nodes={filteredNodes}
+          saveOrder={saveOrder}
+          disableSort={Boolean(searchTerm || error)}
           selectedNodes={selectedNodes}
           setSelectedNodes={setSelectedNodes}
         />
@@ -115,12 +133,10 @@ const EmptyNodesGuide = () => {
 const Header = ({
   searchTerm,
   setSearchTerm,
-  selectedNodes,
   selectedNodeDetails,
 }: {
   searchTerm: string;
   setSearchTerm: (term: string) => void;
-  selectedNodes: string[];
   selectedNodeDetails: NodeDetail[];
 }) => {
   const { t } = useTranslation();
@@ -182,8 +198,8 @@ const Header = ({
         <Text size="5" weight="bold">
           {t("admin.nodeTable.nodeList")}
         </Text>
-        {selectedNodes.length > 0 && (
-          <Text size="2">({selectedNodes.length} selected)</Text>
+        {selectedNodeDetails.length > 0 && (
+          <Text size="2">{t("snapshot.selected", { count: selectedNodeDetails.length })}</Text>
         )}
       </Flex>
       <Flex gap="2" align="center" wrap="wrap">

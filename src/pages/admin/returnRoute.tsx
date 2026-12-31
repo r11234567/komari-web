@@ -46,7 +46,7 @@ import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import { useSearchParams } from "react-router-dom";
 import { AdminPageLoading } from "@/components/admin/AdminLoading";
-import { getAdminCache, setAdminCache } from "@/utils/adminCache";
+import { adminCacheUpdatedAt, getAdminCache, setAdminCache } from "@/utils/adminCache";
 import { useNodeDetails } from "@/contexts/NodeDetailsContext";
 import { useAccount } from "@/contexts/AccountContext";
 
@@ -787,6 +787,9 @@ function ReturnRouteContent() {
   const [summary, setSummary] = useState<SummaryData>(() => returnRouteSummarySnapshots.get(accountKey) || { tasks: 0, healthy: 0, switched: 0, recent_events: 0 });
   const [taskLoading, setTaskLoading] = useState(() => !initialTaskSnapshot);
   const hasRenderedTaskData = useRef(Boolean(initialTaskSnapshot));
+  const [recordUpdatedAt, setRecordsUpdatedAt] = useState(() => adminCacheUpdatedAt(recordCacheKey));
+  const [recordFailed, setRecordsFailed] = useState(false);
+  const recordRequest = useRef(0);
   const [recordLoading, setRecordLoading] = useState(false);
   const [probingTasks, setProbingTasks] = useState<Set<number>>(new Set());
   const probeTimersRef = useRef<Map<number, { refresh: number; clear: number }>>(new Map());
@@ -803,6 +806,9 @@ function ReturnRouteContent() {
   const [selectedTaskIDs, setSelectedTaskIDs] = useState<Set<number>>(new Set());
   const [pendingDeleteTask, setPendingDeleteTask] = useState<Task | null>(null);
   const [ruleView, setRuleView] = useState<RuleView | null>(() => getAdminCache<RuleView>(rulesCacheKey) ?? null);
+  const [rulesUpdatedAt, setRulesUpdatedAt] = useState(() => adminCacheUpdatedAt(rulesCacheKey));
+  const [rulesFailed, setRulesFailed] = useState(false);
+  const rulesRequest = useRef(0);
   const [rulesLoading, setRulesLoading] = useState(false);
   const [rulesBusy, setRulesBusy] = useState<"reload" | "refresh" | "upload" | "">("");
   const allLineOptions = useMemo(() => {
@@ -844,33 +850,48 @@ function ReturnRouteContent() {
   }, [routeState, routeTask, taskQuery, taskSnapshotKey, i18n]);
 
   const loadRecords = useCallback(async (quiet = false) => {
+    const requestId = ++recordRequest.current;
     const cached = getAdminCache<RecordPage>(recordCacheKey);
-    if (cached) setRecordData(cached);
+    if (!quiet) {
+      setRecordsUpdatedAt(adminCacheUpdatedAt(recordCacheKey));
+      setRecordData(cached ?? { events: [], total: 0, page: recordQuery.page, page_size: recordQuery.page_size });
+    }
     if (!quiet && !cached) setRecordLoading(true);
     try {
       const start = recordRangeStart(recordQuery.range);
       const data = await request("/events/query", { ...recordQuery, range: undefined, start });
       const next = { events: data?.events || [], total: data?.total || 0, page: data?.page || 1, page_size: data?.page_size || recordQuery.page_size };
+      if (recordRequest.current !== requestId) return;
+      setRecordsFailed(false);
+      setRecordsUpdatedAt(Date.now());
       setAdminCache(recordCacheKey, next);
       setRecordData(next);
     } catch (error) {
+      if (recordRequest.current !== requestId) return;
+      setRecordsFailed(true);
       if (!quiet) toast.error(error instanceof Error ? error.message : i18n.t("return_route.records_failed"));
     } finally {
-      if (!quiet) setRecordLoading(false);
+      if (recordRequest.current === requestId) setRecordLoading(false);
     }
   }, [recordCacheKey, recordQuery, i18n]);
 
   const loadRules = useCallback(async (quiet = false) => {
+    const requestId = ++rulesRequest.current;
     const cached = getAdminCache<RuleView>(rulesCacheKey);
     if (!quiet && !cached) setRulesLoading(true);
     try {
       const next = await request("/rules");
+      if (rulesRequest.current !== requestId) return;
+      setRulesFailed(false);
+      setRulesUpdatedAt(Date.now());
       setAdminCache(rulesCacheKey, next);
       setRuleView(next);
     } catch (error) {
+      if (rulesRequest.current !== requestId) return;
+      setRulesFailed(true);
       if (!quiet) toast.error(error instanceof Error ? error.message : i18n.t("return_route.rules_failed"));
     } finally {
-      if (!quiet) setRulesLoading(false);
+      if (rulesRequest.current === requestId) setRulesLoading(false);
     }
   }, [rulesCacheKey, i18n]);
 
@@ -1212,6 +1233,10 @@ function ReturnRouteContent() {
                 <div className="flex items-end"><Button variant="soft" disabled={!recordQuery.keyword && recordQuery.range === "24h" && !recordQuery.kind && !recordQuery.carrier && !recordQuery.region && !recordQuery.expected_line && !recordQuery.actual_line} onClick={() => setRecordQuery((current) => ({ ...current, page: 1, keyword: "", range: "24h", kind: "", carrier: "", region: "", expected_line: "", actual_line: "" }))}>{t("return_route.reset_filters")}</Button></div>
               </div>
 
+              <div className="text-xs text-muted-foreground" role="status">
+                {recordUpdatedAt && t("snapshot.updated", { time: new Date(recordUpdatedAt).toLocaleString() })}
+                {recordFailed && <Text color="red"> {t("snapshot.refreshFailed")}</Text>}
+              </div>
               {recordLoading ? <AdminPageLoading variant="table" className="p-0 md:p-0" /> : recordData.events.length === 0 ? <div className="rounded-md border border-[var(--gray-a5)] bg-[var(--color-panel-solid)] p-10 text-center text-sm text-muted-foreground">{t("return_route.no_records")}</div> : (
                 <section className="admin-responsive-table-wrap overflow-hidden rounded-md border border-[var(--gray-a5)]">
                   <div className="admin-responsive-table-scroll overflow-x-auto">
@@ -1245,6 +1270,10 @@ function ReturnRouteContent() {
           </Tabs.Content>
 
           <Tabs.Content value="rules">
+            <div className="text-xs text-muted-foreground" role="status">
+                {rulesUpdatedAt && t("snapshot.updated", { time: new Date(rulesUpdatedAt).toLocaleString() })}
+                {rulesFailed && <Text color="red"> {t("snapshot.refreshFailed")}</Text>}
+              </div>
             {rulesLoading && !ruleView ? <AdminPageLoading variant="form" className="p-0 md:p-0" /> : ruleView ? (
               <div className="flex flex-col gap-5">
                 <div className="flex flex-wrap items-end justify-between gap-3">

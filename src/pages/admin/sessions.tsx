@@ -43,8 +43,8 @@ export default function Sessions() {
     setError(null);
     listAdminSessions(controller.signal)
       .then((data) => {
-        setAdminCache(sessionsCacheKey, data);
         if (!controller.signal.aborted) {
+          setAdminCache(sessionsCacheKey, data);
           setSessions(data);
         }
       })

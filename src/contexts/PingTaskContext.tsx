@@ -40,8 +40,8 @@ export const PingTaskProvider: React.FC<{ children: React.ReactNode }> = ({
     setError(null);
     listPingTasks()
       .then((tasks) => {
-        setAdminCache(PING_TASKS_CACHE_KEY, tasks);
         if (mountedRef.current && requestIdRef.current === requestId) {
+          setAdminCache(PING_TASKS_CACHE_KEY, tasks);
           setPingTasks(tasks);
         }
       })

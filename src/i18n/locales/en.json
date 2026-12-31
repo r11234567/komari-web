@@ -3386,6 +3386,22 @@
       "billingSkip": "Skip & Finish"
     }
   },
+  "snapshot": {
+    "orderFailed": "Could not save the order. Previous order restored.",
+    "updated": "Last updated {{time}}",
+    "refreshFailed": "Refresh failed. Data may be outdated.",
+    "sortFiltered": "Clear search to reorder nodes",
+    "selected": "Selected {{count}}",
+    "hidden": "Selection includes {{count}} nodes outside this search.",
+    "clearHidden": "Deselect hidden nodes",
+    "network": "Connection failed or timed out. Check your network and retry.",
+    "unavailable": "Account information is temporarily unavailable. Please retry.",
+    "unknownDate": "Release date unknown",
+    "review": "Review targets ({{count}})",
+    "rollback": "Moving from Snapshot to stable may roll back features. Check the versions and dates.",
+    "switch": "Switch to stable",
+    "changed": "Node status changed. Go back and review again."
+  },
   "agent_upgrade": {
     "title": "Signed Upgrade",
     "description": "Issues a 24-hour signed upgrade intent. Linux systemd nodes with komari-host poll roughly every 2 minutes, verify signatures, and atomically swap or roll back.",

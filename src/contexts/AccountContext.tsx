@@ -31,7 +31,8 @@ function applyAccountSideEffects(data: Account): void {
   if (data.logged_in) {
     setAdminCacheScope(data.uuid || data.username || "authenticated");
   } else {
-    clearAdminCache();
+    clearAccountSideEffects();
+    return;
   }
   setSudoExpiresAt(data.sudo_expires_at ?? null);
   setStrictFreshPolicy(data.sudo_strict_fresh ?? null);
@@ -41,6 +42,19 @@ function clearAccountSideEffects(): void {
   clearAdminCache();
   clearSudo();
   setStrictFreshPolicy(null);
+}
+
+async function readAccount(signal?: AbortSignal): Promise<Account> {
+  const timeout = AbortSignal.timeout(15_000);
+  const response = await fetch("/api/me", {
+    signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+    cache: "no-store",
+  });
+  if (response.status === 401) return { logged_in: false } as Account;
+  if (!response.ok) throw new Error("Account service unavailable");
+  const data: Account = await response.json();
+  if (typeof data?.logged_in !== "boolean") throw new Error("Invalid account response");
+  return data;
 }
 
 export function prefetchAccount(): Promise<void> {
@@ -53,12 +67,8 @@ export function prefetchAccount(): Promise<void> {
     error: null,
     promise: Promise.resolve(),
   };
-  entry.promise = fetch("/api/me")
-    .then(async (response) => {
-      if (!response.ok) {
-        throw new Error("Failed to fetch account data");
-      }
-      const data: Account = await response.json();
+  entry.promise = readAccount()
+    .then((data) => {
       if (bootPrefetch === entry) {
         applyAccountSideEffects(data);
       }
@@ -121,11 +131,7 @@ export const AccountProvider: React.FC<{ children: React.ReactNode }> = ({ child
     setLoading(true);
     setError(null);
     try {
-      const response = await fetch("/api/me", { signal: controller.signal });
-      if (!response.ok) {
-        throw new Error("Failed to fetch account data");
-      }
-      const data: Account = await response.json();
+      const data = await readAccount(controller.signal);
       if (requestId !== requestIdRef.current || controller.signal.aborted) return;
       applyAccountSideEffects(data);
       setAccount(data);
@@ -153,18 +159,23 @@ export const AccountProvider: React.FC<{ children: React.ReactNode }> = ({ child
         setAccount(entry.account);
         setError(entry.error);
         setLoading(false);
-        return;
+        return () => abortRef.current?.abort();
       }
       const requestId = ++requestIdRef.current;
       let active = true;
       void entry.promise.then(() => {
         if (!active || requestId !== requestIdRef.current) return;
+        // The provider claimed this pending request before it settled.
+        // Commit its effects before the session gate mounts protected children.
+        if (entry.account) applyAccountSideEffects(entry.account);
+        else clearAccountSideEffects();
         setAccount(entry.account);
         setError(entry.error);
         setLoading(false);
       });
       return () => {
         active = false;
+        abortRef.current?.abort();
       };
     }
 
