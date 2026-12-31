@@ -98,8 +98,8 @@
   "overrides": {
     "source-map-js": "^1.2.2",
     "dompurify": "$dompurify",
-    "minimatch": "11.0.10",
-    "glob": "14.0.7",
+    "minimatch": "11.0.31",
+    "glob": "15.0.20",
     "cross-spawn": "7.1.2"
   },
   "workspaces": [
