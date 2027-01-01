@@ -4,6 +4,7 @@ import { create } from "@bufbuild/protobuf";
 import { timestampDate } from "@bufbuild/protobuf/wkt";
 import { Badge, Button, Callout, Checkbox, Flex, Select, Text, TextField } from "@radix-ui/themes";
 import { toast } from "sonner";
+import { writeClipboardText } from "@/utils/clipboard";
 import { useTranslation } from "react-i18next";
 import { ShieldCheck } from "lucide-react";
 import SensitiveActionDialog, { type SensitiveAction } from "@/components/SensitiveActionDialog";
@@ -265,8 +266,9 @@ export function PrivilegedDeliveryPanel({ agentId, history = false, operatingSys
               <code className="break-all select-all">{hostCommand}</code>
               <Button variant="soft" onClick={async () => {
                 try {
-                  await navigator.clipboard.writeText(hostCommand);
-                  toast.success("已复制本机授权命令");
+                  const result = await writeClipboardText(hostCommand);
+                  if (result.confirmed) toast.success("已复制本机授权命令");
+                  else toast.info("已尝试复制，如未生效请手动选择命令");
                 } catch {
                   toast.error("无法访问剪贴板，请选中命令复制");
                 }

@@ -3,6 +3,7 @@ import { Badge, Button, Callout, Card, Code, Flex, Text, TextField } from "@radi
 import { Availability, type SandboxDiagnostic, type TaskDiagnostic, type PluginJobTarget } from "@komari/proto/komari/pluginjob/v1/pluginjob_pb";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
+import { writeClipboardText } from "@/utils/clipboard";
 import { connectClients } from "@/api/connect/client";
 import { quotePosixPath } from "@/utils/deploymentObservation";
 import {
@@ -55,8 +56,9 @@ function CopyableCommand({ label, command }: { label: string; command: string })
     <Code size="1" style={{ overflowWrap: "anywhere", userSelect: "all" }}>{command}</Code>
     <Button size="1" variant="soft" aria-label={`${t("common.copy")} ${label}`} onClick={async () => {
       try {
-        await navigator.clipboard.writeText(command);
-        toast.success(t("rescue.copied"));
+        const result = await writeClipboardText(command);
+        if (result.confirmed) toast.success(t("rescue.copied"));
+        else toast.info(t("admin.nodeTable.addDialog.copyUnconfirmed"));
       } catch {
         toast.error(t("plugin.agent_targets.copy_failed"));
       }

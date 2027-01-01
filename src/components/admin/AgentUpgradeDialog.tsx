@@ -3,6 +3,7 @@ import { Badge, Button, Callout, Dialog, Flex, IconButton, Text, TextField } fro
 import { ArrowUpCircle, Copy } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
+import { writeClipboardText } from "@/utils/clipboard";
 import {
   buildManualUpgradeCommand,
   classifyAgentUpgradeSupport,
@@ -182,10 +183,12 @@ function CopyableCommand({
   copyLabel: string;
   copiedMessage: string;
 }) {
+  const { t } = useTranslation();
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(command);
-      toast.success(copiedMessage);
+      const result = await writeClipboardText(command);
+      if (result.confirmed) toast.success(copiedMessage);
+      else toast.info(t("admin.nodeTable.addDialog.copyUnconfirmed"));
     } catch (error) {
       toast.error(error instanceof Error ? error.message : String(error));
     }
@@ -246,7 +249,7 @@ function useUpgradePanelState(open: boolean) {
     return () => window.clearInterval(timer);
   }, [open, load]);
 
-  return { loading: loading || stale, stale, data, load };
+  return { loading: loading || stale, fetching: loading, stale, data, load };
 }
 
 export function AgentUpgradeDialog({
@@ -267,7 +270,7 @@ export function AgentUpgradeDialog({
   const [review, setReview] = React.useState<Review | null>(null);
   const [busy, setBusy] = React.useState(false);
   const [targetVersion, setTargetVersion] = React.useState("");
-  const { loading, stale, data, load } = useUpgradePanelState(open);
+  const { loading, fetching, stale, data, load } = useUpgradePanelState(open);
 
   const readiness = data?.readiness?.[agentId];
   const support = React.useMemo(
@@ -397,7 +400,14 @@ export function AgentUpgradeDialog({
         <Dialog.Description>
           {t("agent_upgrade.description")}
         </Dialog.Description>
-        {stale && <Text role="alert" color="red">{t("snapshot.refreshFailed")}</Text>}
+        {stale && (
+          <Flex align="center" gap="2" wrap="wrap" mt="2">
+            <Text role="alert" color="red" size="2">{t("snapshot.refreshFailed")}</Text>
+            <Button size="1" variant="soft" disabled={fetching} onClick={() => void load(false)}>
+              {t("common.retry")}
+            </Button>
+          </Flex>
+        )}
         <Flex direction="column" gap="3" mt="4">
           <Flex align="center" gap="2" wrap="wrap">
             <Text size="2" color="gray">{t("agent_upgrade.current_version")}:</Text>
@@ -646,7 +656,7 @@ export function BatchAgentUpgradeDialog({
   const [review, setReview] = React.useState<Review | null>(null);
   const [busy, setBusy] = React.useState(false);
   const [targetVersion, setTargetVersion] = React.useState("");
-  const { loading, stale, data, load } = useUpgradePanelState(open);
+  const { loading, fetching, stale, data, load } = useUpgradePanelState(open);
 
   const classified = React.useMemo(
     () =>
@@ -794,7 +804,14 @@ export function BatchAgentUpgradeDialog({
         <Dialog.Description>
           {t("agent_upgrade.description")}
         </Dialog.Description>
-        {stale && <Text role="alert" color="red">{t("snapshot.refreshFailed")}</Text>}
+        {stale && (
+          <Flex align="center" gap="2" wrap="wrap" mt="2">
+            <Text role="alert" color="red" size="2">{t("snapshot.refreshFailed")}</Text>
+            <Button size="1" variant="soft" disabled={fetching} onClick={() => void load(false)}>
+              {t("common.retry")}
+            </Button>
+          </Flex>
+        )}
         <Flex direction="column" gap="3" mt="4">
           <Flex align="center" gap="2" wrap="wrap">
             <Badge color="green" variant="soft">

@@ -1,4 +1,5 @@
 import React from "react";
+import { useInRouterContext, useLocation } from "react-router-dom";
 import { timestampDate } from "@bufbuild/protobuf/wkt";
 import type { AgentSummary } from "@komari/proto/komari/browser/v1/browser_pb";
 import { connectUnary } from "../api/connect/client";
@@ -88,6 +89,19 @@ const sameNodeBasicInfo = (left: NodeBasicInfo, right: NodeBasicInfo) =>
       : left[key] === right[key],
   );
 
+function isAuthOnlyPath(rawPath: string): boolean {
+  const path = rawPath.replace(/\/$/, "");
+  return path === "/login" || path.startsWith("/login/") || path === "/bind-login";
+}
+
+function RouterPathSync({ onPathChange }: { onPathChange: (pathname: string) => void }) {
+  const { pathname } = useLocation();
+  React.useEffect(() => {
+    onPathChange(pathname);
+  }, [pathname, onPathChange]);
+  return null;
+}
+
 export const NodeListProvider: React.FC<{ children: React.ReactNode }> = ({
   children,
 }) => {
@@ -95,9 +109,15 @@ export const NodeListProvider: React.FC<{ children: React.ReactNode }> = ({
   const [isLoading, setIsLoading] = React.useState<boolean>(true);
   const [error, setError] = React.useState<string | null>(null);
   const { browser } = useConnect();
+  const inRouter = useInRouterContext();
+  const nodeListRef = React.useRef<NodeBasicInfo[] | null>(null);
   const refreshSeqRef = React.useRef(0);
   const mountedRef = React.useRef(true);
   const activeRequest = React.useRef<AbortController | null>(null);
+
+  React.useEffect(() => {
+    nodeListRef.current = nodeList;
+  }, [nodeList]);
 
   React.useEffect(() => {
     mountedRef.current = true;
@@ -112,8 +132,7 @@ export const NodeListProvider: React.FC<{ children: React.ReactNode }> = ({
   const load = React.useCallback((pollSignal?: AbortSignal) => {
     // Login does not render node data. A private site's guest must not poll
     // protected node reads and surface repeated 401 notices while entering OTP.
-    const path = window.location.pathname.replace(/\/$/, "");
-    if (path === "/login" || path.startsWith("/login/") || path === "/bind-login") {
+    if (isAuthOnlyPath(window.location.pathname)) {
       setIsLoading(false);
       return;
     }
@@ -173,6 +192,13 @@ export const NodeListProvider: React.FC<{ children: React.ReactNode }> = ({
 
   const refresh = React.useCallback(() => { void load(); }, [load]);
 
+  const handleRouteChange = React.useCallback((pathname: string) => {
+    if (!isAuthOnlyPath(pathname) && nodeListRef.current === null && !activeRequest.current) {
+      setIsLoading(true);
+      void load();
+    }
+  }, [load]);
+
   React.useEffect(() => {
     const stop = startForegroundPolling(load, 15_000);
     window.addEventListener(TRAFFIC_ACCOUNTING_CHANGED, refresh);
@@ -189,6 +215,7 @@ export const NodeListProvider: React.FC<{ children: React.ReactNode }> = ({
 
   return (
     <NodeListContext.Provider value={contextValue}>
+      {inRouter ? <RouterPathSync onPathChange={handleRouteChange} /> : null}
       {children}
     </NodeListContext.Provider>
   );

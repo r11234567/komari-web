@@ -8,7 +8,9 @@ import {
     Copy
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { toast } from "sonner";
 import Flag from "@/components/Flag";
+import { writeClipboardText } from "@/utils/clipboard";
 import { useIsMobile } from "@/hooks/use-mobile";
 import {
     Drawer,
@@ -26,6 +28,16 @@ import { formatBytes } from "@/utils/unitHelper";
 export function DetailView({ node }: { node: NodeDetail }) {
   const { t } = useTranslation();
   const isMobile = useIsMobile();
+
+  async function copy(text: string) {
+    try {
+      const result = await writeClipboardText(text);
+      if (result.confirmed) toast.success(t("copy_success"));
+      else toast.info(t("admin.nodeTable.addDialog.copyUnconfirmed"));
+    } catch {
+      toast.error(t("admin.nodeTable.addDialog.copyError"));
+    }
+  }
 
   return (
     <Drawer direction={isMobile ? "bottom" : "right"}>
@@ -63,7 +75,7 @@ export function DetailView({ node }: { node: NodeDetail }) {
                         className="size-5"
                         type="button"
                         onClick={() => {
-                          navigator.clipboard.writeText(node.ipv4!);
+                          void copy(node.ipv4!);
                         }}
                       >
                         <Copy size={16} />
@@ -83,7 +95,7 @@ export function DetailView({ node }: { node: NodeDetail }) {
                         className="size-5"
                         type="button"
                         onClick={() => {
-                          navigator.clipboard.writeText(node.ipv6!);
+                          void copy(node.ipv6!);
                         }}
                       >
                         <Copy size={16} />

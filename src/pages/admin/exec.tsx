@@ -13,6 +13,7 @@ import {
 } from "@radix-ui/themes";
 import { Play, AlertCircle, CheckCircle2, Copy, Clock, Square, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
+import { writeClipboardText } from "@/utils/clipboard";
 import AdminPageTitle from "@/components/admin/AdminPageTitle";
 import NodeSelector from "@/components/NodeSelector";
 import { SettingCardCollapse } from "@/components/admin/SettingCard";
@@ -422,9 +423,12 @@ const ExecContent = () => {
     };
 
     const copyOutput = (output: string) => {
-        void navigator.clipboard.writeText(output)
-            .then(() => toast.success(t("common.success")))
-            .catch(() => toast.error(t("common.error")));
+        void writeClipboardText(output)
+            .then((result) => {
+                if (result.confirmed) toast.success(t("common.success"));
+                else toast.info(t("admin.nodeTable.addDialog.copyUnconfirmed"));
+            })
+            .catch(() => toast.error(t("admin.nodeTable.addDialog.copyError")));
     };
 
     const getSelectedNodeNames = () => {

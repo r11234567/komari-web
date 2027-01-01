@@ -11,6 +11,7 @@ import {
   SettingCardSwitch,
 } from "@/components/admin/SettingCard";
 import { toast } from "sonner";
+import { writeClipboardText } from "@/utils/clipboard";
 import { AdminPageLoading } from "@/components/admin/AdminLoading";
 import { DownloadIcon } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -251,8 +252,9 @@ export default function SiteSettings() {
               disabled={!shareLink}
               onClick={async () => {
                 try {
-                  await navigator.clipboard.writeText(shareLink);
-                  toast.success(t("common.copy"));
+                  const result = await writeClipboardText(shareLink);
+                  if (result.confirmed) toast.success(t("common.copy"));
+                  else toast.info(t("admin.nodeTable.addDialog.copyUnconfirmed"));
                 } catch (error) {
                   toast.error(String(error));
                 }

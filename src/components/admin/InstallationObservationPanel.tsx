@@ -3,6 +3,7 @@ import { Copy } from "lucide-react";
 import { timestampDate, type Timestamp } from "@bufbuild/protobuf/wkt";
 import type { InstallationObservation } from "@komari/proto/komari/report/v1/report_pb";
 import { toast } from "sonner";
+import { writeClipboardText } from "@/utils/clipboard";
 import { configQueryCommand, installationView } from "@/utils/deploymentObservation";
 
 export function InstallationObservationPanel({ observation, receivedAt, error }: {
@@ -30,7 +31,10 @@ export function InstallationObservationPanel({ observation, receivedAt, error }:
     <Text size="1" color="gray">本机配置查询（在目标机器管理员终端运行）：</Text>
     {command ? <Flex gap="2" align="center">
       <code className="break-all select-all text-xs">{command}</code>
-      <Button variant="soft" size="1" onClick={() => void navigator.clipboard.writeText(command).then(() => toast.success("命令已复制")).catch(() => toast.error("复制失败，请手动选择命令"))}><Copy size={12} />复制</Button>
+      <Button variant="soft" size="1" onClick={() => void writeClipboardText(command).then((result) => {
+        if (result.confirmed) toast.success("命令已复制");
+        else toast.info("已尝试复制，如未生效请手动选择命令");
+      }).catch(() => toast.error("复制失败，请手动选择命令"))}><Copy size={12} />复制</Button>
     </Flex> : <Text size="2" color="gray">可执行文件路径尚未上报，请在机器上找到已安装的 Agent，再运行 config show。</Text>}
   </Flex>;
 }
