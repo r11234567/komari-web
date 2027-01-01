@@ -19,6 +19,7 @@ import { useTranslation } from "react-i18next";
 import {
   Badge,
   Button,
+  Callout,
   Dialog,
   Flex,
   IconButton,
@@ -183,9 +184,18 @@ const InnerLayout = () => {
     trafficReportNotification,
     refresh,
   } = useTrafficReportNotification();
-  const { isLoading: onNodeLoading, error: onNodeError } = useNodeDetails();
+  const { nodeDetail, isLoading: onNodeLoading, error: onNodeError } = useNodeDetails();
   const { t } = useTranslation();
   const [batchLoading, setBatchLoading] = React.useState(false);
+  const filtered = React.useMemo(
+    () =>
+      [...nodeDetail]
+        .sort((a, b) => a.weight - b.weight)
+        .filter((node) => node.name.toLowerCase().includes(search.toLowerCase())),
+    [nodeDetail, search],
+  );
+  const visible = React.useMemo(() => new Set(filtered.map((node) => node.uuid)), [filtered]);
+  const hiddenCount = selected.filter((id) => !visible.has(id)).length;
   const [batchDialogOpen, setBatchDialogOpen] = React.useState(false);
   const [batchForm, setBatchForm] = React.useState(() => reportSettings());
 
@@ -255,6 +265,21 @@ const InnerLayout = () => {
         </TextField.Root>
       </Flex>
 
+      {hiddenCount > 0 && (
+        <Callout.Root color="amber">
+          <Callout.Text>
+            {t("snapshot.hidden", { count: hiddenCount })}{" "}
+            <Button
+              variant="soft"
+              size="1"
+              onClick={() => setSelected(selected.filter((id) => visible.has(id)))}
+            >
+              {t("snapshot.clearHidden")}
+            </Button>
+          </Callout.Text>
+        </Callout.Root>
+      )}
+
       <TrafficReportTable
         search={search}
         selected={selected}
@@ -286,6 +311,14 @@ const InnerLayout = () => {
           </Dialog.Trigger>
           <Dialog.Content>
             <Dialog.Title>{t("common.batch_edit")}</Dialog.Title>
+            <p className="mb-2 text-sm text-muted-foreground">
+              {t("common.selected", { count: selected.length })}
+            </p>
+            {hiddenCount > 0 && (
+              <Callout.Root color="amber" size="1" mb="3">
+                <Callout.Text>{t("snapshot.hidden", { count: hiddenCount })}</Callout.Text>
+              </Callout.Root>
+            )}
             <TrafficReportEditForm
               initialValues={batchForm}
               loading={batchLoading}
@@ -315,6 +348,16 @@ const TrafficReportTable = ({
   const filtered = [...nodeDetail]
     .sort((a, b) => a.weight - b.weight)
     .filter((node) => node.name.toLowerCase().includes(search.toLowerCase()));
+  const visible = new Set(filtered.map((n) => n.uuid));
+  const selectedSet = new Set(selected);
+  const visibleCount = filtered.filter((n) => selectedSet.has(n.uuid)).length;
+  const handleSelectAll = (checked: boolean | "indeterminate") => {
+    onSelectionChange(
+      checked === true
+        ? [...new Set([...selectedSet, ...visible])]
+        : selected.filter((id) => !visible.has(id)),
+    );
+  };
 
   return (
     <div className="km-notification-traffic-card rounded-lg overflow-hidden">
@@ -324,15 +367,14 @@ const TrafficReportTable = ({
             <TableHead className="w-6">
               <Checkbox
                 checked={
-                  selected.length === filtered.length
+                  visibleCount === 0
+                    ? false
+                    : visibleCount === visible.size
                     ? true
-                    : selected.length > 0
-                    ? "indeterminate"
-                    : false
+                    : "indeterminate"
                 }
-                onCheckedChange={(checked) =>
-                  onSelectionChange(checked ? filtered.map((n) => n.uuid) : [])
-                }
+                disabled={visible.size === 0}
+                onCheckedChange={handleSelectAll}
               />
             </TableHead>
             <TableHead>{t("common.server")}</TableHead>

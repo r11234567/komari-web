@@ -150,16 +150,22 @@ export function markGateVerified(endpoint: TwoFactorGateEndpoint, durationMs?: n
   verifiedGates.set(endpoint, now + (durationMs ?? 10 * 60 * 1000));
 }
 
-export function isGateVerified(endpoint: TwoFactorGateEndpoint, now = Date.now()): boolean {
+export function getGateRemainingMs(endpoint: TwoFactorGateEndpoint, now = Date.now()): number {
   const expiresAt = verifiedGates.get(endpoint) ?? 0;
-  if (expiresAt <= now + SUDO_SKEW_MS) {
+  const effectiveExpiresAt =
+    endpoint === "/api/admin/2fa/verify"
+      ? Math.min(expiresAt, sudoExpiresAtMs)
+      : expiresAt;
+  const remaining = effectiveExpiresAt - now - SUDO_SKEW_MS;
+  if (remaining <= 0) {
     verifiedGates.delete(endpoint);
-    return false;
+    return 0;
   }
-  if (endpoint === "/api/admin/2fa/verify") {
-    return isSudoActive(now);
-  }
-  return true;
+  return remaining;
+}
+
+export function isGateVerified(endpoint: TwoFactorGateEndpoint, now = Date.now()): boolean {
+  return getGateRemainingMs(endpoint, now) > 0;
 }
 
 export function isSudoActive(now = Date.now()): boolean {

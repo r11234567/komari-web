@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Button, Dialog, Flex, Switch, Text } from "@radix-ui/themes";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
+import { writeClipboardText } from "@/utils/clipboard";
 import { getAdminPluginLogs } from "@/api/connect/admin";
 import { connectClients } from "@/api/connect/client";
 import { startForegroundPolling } from "@/utils/foregroundPolling";
@@ -56,8 +57,9 @@ export default function PluginLogsDialog({ short, onClose }: { short: string; on
   const copy = async () => {
     if (!logs) return;
     try {
-      await navigator.clipboard.writeText(logs);
-      toast.success(t("plugin.logs_copied", "Logs copied"));
+      const result = await writeClipboardText(logs);
+      if (result.confirmed) toast.success(t("plugin.logs_copied", "Logs copied"));
+      else toast.info(t("admin.nodeTable.addDialog.copyUnconfirmed"));
     } catch (cause) {
       toast.error(cause instanceof Error ? cause.message : String(cause));
     }

@@ -16,7 +16,7 @@ import { useAccount } from "@/contexts/AccountContext";
 import AccountTwoFactorGate from "@/components/admin/AccountTwoFactorGate";
 import { reloadGlobalSettings } from "@/lib/api";
 import { getAdminCache, setAdminCache } from "@/utils/adminCache";
-import { isGateVerified, markGateVerified } from "@/utils/sudoState";
+import { getGateRemainingMs, isGateVerified, markGateVerified } from "@/utils/sudoState";
 
 const OIDC_DEFS_CACHE_KEY = "admin:oidc:defs";
 const oidcValuesCacheKey = (provider: string) => `admin:oidc:values:${provider}`;
@@ -30,7 +30,12 @@ function SignOnGate() {
  const [verified, setVerified] = React.useState(() => isGateVerified("/api/admin/2fa/sign-on"));
  React.useEffect(() => {
   if (!verified) return;
-  const timer = window.setTimeout(() => setVerified(false), 10 * 60 * 1000);
+  const remainingMs = getGateRemainingMs("/api/admin/2fa/sign-on");
+  if (remainingMs <= 0) {
+   setVerified(false);
+   return;
+  }
+  const timer = window.setTimeout(() => setVerified(false), remainingMs);
   return () => window.clearTimeout(timer);
  }, [verified]);
  if (loading) return <AdminPageLoading variant="form" />;

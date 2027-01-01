@@ -160,16 +160,13 @@ type RuleStatus = {
 };
 type RuleView = { status: RuleStatus; rules: RuleDocument };
 
-const returnRouteTaskSnapshots = new Map<string, TaskPage>();
-const returnRouteSummarySnapshots = new Map<string, SummaryData>();
-
 function returnRouteTaskSnapshotKey(
   accountKey: string,
   query: { page: number; page_size: number; keyword: string; carrier: string; state: string },
   routeState: string,
   routeTask: number,
 ) {
-  return JSON.stringify([
+  return `admin:return-route:tasks:${JSON.stringify([
     accountKey,
     query.page,
     query.page_size,
@@ -177,7 +174,7 @@ function returnRouteTaskSnapshotKey(
     query.carrier,
     routeTask ? "" : routeState || query.state,
     routeTask || 0,
-  ]);
+  ])}`;
 }
 
 const defaults: Task = {
@@ -778,13 +775,14 @@ function ReturnRouteContent() {
     () => returnRouteTaskSnapshotKey(accountKey, taskQuery, routeState, routeTask),
     [accountKey, routeState, routeTask, taskQuery],
   );
-  const initialTaskSnapshot = returnRouteTaskSnapshots.get(taskSnapshotKey);
+  const summaryCacheKey = `admin:return-route:summary:${accountKey}`;
+  const initialTaskSnapshot = getAdminCache<TaskPage>(taskSnapshotKey);
   const [recordQuery, setRecordQuery] = useState({ page: 1, page_size: defaultPageSize, keyword: "", range: "24h", kind: "", carrier: "", region: "", expected_line: "", actual_line: "" });
   const recordCacheKey = `admin:return-route:records:${accountKey}:${JSON.stringify(recordQuery)}`;
   const rulesCacheKey = `admin:return-route:rules:${accountKey}`;
   const [taskData, setTaskData] = useState<TaskPage>(() => initialTaskSnapshot || { tasks: [], statuses: [], probing_task_ids: [], total: 0, page: 1, page_size: defaultPageSize });
   const [recordData, setRecordData] = useState<RecordPage>(() => getAdminCache<RecordPage>(recordCacheKey) || { events: [], total: 0, page: 1, page_size: defaultPageSize });
-  const [summary, setSummary] = useState<SummaryData>(() => returnRouteSummarySnapshots.get(accountKey) || { tasks: 0, healthy: 0, switched: 0, recent_events: 0 });
+  const [summary, setSummary] = useState<SummaryData>(() => getAdminCache<SummaryData>(summaryCacheKey) || { tasks: 0, healthy: 0, switched: 0, recent_events: 0 });
   const [taskLoading, setTaskLoading] = useState(() => !initialTaskSnapshot);
   const hasRenderedTaskData = useRef(Boolean(initialTaskSnapshot));
   const [recordUpdatedAt, setRecordsUpdatedAt] = useState(() => adminCacheUpdatedAt(recordCacheKey));
@@ -821,15 +819,16 @@ function ReturnRouteContent() {
     try {
       const data = await request("/summary");
       const next = { tasks: data?.tasks || 0, healthy: data?.healthy || 0, switched: data?.switched || 0, recent_events: data?.recent_events || 0 };
-      returnRouteSummarySnapshots.set(accountKey, next);
+      setAdminCache(summaryCacheKey, next);
       setSummary(next);
     } catch (error) {
       if (!quiet) toast.error(error instanceof Error ? error.message : i18n.t("return_route.summary_failed"));
     }
-  }, [accountKey, i18n]);
+  }, [summaryCacheKey, i18n]);
 
   const loadTasks = useCallback(async (quiet = false) => {
-    if (!quiet && !hasRenderedTaskData.current && !returnRouteTaskSnapshots.has(taskSnapshotKey)) setTaskLoading(true);
+    const cached = getAdminCache<TaskPage>(taskSnapshotKey);
+    if (!quiet && !hasRenderedTaskData.current && !cached) setTaskLoading(true);
     try {
       const data = await request("/tasks/query", {
         ...taskQuery,
@@ -838,7 +837,7 @@ function ReturnRouteContent() {
       });
       const probingTaskIDs = data?.probing_task_ids || [];
       const next = { tasks: data?.tasks || [], statuses: data?.statuses || [], probing_task_ids: probingTaskIDs, total: data?.total || 0, page: data?.page || 1, page_size: data?.page_size || taskQuery.page_size };
-      returnRouteTaskSnapshots.set(taskSnapshotKey, next);
+      setAdminCache(taskSnapshotKey, next);
       hasRenderedTaskData.current = true;
       setTaskData(next);
       setProbingTasks(new Set(probingTaskIDs));
